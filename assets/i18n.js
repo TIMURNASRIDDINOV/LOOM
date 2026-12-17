@@ -736,6 +736,8 @@
     'atl.cart.inc': { uz: "Ko‘paytirish", ru: "Увеличить", en: "Increase" },
     'atl.cart.edit': { uz: "O‘zgartirish", ru: "Изменить", en: "Edit" },
     'atl.cart.remove': { uz: "O‘chirish", ru: "Удалить", en: "Remove" },
+    'atl.cart.removed': { uz: "Savatdan olib tashlandi", ru: "Удалено из корзины", en: "Removed from cart" },
+    'atl.cart.undo': { uz: "Qaytarish", ru: "Вернуть", en: "Undo" },
     'atl.cart.prepayNote': { uz: "To‘lov oldindan va to‘liq: LOOM kartasiga o‘tkazma. Karta raqami to‘lov qadamida chiqadi.", ru: "Оплата заранее и полностью: перевод на карту LOOM. Номер карты покажем на шаге оплаты.", en: "Payment is upfront and in full, by transfer to the LOOM card. You see the card number at the payment step." },
     'atl.cart.checkout': { uz: "Rasmiylashtirish", ru: "Оформить", en: "Check out" },
     'atl.cart.goCart': { uz: "Savatga o‘tish", ru: "Перейти в корзину", en: "Go to cart" },

@@ -2,9 +2,11 @@
    LOOM — toasts (LOOM-373). One module for the customer site.
 
    Usage: <script src="assets/toast.js?v=N"></script> (early on the page).
-   Public API: window.LOOM_TOAST(message, kind, ms) → dismiss()
-     kind: 'success' | 'error' | 'warning' | 'info' (default 'info')
-     ms:   life in ms (default 4000, errors 6000)
+   Public API: window.LOOM_TOAST(message, kind, ms, action) → dismiss()
+     kind:   'success' | 'error' | 'warning' | 'info' (default 'info')
+     ms:     life in ms (default 4000, errors 6000)
+     action: optional { label, run } — a text button (e.g. Undo); a
+             click runs it and closes the toast (LOOM-382)
 
    Sonner-style stack: bottom-right on desktop, bottom full width on a
    phone. Newest in front, older ones scaled and offset behind, the stack
@@ -72,6 +74,9 @@
     '.lt-x{position:absolute;top:8px;right:8px;width:28px;height:28px;display:grid;place-items:center;padding:0;border:0;border-radius:var(--r-chip,6px);background:none;color:var(--mut,#59616a);font:inherit;font-size:18px;line-height:1;cursor:pointer}' +
     '.lt-x:hover{background:var(--surface2,#e9ecef);color:var(--ink,#14171a)}' +
     '.lt-x:focus-visible{outline:2px solid var(--ink,#14171a);outline-offset:1px}' +
+    '.lt-msg{flex:1;min-width:0}' +
+    '.lt-act{flex:none;align-self:center;min-height:40px;margin:-10px 0;padding:0 10px;border:0;border-radius:var(--r-chip,6px);background:var(--surface2,#e9ecef);color:var(--ink,#14171a);font:700 13.5px/1 var(--f,system-ui,sans-serif);cursor:pointer}' +
+    '.lt-act:focus-visible{outline:2px solid var(--ink,#14171a);outline-offset:1px}' +
     '@media (max-width:600px){.lt{right:16px;left:16px;width:auto;max-width:none;bottom:calc(16px + env(safe-area-inset-bottom,0px))}}' +
     '@media (prefers-reduced-motion:reduce){.lt-item,.lt-item.is-leaving{transition:opacity 150ms linear!important}.lt-item.is-enter{transform:none}}';
 
@@ -122,11 +127,11 @@
     items.forEach(function (it) { if (p) it.pause(); else it.resume(); });
   }
 
-  function toast(message, kind, ms) {
+  function toast(message, kind, ms, action) {
     var type = ICON[kind] ? kind : 'info';
     var text = String(message == null ? '' : message);
     var key = type + '|' + text, now = Date.now();
-    if (recent[key] && now - recent[key].at < DEDUPE_MS && !recent[key].item.leaving) return recent[key].item.dismiss;
+    if (!action && recent[key] && now - recent[key].at < DEDUPE_MS && !recent[key].item.leaving) return recent[key].item.dismiss;
 
     var el = document.createElement('li');
     el.className = 'lt-item is-enter';
@@ -138,6 +143,14 @@
     el.setAttribute('aria-atomic', 'true');
     el.innerHTML = svg(type) + '<span class="lt-msg"></span><button type="button" class="lt-x" aria-label="' + s('close') + '">×</button>';
     el.querySelector('.lt-msg').textContent = text;
+    if (action && action.label) {
+      var ab = document.createElement('button');
+      ab.type = 'button';
+      ab.className = 'lt-act';
+      ab.textContent = action.label;
+      ab.addEventListener('click', function (e) { e.stopPropagation(); dismiss(); if (action.run) action.run(); });
+      el.insertBefore(ab, el.querySelector('.lt-x'));
+    }
 
     var life = ms || (type === 'error' ? 6000 : 4000), left = life, started = 0, timer = 0;
     var it = {
@@ -179,7 +192,7 @@
   function bindSwipe(el, dismiss) {
     var x0 = 0, y0 = 0, dx = 0, dy = 0, down = false;
     el.addEventListener('pointerdown', function (e) {
-      if (e.button || e.target.closest('.lt-x')) return;
+      if (e.button || e.target.closest('.lt-x, .lt-act')) return;
       down = true; x0 = e.clientX; y0 = e.clientY; dx = dy = 0;
       try { el.setPointerCapture(e.pointerId); } catch (err) { /* old browser */ }
       el.classList.add('is-swiping');
