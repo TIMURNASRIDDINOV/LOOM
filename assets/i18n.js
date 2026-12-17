@@ -856,6 +856,16 @@
     'atl.od.payPaid': { uz: "to‘langan", ru: "оплачено", en: "paid" },
     'atl.od.question': { uz: "Savol bormi?", ru: "Есть вопрос?", en: "Have a question?" },
     'atl.od.cancelWrite': { uz: "Bekor qilish uchun yozish", ru: "Написать, чтобы отменить", en: "Write to us to cancel" },
+    // Order tracking timeline (LOOM-383)
+    'atl.trk.title': { uz: "Buyurtma holati", ru: "Статус заказа", en: "Order status" },
+    'atl.trk.s1': { uz: "Buyurtma qabul qilindi", ru: "Заказ принят", en: "Order received" },
+    'atl.trk.s2cod': { uz: "Buyurtma tasdiqlandi", ru: "Заказ подтверждён", en: "Order confirmed" },
+    'atl.trk.s3': { uz: "Chop etish", ru: "Печать", en: "Printing" },
+    'atl.trk.s3Wait': { uz: "Chop etish navbatida", ru: "В очереди на печать", en: "Waiting to be printed" },
+    'atl.trk.s3Now': { uz: "Kiyimingiz chop etilmoqda", ru: "Печатаем вашу вещь", en: "Your garment is being printed" },
+    'atl.trk.s4': { uz: "Jo‘natildi", ru: "Отправлен", en: "Shipped" },
+    'atl.trk.step': { uz: "{n}-bosqich, jami {total}", ru: "Шаг {n} из {total}", en: "Step {n} of {total}" },
+    'atl.trk.cancelled': { uz: "Buyurtma bekor qilindi", ru: "Заказ отменён", en: "Order cancelled" },
     // Account
     'atl.acc.signIn': { uz: "Kiring", ru: "Войдите", en: "Sign in" },
     'atl.acc.signInLead': { uz: "Buyurtmalarni kuzatish, manzillarni saqlash uchun. Raqamingiz Telegram orqali tasdiqlanadi.", ru: "Чтобы следить за заказами и сохранять адреса. Номер подтверждается через Telegram.", en: "To track orders and save addresses. Your number is confirmed through Telegram." },
