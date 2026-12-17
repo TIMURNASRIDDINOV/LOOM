@@ -1,5 +1,5 @@
 /* ================================================================
-   LOOM — home page (index.html), Atelye (PRD-216, LOOM-323).
+   LOOM — home page (index.html), Atelye; redesign 2026-12 (canvas L101/W101).
 
    1. Intro loader: wordmark, bar and 000–100 counter, then the red
       curtain wipes into the page. index.html's head script decides
@@ -8,10 +8,13 @@
       on the first. Shown once; a visitor who already chose a language
       is not on a first visit. ?welcome (or ?welcome=2|3) shows it on
       demand. Never inside Telegram (it has its own first-visit flow).
-   3. Garments from GET /api/products (skeleton, then cards, or an
-      error block with one retry), designer prints from
-      GET /api/artworks (section stays hidden when empty or failed).
-      The offline strip comes from shell.js.
+   3. Seasonal banner: the next holiday by Tashkent date, countdown.
+   4. Juftlik to'plamlari: vertical auto carousel.
+   5. Scroll fallback for the header/banner scroll animations
+      (index.html CSS) where scroll-driven animations are missing.
+   6. Tavsiya qilamiz: garments (GET /api/products) and designer
+      prints (GET /api/artworks), up to 30 cards, last row veiled.
+   Desktop, signed in: unpaid-order strip under the header.
 ================================================================ */
 'use strict';
 (function () {
@@ -202,80 +205,203 @@
   afterIntro.push(onboarding);
   intro();
 
-  /* ── 3. Content ──────────────────────────────────────────────── */
-  var products = null;
+  /* ── 3. Seasonal banner (canvas HOL) ─────────────────────────── */
+  /* Hard-coded for now: the admin banner editor is a later backend PR
+     that will serve this list from the API. One entry per holiday:
+     month (0-based), day, i18n key part, background, text colour,
+     photo, photo x-position, CTA (create = configurator, pair/gift =
+     templates). */
+  var SEASONS = [
+    { m: 0, d: 1, k: 'ny', bg: '#25463b', fg: '#ffffff', img: 'images/home/season-newyear.webp', x: '55%', cta: 'create' },
+    { m: 0, d: 14, k: 'jan14', bg: '#284361', fg: '#ffffff', img: 'images/home/season-jan14.webp', x: '70%', cta: 'create' },
+    { m: 1, d: 14, k: 'feb14', bg: '#cd493e', fg: '#ffffff', img: 'images/home/season-feb14.webp', x: '70%', cta: 'pair' },
+    { m: 2, d: 8, k: 'mar8', bg: '#f5d5d2', fg: '#111418', img: 'images/home/season-mar8.webp', x: '68%', cta: 'gift' }
+  ];
+  var TZ = 5 * 3600e3; /* Tashkent, UTC+5, no DST */
+  /* the next holiday from `now`, and when it starts (ms) */
+  function nextSeason(now) {
+    var yr = new Date(now + TZ).getUTCFullYear();
+    return SEASONS.map(function (h) {
+      var at = [yr, yr + 1].map(function (y) { return Date.UTC(y, h.m, h.d) - TZ; })
+        .filter(function (a) { return a > now; })[0];
+      return { h: h, at: at };
+    }).sort(function (a, b) { return a.at - b.at; })[0];
+  }
+  /* ponytail: one runnable check, `?seasontest` in the console */
+  if (q.has('seasontest')) {
+    console.assert(nextSeason(Date.UTC(2026, 11, 17)).h.k === 'ny', 'Dec 17: New Year');
+    console.assert(nextSeason(Date.UTC(2026, 11, 31, 19, 0)).h.k === 'jan14', '1 Jan 00:00 Tashkent: 14 Jan');
+    console.assert(nextSeason(Date.UTC(2027, 1, 14, 12)).h.k === 'mar8', '14 Feb noon: 8 Mar');
+    console.assert(nextSeason(Date.UTC(2027, 2, 9)).h.k === 'ny', '9 Mar: next New Year');
+  }
 
+  function setKey(el, key, fb) {
+    el.setAttribute('data-i18n', key);
+    el.textContent = t(key, fb);
+  }
+  function season() {
+    var a = $('hm-ban');
+    if (!a) return;
+    var s = nextSeason(Date.now()), h = s.h, light = h.fg === '#ffffff';
+    var st = document.body.style;
+    st.setProperty('--hm-bg', h.bg);
+    st.setProperty('--hm-fg', h.fg);
+    st.setProperty('--hm-pill', light ? 'rgba(255, 255, 255, .14)' : 'rgba(255, 255, 255, .5)');
+    st.setProperty('--hm-box', light ? 'rgba(17, 20, 24, .2)' : 'rgba(255, 255, 255, .5)');
+    st.setProperty('--hm-cta', light ? 'rgba(17, 20, 24, .24)' : 'rgba(255, 255, 255, .6)');
+    a.style.setProperty('--hm-pos', h.x);
+    var ph = $('hm-ban-ph');
+    if (ph.getAttribute('src') !== h.img) ph.src = h.img;
+    var pre = 'atl.home.sea.' + h.k + '.';
+    setKey($('hm-ban-t'), pre + 'until', '');
+    setKey($('hm-ban-sub'), pre + 'sub', '');
+    setKey($('hm-ban-name'), pre + 'name', '');
+    setKey($('hm-ban-date'), pre + 'date', '');
+    setKey($('hm-ban-cta'), h.cta === 'create' ? 'atl.nav.create' : 'atl.home.sea.cta' + (h.cta === 'pair' ? 'Pair' : 'Gift'), '');
+    /* TODO(redesign templates PR): pair/gift go to the templates page once it exists. */
+    a.href = h.cta === 'create' ? 'configurator.html' : 'catalog.html';
+
+    function tick() {
+      var l = Math.max(0, s.at - Date.now());
+      if (!l) return season(); /* the holiday started: move to the next one */
+      var p2 = function (n) { return String(n).padStart(2, '0'); };
+      var v = [Math.floor(l / 864e5), p2(Math.floor(l / 36e5) % 24), p2(Math.floor(l / 6e4) % 60)];
+      var bs = $('hm-ban-cd').querySelectorAll('b');
+      v.forEach(function (x, i) { bs[i].textContent = x; });
+      var label = t('atl.home.cd.aria', '{name}: {d} kun {h} soat {m} daqiqa qoldi')
+        .replace('{name}', t(pre + 'name', '')).replace('{d}', v[0]).replace('{h}', v[1]).replace('{m}', v[2]);
+      $('hm-ban-cd').setAttribute('aria-label', label);
+      a.setAttribute('aria-label', label + '. ' + t(pre + 'sub', '') + '. ' + $('hm-ban-cta').textContent);
+    }
+    clearInterval(season.timer);
+    season.timer = setInterval(tick, 30000);
+    season.tick = tick;
+    tick();
+  }
+  window.addEventListener('loom:langchange', function () { if (season.tick) season.tick(); });
+
+  /* ── 4. Juftlik to'plamlari: vertical auto carousel ──────────── */
+  /* 3.5 s per slide; pauses while touched, hovered or focused; no
+     rotation with reduced motion. Hidden slides are aria-hidden and
+     the card's label names the visible one. */
+  function pairs() {
+    var card = $('hm-pair'), track = $('hm-pair-track');
+    if (!card) return;
+    var slides = track.children, dots = card.querySelectorAll('.hm-pair-dots i');
+    var i = 0, hold = false, last = Date.now();
+    function paint() {
+      track.style.transform = 'translateY(' + (-100 * i) + '%)';
+      [].forEach.call(slides, function (s, k) { s.setAttribute('aria-hidden', String(k !== i)); });
+      [].forEach.call(dots, function (d, k) { d.classList.toggle('is-on', k === i); });
+      card.setAttribute('aria-label', t('atl.home.pairs', 'Juftlik to‘plamlari') + ': ' + slides[i].textContent.trim());
+    }
+    function on() { hold = true; }
+    function off() { hold = false; last = Date.now(); }
+    ['pointerenter', 'pointerdown', 'focusin'].forEach(function (e) { card.addEventListener(e, on); });
+    ['pointerleave', 'pointerup', 'pointercancel', 'focusout'].forEach(function (e) { card.addEventListener(e, off); });
+    if (!reduce) setInterval(function () {
+      if (hold || document.hidden || Date.now() - last < 3500) return;
+      i = (i + 1) % slides.length;
+      last = Date.now();
+      paint();
+    }, 500);
+    window.addEventListener('loom:langchange', paint);
+    paint();
+  }
+
+  /* ── 5. Scroll fallback ──────────────────────────────────────── */
+  /* Browsers without CSS scroll-driven animations get the header and
+     banner progress as --hm-h (0..1 over 160 px) and --hm-p (over
+     252 px); reduced motion snaps the header at 160 px. */
+  function scrollFallback() {
+    if (desk || (window.CSS && CSS.supports && CSS.supports('animation-timeline: scroll()'))) return;
+    var queued = false;
+    function paint() {
+      queued = false;
+      var y = window.scrollY || 0;
+      d.style.setProperty('--hm-h', reduce ? (y >= 160 ? '1' : '0') : Math.min(1, y / 160).toFixed(3));
+      d.style.setProperty('--hm-p', reduce ? '0' : Math.min(1, y / 252).toFixed(3));
+    }
+    window.addEventListener('scroll', function () {
+      if (!queued) { queued = true; requestAnimationFrame(paint); }
+    }, { passive: true });
+    paint();
+  }
+
+  /* ── 6. Tavsiya qilamiz ──────────────────────────────────────── */
+  /* Garments (GET /api/products) and designer prints (GET /api/artworks),
+     shuffled and repeated up to 30 cards. The last row is veiled under
+     the catalogue button: inert, so out of reach for taps, focus and
+     readers. Admin-picked ready designs come in a later PR. */
   function productName(p) {
     return I() && I().productName ? I().productName(p) : (p.name_ru || p.slug || '');
   }
   /* Photoreal transparent pictures, by slug (LOOM-344); the same map is in
-     products-catalog.js and assets/product.js. A garment without one shows
-     the product render from our API. */
+     products-catalog.js and assets/product.js. */
   var PHOTO = {
     'tshirt-regular': 'images/home/hero-tee-v1.webp',
     'hoodie-regular': 'images/garments/hoodie-front-v1.webp',
     'sweatshirt': 'images/garments/sweatshirt-front-v1.webp'
   };
-  function garmentCard(p) {
-    var art = PHOTO[p.slug] || p.thumbnail_url;
-    var img = art
-      ? '<img src="' + esc(art) + '" alt="" loading="lazy" decoding="async">' : '';
-    return '<a class="atl-pc" href="product.html?slug=' + encodeURIComponent(p.slug) + '">' +
-      '<span class="atl-cv atl-gtile">' + img + '</span>' +
-      '<span class="atl-pc-nm">' + esc(productName(p)) + '</span>' +
-      '<span class="atl-pc-pr">' + esc(money(p.price)) + '</span>' +
-      (p.product_type === 'blank' ? '<span class="atl-tag">' + esc(t('atl.blankOnly', 'Faqat printsiz')) + '</span>' : '') +
-      '</a>';
+  var MAX = 30, garments = null, works = [];
+  function card(c) {
+    return '<a class="atl-pc" href="' + esc(c.href) + '">' +
+      '<span class="atl-cv atl-gtile">' + (c.img ? '<img src="' + esc(c.img) + '" alt="" loading="lazy" decoding="async">' : '') + '</span>' +
+      '<span class="atl-pc-nm">' + esc(c.name) + '</span>' +
+      (c.price ? '<span class="atl-pc-pr">' + esc(money(c.price)) + '</span>' : '') + '</a>';
   }
-  function renderGarments() {
-    var box = $('home-garments');
-    if (!products) return;
-    box.removeAttribute('aria-busy');
-    box.innerHTML = products.map(garmentCard).join('');
+  function shuffle(a) {
+    for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), x = a[i]; a[i] = a[j]; a[j] = x; }
+    return a;
   }
-  function loadGarments() {
-    var box = $('home-garments');
-    fetch(api() + '/api/products').then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.json();
-    }).then(function (data) {
+  var order = null;
+  function renderRec() {
+    var box = $('home-rec');
+    if (!garments) return;
+    var tee = garments.filter(function (p) { return p.slug === 'tshirt-regular'; })[0];
+    var pool = garments.map(function (p) {
+      return { href: 'product.html?slug=' + encodeURIComponent(p.slug), img: PHOTO[p.slug] || p.thumbnail_url, name: productName(p), price: p.price };
+    }).concat(works.map(function (a) {
+      /* a print on the oversize tee: garment price + the designer's markup */
+      return { href: 'market.html', img: a.image_url, name: a.title, price: tee ? Number(tee.price) + Number(a.markup || 0) : 0 };
+    }));
+    if (!pool.length) return;
+    /* shuffled once per visit; a language switch keeps the order */
+    if (!order) {
+      order = [];
+      while (order.length < MAX) order = order.concat(shuffle(pool.map(function (_, k) { return k; })));
+      order = order.slice(0, MAX);
+    }
+    box.innerHTML = order.map(function (k) { return card(pool[k]); }).join('');
+    veil();
+  }
+  function veil() {
+    var box = $('home-rec');
+    if (!order) return; /* static cards (no live data): nothing veiled */
+    var cols = getComputedStyle(box).gridTemplateColumns.split(' ').length || 2;
+    var n = box.children.length, cut = n <= cols ? n : n - (n % cols || cols);
+    [].forEach.call(box.children, function (c, k) { c.inert = k >= cut; });
+  }
+  function loadRec() {
+    var base = api();
+    Promise.all([
+      fetch(base + '/api/products').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }),
+      fetch(base + '/api/artworks?page=1').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+    ]).then(function (res) {
       /* garments only: ready-made designs live in the catalogue */
-      products = (data.products || []).filter(function (p) {
+      garments = (res[0].products || []).filter(function (p) {
         return p.active !== false && (p.product_type || 'custom') !== 'ready';
-      }).slice(0, 6);
-      renderGarments();
-    }).catch(function () {
-      /* the static cards from index.html (LOOM-328) stay as they are */
-      if (box.querySelector('a.atl-pc')) return;
-      /* the error block replaces the row (a row would squeeze it) */
-      box.hidden = true;
-      var err = document.createElement('div');
-      err.className = 'atl-empty';
-      err.setAttribute('role', 'alert');
-      err.innerHTML = '<h3 class="atl-t2" data-i18n="atl.state.errT">' + esc(t('atl.state.errT', 'Nimadir noto‘g‘ri ketdi')) + '</h3>' +
-        '<p class="atl-lead" data-i18n="atl.state.errL">' + esc(t('atl.state.errL', '')) + '</p>' +
-        '<button type="button" class="atl-btn atl-btn-g" data-i18n="atl.reload">' + esc(t('atl.reload', 'Yangilash')) + '</button>';
-      err.querySelector('button').addEventListener('click', function () { location.reload(); });
-      box.parentNode.appendChild(err);
-    });
+      });
+      works = ((res[1] && res[1].items) || []).filter(function (a) { return a.image_url; }).slice(0, 12);
+      renderRec();
+    }).catch(function () { /* the static cards from index.html stay */ });
   }
-
-  function loadWorks() {
-    fetch(api() + '/api/artworks?page=1').then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.json();
-    }).then(function (data) {
-      var items = (data.items || []).filter(function (a) { return a.image_url; }).slice(0, 6);
-      if (!items.length) return;
-      $('home-works-list').innerHTML = items.map(function (a) {
-        var author = String(a.author || 'LOOM');
-        return '<a class="atl-pc" href="market.html">' +
-          '<span class="atl-cv atl-gtile atl-home-work"><img src="' + esc(a.image_url) + '" alt="" loading="lazy" decoding="async"></span>' +
-          '<span class="atl-pc-nm">' + esc(a.title) + '</span>' +
-          '<span class="atl-sm">' + esc(author.charAt(0) === '@' ? author : '@' + author) + '</span></a>';
-      }).join('');
-      $('home-works').hidden = false;
-    }).catch(function () { /* secondary content: stays hidden */ });
+  window.addEventListener('loom:langchange', renderRec);
+  if (window.matchMedia) {
+    ['(min-width: 600px)', '(min-width: 900px)'].forEach(function (m) {
+      var mq = matchMedia(m);
+      if (mq.addEventListener) mq.addEventListener('change', veil);
+    });
   }
 
   /* Desktop, signed in: a dark strip under the header while an order
@@ -317,32 +443,9 @@
   }
   window.addEventListener('loom:langchange', paintStrip);
 
-  window.addEventListener('loom:langchange', renderGarments);
-
-  /* ── Hero picture set in the admin panel (GET /api/site/hero) ── */
-  /* The static tee in index.html stays as the default and as the
-     fallback: the custom picture swaps in only once it has loaded.
-     A custom picture is a whole photo, so the print overlay goes. */
-  function loadHero() {
-    var g = document.querySelector('.atl-hero-g');
-    var img = g && g.querySelector('img');
-    if (!img) return;
-    fetch(api() + '/api/site/hero').then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) {
-        if (!j || !j.url) return;
-        var pre = new Image();
-        pre.onload = function () {
-          img.src = j.url;
-          img.alt = j.alt || '';
-          var pr = g.querySelector('.atl-hero-pr');
-          if (pr) pr.hidden = true;
-        };
-        pre.src = j.url;
-      })
-      .catch(function () { /* keep the default */ });
-  }
-  loadHero();
+  season();
+  pairs();
+  scrollFallback();
   loadUnpaid();
-  loadGarments();
-  loadWorks();
+  loadRec();
 })();

@@ -12,7 +12,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#f5f5f2" />
   <title>Toshkentda o‘z printingiz bilan futbolka va xudi — LOOM</title>
-  <meta name="description" content="Toshkentda futbolka, xudi va svitshotlarga bosma: o‘z rasmingiz, suratingiz yoki yozuvingiz. Futbolka 265 000 so‘mdan, butun O‘zbekiston bo‘ylab yetkazamiz." />
+  <meta name="description" content="Toshkentda futbolka, xudi va svitshotlarga bosma: o‘z rasmingiz, suratingiz yoki yozuvingiz. Futbolka 220 000 so‘mdan, butun O‘zbekiston bo‘ylab yetkazamiz." />
 
   <!-- Google Search Console verification -->
   <meta name="google-site-verification" content="ugK0Tw9RsBGOrDkBK4CYmOn4wrQHuS36_fPRz1l045Y" />
@@ -30,14 +30,14 @@
   <meta property="og:site_name" content="LOOM" />
   <meta property="og:locale" content="uz_UZ" />
   <meta property="og:title" content="Toshkentda o‘z printingiz bilan futbolka va xudi — LOOM" />
-  <meta property="og:description" content="Toshkentda futbolka, xudi va svitshotlarga bosma: o‘z rasmingiz, suratingiz yoki yozuvingiz. Futbolka 265 000 so‘mdan, butun O‘zbekiston bo‘ylab yetkazamiz." />
+  <meta property="og:description" content="Toshkentda futbolka, xudi va svitshotlarga bosma: o‘z rasmingiz, suratingiz yoki yozuvingiz. Futbolka 220 000 so‘mdan, butun O‘zbekiston bo‘ylab yetkazamiz." />
   <meta property="og:url" content="https://loomdesign.uz/uz/" />
   <meta property="og:image" content="https://loomdesign.uz/images/og-image.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Toshkentda o‘z printingiz bilan futbolka va xudi — LOOM" />
-  <meta name="twitter:description" content="Toshkentda futbolka, xudi va svitshotlarga bosma: o‘z rasmingiz, suratingiz yoki yozuvingiz. Futbolka 265 000 so‘mdan, butun O‘zbekiston bo‘ylab yetkazamiz." />
+  <meta name="twitter:description" content="Toshkentda futbolka, xudi va svitshotlarga bosma: o‘z rasmingiz, suratingiz yoki yozuvingiz. Futbolka 220 000 so‘mdan, butun O‘zbekiston bo‘ylab yetkazamiz." />
   <meta name="twitter:image" content="https://loomdesign.uz/images/og-image.jpg" />
 
   <!-- Structured data -->
@@ -145,31 +145,12 @@
     .atl-splash-cur { position: fixed; inset: 0; background: var(--cta); transform: translateY(100%); }
     @keyframes atl-fill { from { transform: scaleX(0); } }
 
-    /* Hero: the workbench. A real garment on the grid canvas. */
-    .atl-hero { display: flex; flex-direction: column; gap: 16px; }
-    .atl-hero-tx { display: flex; flex-direction: column; gap: 14px; }
-    .atl-hero-cv { border-radius: var(--r-panel); height: 300px; display: grid; place-items: center; }
-    .atl-hero-g { position: relative; height: 86%; aspect-ratio: 1; }
-    .atl-hero-g img { position: absolute; display: block; }
-    .atl-hero-g > img:first-child { inset: 0; width: 100%; height: 100%; object-fit: contain; }
-    .atl-hero-pr { left: 37%; top: 22%; width: 26%; height: auto; filter: invert(1); mix-blend-mode: multiply; } /* the art files are white on black: print it as ink on the white tee */
-
-    .atl-facts { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); border-block: 1px solid var(--ln); }
-    .atl-facts li { padding: 12px 12px 12px 0; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; row-gap: 2px; align-items: center; }
-    .atl-facts li > * { grid-column: 2; }
-    .atl-facts li > svg { grid-column: 1; grid-row: 1; color: var(--mut); }
-    .atl-facts b { font: 700 18px/1.15 var(--f); font-stretch: 110%; }
-    .atl-facts span { font-size: 13px; color: var(--mut); }
-
-    /* The three steps are a real sequence, so they are numbered. */
-    .atl-home-sec { display: flex; flex-direction: column; gap: 12px; }
-
     /* First-visit onboarding: three skippable cards. */
     .atl-onb { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; background: var(--page); padding-top: var(--atl-st); }
     .atl-onb-art { flex: 1; min-height: 0; display: grid; place-items: center; padding: 24px; }
     .atl-onb-g { position: relative; height: 100%; max-height: 300px; aspect-ratio: 1; }
     .atl-onb-g img, .atl-onb-g svg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-    .atl-onb-g .atl-hero-pr { inset: auto; left: 37%; top: 22%; width: 26%; height: auto; }
+    .atl-onb-g .atl-hero-pr { inset: auto; left: 37%; top: 22%; width: 26%; height: auto; filter: invert(1); mix-blend-mode: multiply; } /* the art files are white on black: print them as ink on the white tee */
     .atl-onb-g .atl-onb-pay { inset: 20%; width: 60%; height: 60%; } /* the card art has heavy outlines: show it smaller than the tees */
     .atl-onb-tx { padding: 20px 16px calc(16px + var(--atl-sb)); display: flex; flex-direction: column; gap: 14px; }
     .atl-onb-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; }
@@ -178,36 +159,14 @@
     .atl-onb-dots i.atl-on { width: 22px; background: var(--ink); }
     .atl-onb-lang { display: flex; gap: 4px; }
     html.atl-onb-open .atl-bnav { display: none; }
-    .atl-hd .atl-lnk, .atl-onb-top .atl-lnk { justify-content: flex-end; }
+    .atl-onb-top .atl-lnk { justify-content: flex-end; }
 
     @media (min-width: 900px) {
-      .atl-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 48px; align-items: center; }
-      .atl-hero .atl-t1 { font-size: 56px; }
-      .atl-hero-cv { height: 460px; }
-      .atl-home-sec .atl-ol { grid-template-columns: repeat(3, 1fr); gap: 28px; }
       .atl-onb { flex-direction: row; }
       .atl-onb-art { flex: 1.2; }
       .atl-onb-g { max-height: 460px; }
       .atl-onb-tx { flex: 1; justify-content: center; padding: 60px; max-width: 620px; }
 
-      /* Desktop pages (LOOM-333, mockup 2026-11-15) */
-      .atl-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 56px; padding-bottom: 16px; }
-      .atl-hero .atl-t1 { font-size: 64px; line-height: 1.02; letter-spacing: -.015em; }
-      .atl-hero .atl-lead { font-size: 18px; line-height: 1.45; max-width: 56ch; }
-      .atl-hero .atl-btns > * { flex: none; padding: 0 22px; }
-      .atl-hero-tx { gap: 24px; }
-      .atl-hero-cv { height: 520px; }
-      .atl-hero-g { height: auto; width: min(86%, 447px); }
-      .atl-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-      .atl-facts li { padding: 20px 0; }
-      .atl-facts b { font-size: 28px; line-height: 1.1; font-stretch: 112%; }
-      .atl-facts span { font-size: 13.5px; }
-      .atl-facts li > svg { width: 24px; height: 24px; }
-      .atl-home-sec { gap: 20px; padding-top: 24px; }
-      .atl-home-sec .atl-t2 { font-size: 30px; letter-spacing: -.01em; }
-      .atl-home-sec .atl-hscroll { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px 24px; }
-      .atl-home-sec .atl-ol { gap: 24px; }
-      .atl-home-lab { padding: 12px 24px; }
       /* unpaid order: dark strip under the header (assets/home.js) */
       .atl-home-strip { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px max(48px, calc((100% - 1184px) / 2)); background: var(--ink); color: var(--surface); font: 600 14px var(--f); }
       .atl-home-strip .atl-btn { margin-left: auto; height: 44px; }
@@ -223,6 +182,150 @@
       .atl-onb-card p { color: var(--mut); font-size: 13.5px; }
       .atl-onb-d .atl-btns { justify-content: space-between; }
       .atl-onb-d .atl-btns > * { flex: none; }
+    }
+
+    /* ── Home redesign (canvas L101 phone, W101 desktop) ───────────────
+       Season colours come from assets/home.js (body style); the defaults
+       are New Year. Phone: the header and the banner read as one panel;
+       scrolling the first 160 px turns the header white and folds the
+       wordmark away, the white sheet then slides over the sticky banner,
+       which shrinks to 0.92 and dims. CSS scroll-driven animations, with
+       a rAF fallback (--hm-h, --hm-p from home.js). */
+    body[data-page="home"] {
+      --hm-bg: #25463b; --hm-fg: #ffffff; --hm-pill: rgba(255, 255, 255, .14);
+      --hm-box: rgba(17, 20, 24, .2); --hm-cta: rgba(17, 20, 24, .24);
+      --hm-top: calc(72px + var(--atl-st));
+      --hm-ease: cubic-bezier(.22, 1, .36, 1);
+    }
+    html.tma body[data-page="home"] { --hm-top: var(--atl-st); }
+
+    .hm-ban-in { position: relative; display: block; height: 100%; overflow: hidden; background: var(--hm-bg); color: var(--hm-fg); text-decoration: none; }
+    .hm-ban-ph { position: absolute; right: -12px; top: 0; width: 66%; height: 100%; object-fit: cover; object-position: var(--hm-pos, 55%) 50%; -webkit-mask-image: linear-gradient(to right, transparent 0, #000 30%); mask-image: linear-gradient(to right, transparent 0, #000 30%); }
+    .hm-ban-tx { position: relative; height: 100%; padding: 16px 16px 40px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+    .hm-ban-when, .hm-ban-sub { display: none; }
+    .hm-ban-cd { display: flex; gap: 2px; padding: 4px; border-radius: 16px; background: var(--hm-box); }
+    .hm-ban-cd > span { min-width: 46px; padding: 3px 0 2px; display: flex; flex-direction: column; align-items: center; }
+    .hm-ban-cd b { font: 800 20px/1.1 var(--f); font-variant-numeric: tabular-nums; }
+    .hm-ban-cd i { font: 600 11.5px var(--f); font-style: normal; }
+    .hm-ban-t { max-width: 52%; margin-top: 4px; font: 800 32px/1.02 var(--f); font-stretch: 112%; letter-spacing: -.01em; }
+    .hm-ban-cta { height: 36px; padding: 0 16px; border-radius: 18px; background: var(--hm-cta); display: inline-flex; align-items: center; font: 700 14px var(--f); white-space: nowrap; }
+
+    .hm-duo { display: flex; gap: 8px; }
+    .hm-pair, .hm-make { position: relative; height: 176px; border-radius: 22px; overflow: hidden; color: #fff; text-decoration: none; display: block; transition: transform 140ms var(--hm-ease); }
+    .hm-pair:active, .hm-make:active { transform: scale(.97); }
+    .hm-pair { flex: 3; min-width: 0; background: #17181f; }
+    .hm-pair-track { position: absolute; inset: 0; display: flex; flex-direction: column; transition: transform 400ms var(--hm-ease); }
+    .hm-pair-s { position: relative; flex: none; height: 100%; display: block; }
+    .hm-pair-s img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .hm-pair-s::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(17, 20, 24, .55) 0, rgba(17, 20, 24, 0) 38%, rgba(17, 20, 24, 0) 58%, rgba(17, 20, 24, .72) 100%); }
+    .hm-pair-s b { position: absolute; z-index: 1; left: 14px; right: 28px; bottom: 12px; font: 800 16px/1.15 var(--f); }
+    .hm-pair-h { position: absolute; left: 14px; top: 14px; right: 28px; font: 800 18px/1.1 var(--f); }
+    .hm-pair-dots { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 4px; }
+    .hm-pair-dots i { width: 5px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .5); transition: height 200ms var(--hm-ease); }
+    .hm-pair-dots i.is-on { height: 14px; background: #fff; }
+    .hm-make { flex: 2; min-width: 0; background: var(--cta); padding: 14px; }
+    .hm-make img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 66% 60%; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 52%); mask-image: linear-gradient(to bottom, transparent 0, #000 52%); }
+    .hm-make-tx { position: relative; display: flex; flex-direction: column; gap: 4px; }
+    .hm-make-tx b { font: 800 18px/1.1 var(--f); }
+    .hm-make-tx span { font: 600 13px/1.25 var(--f); opacity: .92; }
+    .hm-make-plus { position: absolute; right: 10px; bottom: 10px; width: 44px; height: 44px; border-radius: 22px; background: #fff; fill: var(--cta); box-shadow: 0 4px 12px rgba(17, 20, 24, .28); display: grid; place-items: center; }
+    .hm-pair:focus-visible, .hm-make:focus-visible, .hm-ban-in:focus-visible { outline-offset: 3px; }
+
+    .hm-chips { display: flex; gap: 18px; padding: 10px 16px 0; margin: 0 -16px; overflow-x: auto; scrollbar-width: none; }
+    .hm-chips::-webkit-scrollbar { display: none; }
+    .hm-chips a { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font: 700 16px var(--f); color: var(--ink); text-decoration: none; }
+
+    .hm-rec-h { padding: 22px 0 10px; font: 800 22px/1.15 var(--f); }
+    .hm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 8px; }
+    .hm-grid .atl-gtile { aspect-ratio: 1; border-radius: 20px; }
+    .hm-grid .atl-pc-nm { font-weight: 500; font-size: 14px; }
+    .hm-grid .atl-pc-pr { font-weight: 800; font-size: 15.5px; margin-top: -6px; }
+    .hm-more { position: relative; margin-top: -80px; padding-top: 12px; background: var(--page); }
+    .hm-more::before { content: ""; position: absolute; left: -16px; right: -16px; bottom: 100%; height: 160px; pointer-events: none; -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); background: linear-gradient(to bottom, transparent 0, color-mix(in srgb, var(--page) 70%, transparent) 35%, color-mix(in srgb, var(--page) 92%, transparent) 70%, var(--page) 100%); -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 28%); mask-image: linear-gradient(to bottom, transparent 0, #000 28%); }
+    .hm-more-btn { position: relative; height: 68px; border-radius: 34px 34px 34px 12px; background: var(--cta); color: var(--on-cta); display: flex; align-items: center; gap: 12px; padding: 0 8px 0 24px; font: 800 18px/1.15 var(--f); text-decoration: none; box-shadow: 0 10px 24px rgba(217, 53, 41, .32); transition: transform 140ms var(--hm-ease), background 140ms var(--hm-ease); }
+    .hm-more-btn:hover { background: var(--cta-press); }
+    .hm-more-btn:active { transform: scale(.97); }
+    .hm-more-btn > span { flex: 1; }
+    .hm-more-btn i { width: 52px; height: 52px; flex: none; border-radius: 26px; background: #fff; display: grid; place-items: center; }
+    .hm-more-btn svg { fill: none; stroke: var(--cta); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+    @media (max-width: 899.98px) {
+      .atl-home { padding: 0; gap: 0; }
+      .hm-ban { position: sticky; top: var(--hm-top); z-index: 0; height: 252px; }
+      .hm-ban-in { transform-origin: 50% 0; }
+      .hm-sheet { position: relative; z-index: 1; margin-top: -24px; padding: 16px 16px 24px; border-radius: 24px 24px 0 0; background: var(--page); box-shadow: 0 -10px 28px rgba(17, 20, 24, .16); }
+
+      /* Home modifier of the shell header (assets/shell.js .atl-mhd) */
+      body[data-page="home"] .atl-mhd { background: var(--hm-bg); transition: none; box-shadow: none; }
+      body[data-page="home"] .atl-mhd-pill { background: var(--hm-pill); }
+      body[data-page="home"] .atl-mhd .atl-wm { max-width: 124px; overflow: hidden; white-space: nowrap; transform-origin: 0 50%; color: var(--hm-fg); }
+      body[data-page="home"] .atl-mhd .atl-wm i { color: inherit; }
+      body[data-page="home"] .atl-mhd [data-atl-menu] { color: var(--hm-fg); }
+      @keyframes hm-hd { to { background-color: var(--atl-hd-bg); box-shadow: 0 1px 0 var(--ln), 0 8px 16px -12px rgba(17, 20, 24, .2); } }
+      @keyframes hm-hd-pill { to { background-color: var(--atl-hd-pill); } }
+      @keyframes hm-hd-wm { to { max-width: 0; padding-left: 0; padding-right: 0; margin-right: -6px; opacity: 0; transform: translateX(-12px) scale(.9); visibility: hidden; } }
+      @keyframes hm-hd-ink { to { color: var(--ink); } }
+      @keyframes hm-recede { to { transform: translateY(-14px) scale(.92); filter: brightness(.6); } }
+      @supports (animation-timeline: scroll()) {
+        body[data-page="home"] .atl-mhd, body[data-page="home"] .atl-mhd-pill, body[data-page="home"] .atl-mhd .atl-wm, body[data-page="home"] .atl-mhd [data-atl-menu] {
+          animation: linear both; animation-timeline: scroll(root block); animation-range: 0 160px;
+        }
+        body[data-page="home"] .atl-mhd { animation-name: hm-hd; }
+        body[data-page="home"] .atl-mhd-pill { animation-name: hm-hd-pill; }
+        body[data-page="home"] .atl-mhd .atl-wm { animation-name: hm-hd-wm; }
+        body[data-page="home"] .atl-mhd [data-atl-menu] { animation-name: hm-hd-ink; }
+        .hm-ban-in { animation: hm-recede linear both; animation-timeline: scroll(root block); animation-range: 0 252px; }
+      }
+      @supports not (animation-timeline: scroll()) {
+        body[data-page="home"] .atl-mhd { background: color-mix(in srgb, var(--hm-bg), var(--atl-hd-bg) calc(var(--hm-h, 0) * 100%)); box-shadow: 0 1px 0 rgba(17, 20, 24, calc(var(--hm-h, 0) * .08)); }
+        body[data-page="home"] .atl-mhd-pill { background: color-mix(in srgb, var(--hm-pill), var(--atl-hd-pill) calc(var(--hm-h, 0) * 100%)); }
+        body[data-page="home"] .atl-mhd .atl-wm { max-width: calc((1 - var(--hm-h, 0)) * 124px); padding: 0 calc((1 - var(--hm-h, 0)) * 8px) 0 calc((1 - var(--hm-h, 0)) * 12px); margin-right: calc(var(--hm-h, 0) * -6px); opacity: calc(1 - var(--hm-h, 0)); transform: translateX(calc(var(--hm-h, 0) * -12px)) scale(calc(1 - var(--hm-h, 0) * .1)); }
+        body[data-page="home"] .atl-mhd [data-atl-menu] { color: color-mix(in srgb, var(--hm-fg), var(--ink) calc(var(--hm-h, 0) * 100%)); }
+        .hm-ban-in { transform: translateY(calc(var(--hm-p, 0) * -14px)) scale(calc(1 - var(--hm-p, 0) * .08)); filter: brightness(calc(1 - var(--hm-p, 0) * .4)); }
+      }
+    }
+    @media (max-width: 899.98px) and (prefers-reduced-motion: reduce) {
+      body[data-page="home"] .atl-mhd, body[data-page="home"] .atl-mhd-pill, body[data-page="home"] .atl-mhd .atl-wm, body[data-page="home"] .atl-mhd [data-atl-menu] { animation-timing-function: steps(1, end); }
+      .hm-ban-in { animation: none !important; transform: none !important; filter: none !important; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .hm-pair-track, .hm-pair-dots i, .hm-pair, .hm-make, .hm-more-btn { transition: none; }
+    }
+    @media (min-width: 600px) and (max-width: 899.98px) {
+      .hm-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+
+    @media (min-width: 900px) {
+      .atl-home { gap: 16px; }
+      .hm-ban-in { min-height: 320px; border-radius: 14px; }
+      .hm-ban-ph { right: 0; width: 52%; -webkit-mask-image: linear-gradient(to right, transparent 0, #000 22%); mask-image: linear-gradient(to right, transparent 0, #000 22%); }
+      .hm-ban-tx { min-height: 320px; padding: 40px; gap: 16px; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto 1fr auto; align-items: end; justify-items: start; }
+      .hm-ban-when { display: block; grid-column: 1 / -1; font: 600 15px var(--f); opacity: .9; }
+      .hm-ban-sub { display: block; grid-column: 1 / -1; align-self: start; max-width: 46%; font: 800 48px/1.04 var(--f); font-stretch: 112%; letter-spacing: -.01em; text-wrap: balance; }
+      .hm-ban-t { display: none; }
+      .hm-ban-cd { grid-row: 3; gap: 8px; padding: 0; background: none; }
+      .hm-ban-cd > span { min-width: 64px; padding: 8px 0 6px; border-radius: 8px; background: var(--hm-box); }
+      .hm-ban-cd b { font-size: 28px; }
+      .hm-ban-cd i { font-size: 12px; opacity: .85; }
+      .hm-ban-cta { grid-row: 3; height: 48px; padding: 0 20px; border-radius: 8px; font-size: 15px; }
+      .hm-duo { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; }
+      .hm-pair, .hm-make { height: 320px; border-radius: 14px; }
+      .hm-pair:active, .hm-make:active { transform: none; }
+      .hm-pair-h, .hm-make-tx b { font-size: 24px; font-stretch: 112%; line-height: 1.08; }
+      .hm-pair-h { left: 28px; top: 26px; right: 48px; }
+      .hm-pair-s b { left: 28px; right: 48px; bottom: 24px; font-size: 20px; }
+      .hm-pair-dots { right: 14px; gap: 5px; }
+      .hm-pair-dots i { width: 6px; }
+      .hm-make { padding: 26px 28px; }
+      .hm-make img { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 46%); mask-image: linear-gradient(to bottom, transparent 0, #000 46%); }
+      .hm-make-tx span { font-size: 15px; }
+      .hm-make-plus { right: 20px; bottom: 20px; width: 56px; height: 56px; border-radius: 28px; }
+      .hm-make-plus svg { width: 26px; height: 26px; }
+      .hm-chips { margin: 8px 0 0; padding: 0; gap: 28px; }
+      .hm-rec-h { padding: 24px 0 16px; font-size: 30px; letter-spacing: -.01em; }
+      .hm-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 32px 24px; }
+      .hm-more::before { left: 0; right: 0; }
+      .hm-more-btn { width: min(100%, 440px); margin: 0 auto; }
     }
   </style>
 </head>
@@ -250,67 +353,74 @@
     <span class="atl-splash-cur"></span>
   </div>
 
-  <main class="atl-wrap">
-    <section class="atl-hero">
-      <div class="atl-hero-tx">
-        <h1 class="atl-t1" data-i18n="atl.home.h1">O‘ylab topganingizni kiying.</h1>
-        <p class="atl-lead" data-i18n="atl.home.lead">Kiyimni tanlang, rasm yoki matn qo‘shing, 3D da ko‘ring. Butun O‘zbekiston bo‘ylab yetkazamiz.</p>
-        <div class="atl-btns">
-          <a class="atl-btn atl-btn-p" href="/configurator.html" data-tma-main data-i18n="atl.nav.create">Dizayn yaratish</a>
-          <a class="atl-btn" href="/uz/catalog" data-i18n="atl.home.toCatalog">Katalogni ko‘rish</a>
-        </div>
-      </div>
-      <a class="atl-cv atl-hero-cv" href="/configurator.html" aria-label="Konstruktorni ochish" data-i18n-attr="aria-label:atl.home.openCfg">
-        <span class="atl-hero-g">
-          <img src="/images/home/hero-khabib-tee-v1.webp" alt="Printli futbolka" data-i18n-attr="alt:atl.land.tee.name" width="1200" height="1200" fetchpriority="high" />
+  <main class="atl-wrap atl-home">
+    <h1 class="atl-sr" data-i18n="atl.home.h1">O‘ylab topganingizni kiying.</h1>
+
+    <!-- Seasonal banner (canvas L101/L106–L108, W101): the next holiday by
+         Tashkent date. assets/home.js picks it and runs the countdown; the
+         static copy is New Year. -->
+    <section class="hm-ban" aria-label="O‘ylab topganingizni kiying." data-i18n-attr="aria-label:atl.home.h1">
+      <a class="hm-ban-in" id="hm-ban" href="/configurator.html">
+        <img class="hm-ban-ph" id="hm-ban-ph" src="/images/home/season-newyear.webp" width="1200" height="675" alt="" fetchpriority="high" draggable="false">
+        <span class="hm-ban-tx">
+          <span class="hm-ban-when"><span id="hm-ban-date" data-i18n="atl.home.sea.ny.date">1-yanvar</span> · <span id="hm-ban-name" data-i18n="atl.home.sea.ny.name">Yangi yil</span></span>
+          <span class="hm-ban-cd" id="hm-ban-cd" role="timer">
+            <span><b>—</b><i data-i18n="atl.home.cd.d">kun</i></span><span><b>—</b><i data-i18n="atl.home.cd.h">soat</i></span><span><b>—</b><i data-i18n="atl.home.cd.m">daqiqa</i></span>
+          </span>
+          <b class="hm-ban-t" id="hm-ban-t" data-i18n="atl.home.sea.ny.until">Yangi yilgacha</b>
+          <b class="hm-ban-sub" id="hm-ban-sub" data-i18n="atl.home.sea.ny.sub">Yangi yilga sovg‘a — o‘z dizayningiz bilan</b>
+          <span class="hm-ban-cta" id="hm-ban-cta" data-i18n="atl.nav.create">Dizayn yaratish</span>
         </span>
       </a>
     </section>
 
-    <ul class="atl-facts">
-      <li><svg class="atl-ic atl-ic-s" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 17H3V6h11v11M9 17h6M14 9h4l3 4v4h-2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg><b data-i18n="atl.home.fact1">2–4 kun</b><span data-i18n="atl.home.fact1Sub">Toshkentda yetkazish, 30 000 so‘m</span></li>
-      <li><svg class="atl-ic atl-ic-s" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M3 8h14M12 19h8m-3-3 3 3-3 3"/></svg><b data-i18n="atl.home.fact2">Oldindan to‘lov</b><span data-i18n="atl.home.fact2Sub">LOOM kartasiga o‘tkazma</span></li>
-      <li><svg class="atl-ic atl-ic-s" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8h16v8H4z"/><path d="M7 8v4m3-4v2m3-2v4m3-4v2m3-2v4"/></svg><b data-i18n="atl.home.fact3">30 × 40 sm</b><span data-i18n="atl.home.fact3Sub">bosma maydoni</span></li>
-    </ul>
-
-    <section class="atl-home-sec" aria-labelledby="home-garments-h">
-      <div class="atl-hd">
-        <h2 class="atl-t2" id="home-garments-h" data-i18n="atl.home.garments">Kiyimlar</h2>
-        <a class="atl-lnk" href="/uz/catalog" data-i18n="atl.home.seeAll">Hammasini ko‘rish</a>
+    <!-- White sheet: slides over the banner on phones. -->
+    <div class="hm-sheet">
+      <div class="hm-duo">
+        <!-- TODO(redesign templates PR): link to the couple templates page once it exists. -->
+        <a class="hm-pair" id="hm-pair" href="/uz/catalog">
+          <span class="hm-pair-track" id="hm-pair-track">
+            <span class="hm-pair-s"><img src="/images/home/pair-only-you.webp" width="720" height="814" alt="" loading="lazy" decoding="async" style="object-position: 50% 44%"><b data-i18n="atl.home.pair1">Only You xudilar</b></span>
+            <span class="hm-pair-s" aria-hidden="true"><img src="/images/home/pair-hoodies.webp" width="900" height="506" alt="" loading="lazy" decoding="async" style="object-position: 72% 46%"><b data-i18n="atl.home.pair2">Juftlik xudilar</b></span>
+            <span class="hm-pair-s" aria-hidden="true"><img src="/images/home/pair-only-you-black.webp" width="720" height="796" alt="" loading="lazy" decoding="async" style="object-position: 50% 40%"><b data-i18n="atl.home.pair3">Only You qora juftlik</b></span>
+          </span>
+          <b class="hm-pair-h" data-i18n="atl.home.pairs">Juftlik to‘plamlari</b>
+          <span class="hm-pair-dots" aria-hidden="true"><i class="is-on"></i><i></i><i></i></span>
+        </a>
+        <a class="hm-make" href="/configurator.html">
+          <img src="/images/home/create-tee.webp" width="900" height="506" alt="" loading="lazy" decoding="async">
+          <span class="hm-make-tx"><b data-i18n="atl.home.createTee">Futbolka yaratish</b><span data-i18n="atl.home.createTeeSub">Noldan, o‘z dizayningiz</span></span>
+          <span class="hm-make-plus" aria-hidden="true"><svg viewBox="0 0 256 256" width="22" height="22"><path d="M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z"/></svg></span>
+        </a>
       </div>
-      <!-- Static cards = the live garments on 2026-11-15, for crawlers without JS.
-           assets/home.js replaces them; tools/check-static-prices.mjs checks them. -->
-      <div class="atl-hscroll" id="home-garments">
-        <a class="atl-pc" href="/product.html?slug=tshirt-regular"><span class="atl-cv atl-gtile"><img src="/images/home/hero-tee-v1.webp" width="1200" height="1200" alt="" loading="lazy" decoding="async"></span><span class="atl-pc-nm" data-i18n="seo.prod.tshirt-regular">Futbolka oversize</span><span class="atl-pc-pr">265&nbsp;000 <span data-i18n="cfg.currency">so‘m</span></span></a>
-        <a class="atl-pc" href="/product.html?slug=hoodie-regular"><span class="atl-cv atl-gtile"><img src="/images/garments/hoodie-front-v1.webp" width="1200" height="1200" alt="" loading="lazy" decoding="async"></span><span class="atl-pc-nm" data-i18n="seo.prod.hoodie-regular">Klassik xudi</span><span class="atl-pc-pr">345&nbsp;000 <span data-i18n="cfg.currency">so‘m</span></span></a>
-        <a class="atl-pc" href="/product.html?slug=sweatshirt"><span class="atl-cv atl-gtile"><img src="/images/garments/sweatshirt-front-v1.webp" width="1200" height="1200" alt="" loading="lazy" decoding="async"></span><span class="atl-pc-nm" data-i18n="seo.prod.sweatshirt">Svitshot</span><span class="atl-pc-pr">295&nbsp;000 <span data-i18n="cfg.currency">so‘m</span></span></a>
-      </div>
-      <p class="atl-glinks"><a class="atl-lnk" href="/uz/futbolka-s-printom" data-i18n="atl.land.tee.name">Printli futbolka</a><a class="atl-lnk" href="/uz/hudi-s-printom" data-i18n="atl.land.hoodie.name">Printli xudi</a><a class="atl-lnk" href="/uz/svitshot-s-printom" data-i18n="atl.land.sweat.name">Printli svitshot</a></p>
-    </section>
+      <!-- Telegram MainButton source (assets/shell.js); never shown on the site. -->
+      <a class="atl-sr" href="/configurator.html" data-tma-main tabindex="-1" aria-hidden="true" data-i18n="atl.nav.create">Dizayn yaratish</a>
 
-    <section class="atl-home-sec" aria-labelledby="home-steps-h">
-      <h2 class="atl-t2" id="home-steps-h" data-i18n="atl.home.steps">Uch qadam</h2>
-      <ol class="atl-ol">
-        <li><b>1</b><span><b data-i18n="atl.home.s1">Kiyim va rang</b><i data-i18n="atl.home.s1Sub">Oq yoki qora, o‘lchamni keyin tanlaysiz.</i></span></li>
-        <li><b>2</b><span><b data-i18n="atl.home.s2">Rasm yoki matn</b><i data-i18n="atl.home.s2Sub">Yuklang, suring, kattalashtiring. 2D va 3D.</i></span></li>
-        <li><b>3</b><span><b data-i18n="atl.home.s3">Buyurtma</b><i data-i18n="atl.home.s3Sub">Kartaga o‘tkazma, chekni yuklaysiz, tasdiqlangach tikamiz.</i></span></li>
-      </ol>
-    </section>
+      <nav class="hm-chips" aria-label="Tezkor bo‘limlar" data-i18n-attr="aria-label:atl.home.chipsAria">
+        <!-- TODO(redesign favourites PR): favourites page; catalog until then. -->
+        <a href="/uz/catalog"><svg viewBox="0 0 256 256" width="20" height="20" fill="#fc5044" aria-hidden="true"><path d="M240,102c0,70-103.79,126.66-108.21,129a8,8,0,0,1-7.58,0C119.79,228.66,16,172,16,102A62.07,62.07,0,0,1,78,40c20.65,0,38.73,8.88,50,23.89C139.27,48.88,157.35,40,178,40A62.07,62.07,0,0,1,240,102Z"/></svg><span data-i18n="atl.home.chipFav">sevimli</span></a>
+        <!-- TODO(redesign catalog filters PR): sale filter; catalog until then. -->
+        <a href="/uz/catalog"><svg viewBox="0 0 256 256" width="20" height="20" fill="#f97316" aria-hidden="true"><path d="M243.31,136,144,36.69A15.86,15.86,0,0,0,132.69,32H40a8,8,0,0,0-8,8v92.69A15.86,15.86,0,0,0,36.69,144L136,243.31a16,16,0,0,0,22.63,0l84.68-84.68a16,16,0,0,0,0-22.63ZM84,96A12,12,0,1,1,96,84,12,12,0,0,1,84,96Z"/></svg><span data-i18n="atl.home.chipSale">chegirma</span></a>
+        <!-- newest designer prints live in the market -->
+        <a href="/market.html"><svg viewBox="0 0 256 256" width="20" height="20" fill="#eab308" aria-hidden="true"><path d="M208,144a15.78,15.78,0,0,1-10.42,14.94L146,178l-19,51.62a15.92,15.92,0,0,1-29.88,0L78,178l-51.62-19a15.92,15.92,0,0,1,0-29.88L78,110l19-51.62a15.92,15.92,0,0,1,29.88,0L146,110l51.62,19A15.78,15.78,0,0,1,208,144ZM152,48h16V64a8,8,0,0,0,16,0V48h16a8,8,0,0,0,0-16H184V16a8,8,0,0,0-16,0V32H152a8,8,0,0,0,0,16Zm88,32h-8V72a8,8,0,0,0-16,0v8h-8a8,8,0,0,0,0,16h8v8a8,8,0,0,0,16,0V96h8a8,8,0,0,0,0-16Z"/></svg><span data-i18n="atl.home.chipNew">yangi</span></a>
+        <!-- TODO(redesign templates PR): couple templates; catalog until then. -->
+        <a href="/uz/catalog"><svg viewBox="0 0 256 256" width="20" height="20" fill="#a855f7" aria-hidden="true"><path d="M164.47,195.63a8,8,0,0,1-6.7,12.37H10.23a8,8,0,0,1-6.7-12.37,95.83,95.83,0,0,1,47.22-37.71,60,60,0,1,1,66.5,0A95.83,95.83,0,0,1,164.47,195.63Zm87.91-.15a95.87,95.87,0,0,0-47.13-37.56A60,60,0,0,0,144.7,54.59a4,4,0,0,0-1.33,6A75.83,75.83,0,0,1,147,150.53a4,4,0,0,0,1.07,5.53,112.32,112.32,0,0,1,29.85,30.83,23.92,23.92,0,0,1,3.65,16.47,4,4,0,0,0,3.95,4.64h60.3a7.73,7.73,0,0,0,6.57-3.5A8,8,0,0,0,252.38,195.48Z"/></svg><span data-i18n="atl.home.chipPair">juftlik</span></a>
+      </nav>
 
-    <!-- Shown only when the market has approved prints. -->
-    <section class="atl-home-sec" id="home-works" aria-labelledby="home-works-h" hidden>
-      <div class="atl-hd">
-        <h2 class="atl-t2" id="home-works-h" data-i18n="atl.home.works">Dizaynerlar ishlari</h2>
-        <a class="atl-lnk" href="/market.html" data-i18n="atl.home.toMarket">Marketga</a>
-      </div>
-      <div class="atl-hscroll" id="home-works-list"></div>
-    </section>
-
-    <a class="atl-row atl-panel atl-home-lab" href="/lab.html">
-      <span class="atl-row-ico"><svg class="atl-ic atl-ic-s" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3c1.4 4.6 3.4 6.6 8 8-4.6 1.4-6.6 3.4-8 8-1.4-4.6-3.4-6.6-8-8 4.6-1.4 6.6-3.4 8-8zM19 2c.5 1.7 1.3 2.5 3 3-1.7.5-2.5 1.3-3 3-.5-1.7-1.3-2.5-3-3 1.7-.5 2.5-1.3 3-3z"/></svg></span>
-      <span class="atl-row-tx"><b data-i18n="atl.nav.lab">LOOM Lab</b><i data-i18n="atl.home.labSub">So‘z bilan tasvirlang — printni Lab chizadi</i></span>
-      <span class="atl-tag" data-i18n="atl.soon">Tez orada</span>
-    </a>
+      <section class="hm-rec" aria-labelledby="hm-rec-h">
+        <h2 class="hm-rec-h" id="hm-rec-h" data-i18n="atl.home.rec">Tavsiya qilamiz</h2>
+        <!-- Static cards = the live garments, for crawlers without JS.
+             assets/home.js replaces them; tools/check-static-prices.mjs checks them. -->
+        <div class="hm-grid" id="home-rec">
+          <a class="atl-pc" href="/product.html?slug=tshirt-regular"><span class="atl-cv atl-gtile"><img src="/images/home/hero-tee-v1.webp" width="1200" height="1200" alt="" loading="lazy" decoding="async"></span><span class="atl-pc-nm" data-i18n="seo.prod.tshirt-regular">Futbolka oversize</span><span class="atl-pc-pr">220&nbsp;000 <span data-i18n="cfg.currency">so‘m</span></span></a>
+          <a class="atl-pc" href="/product.html?slug=hoodie-regular"><span class="atl-cv atl-gtile"><img src="/images/garments/hoodie-front-v1.webp" width="1200" height="1200" alt="" loading="lazy" decoding="async"></span><span class="atl-pc-nm" data-i18n="seo.prod.hoodie-regular">Klassik xudi</span><span class="atl-pc-pr">250&nbsp;000 <span data-i18n="cfg.currency">so‘m</span></span></a>
+          <a class="atl-pc" href="/product.html?slug=sweatshirt"><span class="atl-cv atl-gtile"><img src="/images/garments/sweatshirt-front-v1.webp" width="1200" height="1200" alt="" loading="lazy" decoding="async"></span><span class="atl-pc-nm" data-i18n="seo.prod.sweatshirt">Svitshot</span><span class="atl-pc-pr">240&nbsp;000 <span data-i18n="cfg.currency">so‘m</span></span></a>
+        </div>
+        <div class="hm-more">
+          <a class="hm-more-btn" href="/uz/catalog"><span data-i18n="atl.home.recAll">Hammasini katalogda ko‘rish</span><i aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M5 12h14M13 6l6 6-6 6"/></svg></i></a>
+        </div>
+      </section>
+    </div>
   </main>
 
   <!-- Static footer for crawlers without JS; assets/shell.js replaces it (LOOM-328). -->
@@ -348,12 +458,12 @@
   </div>
 
   <script src="/assets/config.js?v=11"></script>
-  <script src="/assets/i18n.js?v=67"></script>
+  <script src="/assets/i18n.js?v=68"></script>
   <script src="/assets/auth.js?v=7"></script>
   <script src="/assets/sheet-drag.js?v=1"></script>
   <script src="/assets/tma.js?v=7"></script>
   <script src="/assets/shell.js?v=6"></script>
-  <script src="/assets/home.js?v=6"></script>
+  <script src="/assets/home.js?v=7"></script>
   <script src="/assets/track.js?v=6"></script>
   <script src="/assets/analytics.js?v=5"></script>
 </body>
