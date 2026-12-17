@@ -229,6 +229,11 @@ a.atl-row:active, button.atl-row:active { background: var(--surface2); }
 .atl-pc-nm { font: 600 14.5px/1.25 var(--f); }
 .atl-pc-pr { font: 700 14px var(--f); font-variant-numeric: tabular-nums; }
 .atl-pc .atl-tag { align-self: flex-start; }
+/* Big rounded product card (canvas L101 "Tavsiya", L202 lists): home and catalog */
+.atl-pgrid-r .atl-gtile { aspect-ratio: 1; border-radius: 20px; }
+.atl-pgrid-r .atl-gtile img { min-height: 0; min-width: 0; } /* tall prints stay inside the square */
+.atl-pgrid-r .atl-pc-nm { font-weight: 500; font-size: 14px; }
+.atl-pgrid-r .atl-pc-pr { font-weight: 800; font-size: 15.5px; margin-top: -6px; }
 .atl-hscroll { display: flex; gap: 10px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 4px; scrollbar-width: none; }
 .atl-hscroll::-webkit-scrollbar { display: none; }
 .atl-hscroll .atl-pc { width: 150px; flex: none; }
