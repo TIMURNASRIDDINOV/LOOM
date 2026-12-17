@@ -6,7 +6,7 @@
    Every Atelye page loads THIS file and nothing of the old skin
    (theme.css, nav.css, auth.css, login-modal.css, market.css,
    products-catalog.css). No skin block, no override of old classes:
-   every class here is atl-*. Header, bottom nav and footer markup come
+   every class here is atl-*. Header, side menu, floating cart and footer markup come
    from assets/shell.js.
 
    Font: each page links Archivo from Google Fonts (same source as the
@@ -40,7 +40,10 @@
   /* Safe areas; inside Telegram 8.0+ the Mini App insets win. */
   --atl-st: env(safe-area-inset-top, 0px);
   --atl-sb: env(safe-area-inset-bottom, 0px);
-  --atl-bnav-h: 60px;
+  /* room kept under the page for the floating cart (canvas: 96 px) */
+  --atl-bnav-h: 96px;
+  /* phone header (canvas L101): white bar, grey pill, white search */
+  --atl-hd-bg: #ffffff; --atl-hd-pill: #f1f2f4; --atl-hd-q: #ffffff; --atl-hd-mut: #6b717a;
   color-scheme: light;
 }
 html.tma {
@@ -54,6 +57,7 @@ html.tma {
   --surface: #2a2e33; --surface2: #3a4047;
   --ink: #f0f2f4; --mut: #a3abb3; --ln: rgba(255, 255, 255, .16);
   --alert: #ff9a8f; --alert-bg: #40211e; --ok: #5fd08f; --ok-bg: #163223;
+  --atl-hd-bg: #121315; --atl-hd-pill: #1b1d20; --atl-hd-q: #2a2e33; --atl-hd-mut: #a3abb3;
   color-scheme: dark;
 }
 
@@ -305,7 +309,7 @@ a.atl-row:active, button.atl-row:active { background: var(--surface2); }
 .atl-abar-fit .atl-abar-pr { flex: 1 1 auto; }
 .atl-abar-fit .atl-btn { flex: none; padding: 0 14px; }
 body.atl-abar-on { padding-bottom: calc(64px + var(--atl-sb)); }
-body.atl-abar-on .atl-bnav { display: none; }
+body.atl-abar-on .atl-fab { display: none; }
 @media (min-width: 900px) {
   .atl-abar { display: none; }
   body.atl-abar-on { padding-bottom: 0; }
@@ -346,25 +350,59 @@ html[data-theme="dark"] .atl-addr-map .maplibregl-ctrl-icon { filter: invert(1);
 
 /* ═══ Shell (markup from assets/shell.js) ════════════════════════ */
 
-/* Phone top bar */
-.atl-mbar { height: calc(56px + var(--atl-st)); padding: var(--atl-st) 8px 0 16px; display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 20; background: var(--page); box-shadow: 0 1px 0 var(--ln); }
-.atl-mbar .atl-wm { font-size: 16px; min-height: 44px; }
-.atl-mbar-sp { flex: 1; }
-.atl-mbar-sub { padding-left: 6px; }
-.atl-mbar h1 { font: 700 17px/1.2 var(--f); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 359px) { .atl-mbar h1 { font-size: 15px; } }
+/* Phone header (redesign 2026-12, canvas L101/L201/L601). The
+   .atl-mbar wrapper only groups the sticky bar and the sub-page title. */
+.atl-mbar { display: contents; }
+/* tabbing and #anchors land below the sticky bar, not under it */
+@media (max-width: 899.98px) { html { scroll-padding-top: 80px; } }
+.atl-mhd, .atl-side, .atl-fab { touch-action: manipulation; }
+.atl-mhd { position: sticky; top: 0; z-index: 20; padding: calc(8px + var(--atl-st)) 12px 8px; background: var(--atl-hd-bg); transition: box-shadow 200ms cubic-bezier(.22, 1, .36, 1); }
+.atl-mhd.is-scrolled { box-shadow: 0 1px 0 var(--ln), 0 8px 16px -12px rgba(17, 20, 24, .2); }
+.atl-mhd-pill { display: flex; align-items: center; gap: 6px; height: 56px; padding: 4px; border-radius: 28px; background: var(--atl-hd-pill); }
+.atl-mhd .atl-wm { flex: none; min-height: 44px; padding: 0 8px 0 12px; font-size: 18px; border-radius: 22px; }
+.atl-mhd .atl-ib { width: 48px; height: 48px; border-radius: 24px; }
+.atl-mhd .atl-ib:hover, .atl-mhd .atl-ib:active { background: var(--atl-hd-q); }
+.atl-mhd-q { flex: 1; min-width: 0; height: 48px; padding: 0 16px; border-radius: 24px; background: var(--atl-hd-q); display: flex; align-items: center; gap: 10px; color: var(--atl-hd-mut); font: 400 16px/1 var(--f); text-decoration: none; white-space: nowrap; overflow: hidden; }
+.atl-mhd-q:focus-visible, .atl-mhd .atl-ib:focus-visible, .atl-mhd .atl-wm:focus-visible { outline-offset: -2px; border-radius: 24px; }
+.atl-mtitle { padding: 12px 16px 4px; font: 800 28px/1.05 var(--f); font-stretch: 112%; letter-spacing: -.01em; }
+
+/* Phone side menu (canvas `menuOpen`): slides in from the right,
+   slower in (300 ms) than out (200 ms). */
+html.atl-side-open { overflow: hidden; }
+.atl-side { position: fixed; inset: 0; z-index: 60; }
+.atl-side-bg { position: absolute; inset: 0; background: rgba(17, 20, 24, .36); opacity: 0; transition: opacity 200ms ease; }
+.atl-side-p { position: absolute; top: 0; right: 0; bottom: 0; width: min(300px, 86vw); padding: var(--atl-st) 0 var(--atl-sb); background: var(--surface); box-shadow: -8px 0 24px rgba(17, 20, 24, .16); display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; transform: translateX(100%); transition: transform 200ms cubic-bezier(.22, 1, .36, 1); }
+.atl-side.is-open .atl-side-bg { opacity: 1; transition-duration: 220ms; }
+.atl-side.is-open .atl-side-p { transform: none; transition-duration: 300ms; }
+.atl-side-top { display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 8px 16px; }
+.atl-side-top .atl-wm { min-height: 44px; font-size: 20px; }
+.atl-side-x { width: 46px; height: 46px; border-radius: 23px; background: var(--atl-hd-pill); display: grid; place-items: center; }
+.atl-side-me { display: flex; align-items: center; gap: 12px; margin: 8px 12px 12px; padding: 12px; border-radius: 16px; background: var(--atl-hd-pill); text-decoration: none; color: var(--ink); }
+.atl-side-av { width: 44px; height: 44px; flex: none; border-radius: 22px; background: var(--ink); color: var(--page); display: grid; place-items: center; font: 700 15px var(--f); }
+.atl-side-who { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 13px; color: var(--mut); }
+.atl-side-who b { font: 800 16px/1.3 var(--f); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.atl-side-me > .atl-ic { color: var(--mut); }
+.atl-side nav { display: flex; flex-direction: column; }
+.atl-side-i { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 0 24px; font: 600 16px var(--f); color: var(--ink); text-decoration: none; }
+.atl-side-i .atl-ic { width: 24px; height: 24px; }
+.atl-side-i:hover, .atl-side-me:hover { background: var(--surface2); }
+.atl-side-i:focus-visible { outline-offset: -2px; }
+.atl-side-i[aria-current="page"] { box-shadow: inset 3px 0 0 var(--cta); }
+.atl-side-ft { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 12px 12px 16px; border-top: 1px solid var(--ln); }
 
 /* Desktop header (shown from 900 px) */
 .atl-hdr { display: none; }
 
-/* Bottom nav (phone) */
-.atl-bnav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 4px 4px var(--atl-sb); background: var(--surface); box-shadow: 0 -1px 0 var(--ln); }
-.atl-bnav a { min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font: 600 11px/1.1 var(--f); color: var(--mut); border-radius: var(--r-chip); position: relative; min-width: 0; text-decoration: none; white-space: nowrap; }
-.atl-bnav-t { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-.atl-bnav a[aria-current="page"] { color: var(--ink); }
-.atl-bnav a[aria-current="page"]::before { content: ""; position: absolute; top: 0; left: 30%; right: 30%; height: 2.5px; border-radius: 2px; background: var(--ink); }
-.atl-bnav-mk { width: 40px; height: 30px; border-radius: 7px; background: var(--ink); color: var(--surface); display: grid; place-items: center; }
-.atl-bnav .atl-bdg { top: 4px; left: calc(50% + 4px); right: auto; min-width: 17px; height: 17px; font-size: 10.5px; line-height: 17px; }
+/* Floating cart + back to top (phone; canvas `fab`). No bottom tab bar. */
+.atl-fab-cart { position: fixed; z-index: 30; right: 16px; bottom: calc(24px + var(--atl-sb)); width: 60px; height: 60px; border-radius: 30px; background: var(--ink); color: var(--page); box-shadow: 0 8px 22px rgba(17, 20, 24, .28); display: grid; place-items: center; transition: transform 140ms cubic-bezier(.22, 1, .36, 1); }
+.atl-fab-cart .atl-ic { width: 26px; height: 26px; stroke-width: 1.75; }
+.atl-fab-cart .atl-bdg { top: 2px; right: 0; min-width: 20px; height: 20px; border-radius: 10px; padding: 0 5px; font-size: 11.5px; line-height: 20px; box-shadow: 0 0 0 2px var(--page); }
+.atl-fab-cart:focus-visible { outline-offset: 3px; border-radius: 30px; }
+.atl-fab-top { position: fixed; z-index: 30; right: 24px; bottom: calc(96px + var(--atl-sb)); width: 44px; height: 44px; border-radius: 22px; background: var(--surface); color: var(--ink); box-shadow: 0 4px 14px rgba(17, 20, 24, .22); display: grid; place-items: center; opacity: 0; transform: translateY(8px); visibility: hidden; pointer-events: none; transition: opacity 200ms cubic-bezier(.22, 1, .36, 1), transform 200ms cubic-bezier(.22, 1, .36, 1), visibility 0s linear 200ms; }
+.atl-fab-top.is-on { opacity: 1; transform: none; visibility: visible; pointer-events: auto; transition-delay: 0s; }
+.atl-fab-top:focus-visible { outline-offset: 3px; border-radius: 22px; }
+.atl-fab-cart:active, .atl-fab-top.is-on:active { transform: scale(.97); }
+html.atl-onb-open .atl-fab { display: none; }
 .atl-has-bnav { padding-bottom: calc(var(--atl-bnav-h) + var(--atl-sb)); }
 
 /* Language picker (header and footer) */
@@ -383,7 +421,7 @@ html[data-theme="dark"] .atl-addr-map .maplibregl-ctrl-icon { filter: invert(1);
 .atl-foot-m { display: contents; }
 
 @media (min-width: 900px) {
-  .atl-mbar, .atl-bnav { display: none; }
+  .atl-mbar, .atl-fab, .atl-side { display: none; }
   .atl-has-bnav { padding-bottom: 0; }
   /* Header (desktop mockup 2026-11-15): surface bar, content on the
      1184 px column, hover = grey fill, focus = 2 px ink ring. */
@@ -445,7 +483,7 @@ html[data-theme="dark"] .atl-addr-map .maplibregl-ctrl-icon { filter: invert(1);
 
 /* Telegram Mini App: Telegram draws the header and the MainButton;
    no footer, no phone bar, no bottom nav. */
-html.tma .atl-mbar, html.tma .atl-bnav, html.tma .atl-foot, html.tma .atl-hdr { display: none; }
+html.tma .atl-mbar, html.tma .atl-fab, html.tma .atl-side, html.tma .atl-foot, html.tma .atl-hdr { display: none; }
 html.tma .atl-has-bnav { padding-bottom: var(--atl-sb); }
 html.tma-main [data-tma-main] { display: none !important; }
 

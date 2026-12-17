@@ -19,21 +19,25 @@
                     change; data-title stays the Uzbek fallback)
      data-back      where Back goes when there is no history
                     (default index.html); also the Telegram BackButton
-     data-no-nav    no phone bottom nav (pages with their own action bar)
      data-no-footer no footer
 
    Static fallback: a page may carry <header class="atl-hdr"
    data-atl-static> and <footer class="atl-foot" data-atl-static> for
    no-JS crawlers; the shell removes every [data-atl-static] first.
 
-   Draws: skip link, phone top bar, desktop header (logo, Katalog,
-   Market, Dizaynerlar, Lab, Yordam, language, theme, cart, profile,
-   Dizayn yaratish), phone bottom nav (Asosiy, Katalog, Yaratish,
-   Savat, Profil), the footer and an offline strip at the top of
-   <main> while the browser reports no connection.
+   Draws: skip link, phone header (redesign 2026-12, canvas L101: one
+   grey pill with the wordmark or Back, a Qidirish link and the
+   hamburger; sub pages put their title under it), the phone side menu,
+   desktop header (logo, Katalog, Market, Dizaynerlar, Lab, Yordam,
+   language, theme, cart, profile, Dizayn yaratish), the phone floating
+   cart + back-to-top buttons (no bottom tab bar any more), the footer
+   and an offline strip at the top of <main> while the browser reports
+   no connection.
 
-   Cart count: the bottom-nav badge is #cartCount, so cart.js (when the
-   page loads it) keeps writing there; the shell mirrors that number
+     data-no-nav    no floating cart (pages with their own action bar)
+
+   Cart count: the floating cart badge is #cartCount, so cart.js (when
+   the page loads it) keeps writing there; the shell mirrors that number
    into the header badge. Without cart.js the shell fetches the count
    once for a logged-in user.
 
@@ -91,7 +95,15 @@
     down: 'M6 9l6 6 6-6',
     check: 'M5 12.5l4.5 4.5L19 7',
     box: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',
-    pin: 'M12 21s-7-6.5-7-12a7 7 0 0114 0c0 5.5-7 12-7 12zM12 11a2 2 0 100-4 2 2 0 000 4z'
+    pin: 'M12 21s-7-6.5-7-12a7 7 0 0114 0c0 5.5-7 12-7 12zM12 11a2 2 0 100-4 2 2 0 000 4z',
+    menu: 'M4 7h16M4 12h16M4 17h16',
+    x: 'M6 6l12 12M18 6L6 18',
+    up: 'M12 19V5M6 11l6-6 6 6',
+    chev: 'M9 6l6 6-6 6',
+    basket: 'M3.5 9.5h17l-1.5 8.6a2 2 0 01-2 1.65H7a2 2 0 01-2-1.65zM8 9.5L11 4.5M16 9.5L13 4.5M10 13v3.5M14 13v3.5',
+    store: 'M4 9l1.5-5h13L20 9M4 9h16v11H4zM10 20v-5h4v5',
+    people: 'M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 20a6.5 6.5 0 0113 0M16 4.5a3.5 3.5 0 010 6.5M18 14a6 6 0 013.5 6',
+    spark: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z'
   };
   function ic(n, small) {
     return '<svg class="atl-ic' + (small ? ' atl-ic-s' : '') + '" viewBox="0 0 24 24" aria-hidden="true"><path d="' + P[n] + '"/></svg>';
@@ -139,21 +151,59 @@
   /* ── markup ──────────────────────────────────────────────────── */
   var skip = '<a class="atl-skip" href="#main">' + tx('atl.nav.skipToMain', 'Asosiy qismga o‘tish') + '</a>';
 
-  /* LOOM-361: the same theme button as the desktop header, last in the phone bar */
+  /* LOOM-361: the theme button sits in the desktop header and, on the
+     phone, in the side menu */
   var themeIb = '<button type="button" class="atl-ib" data-atl-theme></button>';
-  var mbar = title
-    ? '<div class="atl-mbar atl-mbar-sub">' +
-        '<a class="atl-ib" href="' + esc(backHref) + '" data-atl-back ' + lbl('atl.nav.back', 'Orqaga') + '>' + ic('back') + '</a>' +
-        (titleKey ? '<h1>' + tx(titleKey, title) + '</h1>' : '<h1>' + esc(title) + '</h1>') +
-        themeIb +
-      '</div>'
-    : '<div class="atl-mbar">' +
-        '<a class="atl-wm" href="index.html" ' + lbl('atl.nav.homeAria', 'LOOM bosh sahifa') + '>' + wm + '</a>' +
-        '<span class="atl-mbar-sp"></span>' +
-        '<a class="atl-ib" href="help.html" ' + lbl('atl.nav.help', 'Yordam') + '>' + ic('help') + '</a>' +
-        '<a class="atl-ib" href="catalog.html" ' + lbl('atl.nav.search', 'Qidirish') + '>' + ic('search') + '</a>' +
-        themeIb +
-      '</div>';
+  /* Phone header (canvas L101/L201/L601): white sticky bar, one grey
+     pill. Home: wordmark; sub pages: Back. Qidirish goes to the catalog
+     until the search page exists. A sub page's title sits under the
+     bar (visually hidden when <main> already shows its own heading);
+     page scripts still write it through `.atl-mbar h1`. */
+  var mbar =
+    '<div class="atl-mbar' + (title ? ' atl-mbar-sub' : '') + '">' +
+      '<header class="atl-mhd"><div class="atl-mhd-pill">' +
+        (title
+          ? '<a class="atl-ib" href="' + esc(backHref) + '" data-atl-back ' + lbl('atl.nav.back', 'Orqaga') + '>' + ic('back') + '</a>'
+          : '<a class="atl-wm" translate="no" href="index.html" ' + lbl('atl.nav.homeAria', 'LOOM bosh sahifa') + '>' + wm + '</a>') +
+        '<a class="atl-mhd-q" href="catalog.html">' + ic('search', 1) + tx('atl.nav.search', 'Qidirish') + '</a>' +
+        '<button type="button" class="atl-ib" aria-expanded="false" aria-controls="atl-side" data-atl-menu ' + lbl('atl.nav.menu', 'Menyu') + '>' + ic('menu') + '</button>' +
+      '</div></header>' +
+      (title ? '<h1 class="atl-mtitle">' + (titleKey ? tx(titleKey, title) : esc(title)) + '</h1>' : '') +
+    '</div>';
+
+  /* Phone side menu (canvas `menuOpen`): profile card, the pages that
+     lost their bottom tab (Yaratish, Savat, Profil) and the rest of the
+     site, language and theme at the foot. */
+  var SIDE = [
+    ['catalog.html', 'grid', 'atl.nav.catalog', 'Katalog'],
+    ['configurator.html', 'plus', 'atl.nav.create', 'Dizayn yaratish'],
+    ['cart.html', 'bag', 'atl.nav.cart', 'Savat'],
+    ['order.html', 'box', 'atl.orders.title', 'Buyurtmalarim'],
+    ['market.html', 'store', 'atl.nav.market', 'Market'],
+    ['designers.html', 'people', 'atl.nav.designers', 'Dizaynerlar'],
+    ['lab.html', 'spark', 'atl.nav.lab', 'LOOM Lab'],
+    ['help.html', 'help', 'atl.nav.help', 'Yordam']
+  ];
+  var SIDE_ACTIVE = { 'catalog.html': 'catalog', 'configurator.html': 'configurator', 'cart.html': 'cart', 'order.html': 'order',
+    'market.html': 'market', 'designers.html': 'designers', 'lab.html': 'lab', 'help.html': 'help' };
+  var side =
+    '<div class="atl-side" id="atl-side" hidden>' +
+      '<div class="atl-side-bg" data-atl-menu-close></div>' +
+      '<div class="atl-side-p" role="dialog" aria-modal="true" ' + lbl('atl.nav.menu', 'Menyu') + '>' +
+        '<div class="atl-side-top">' +
+          '<a class="atl-wm" translate="no" href="index.html" ' + lbl('atl.nav.homeAria', 'LOOM bosh sahifa') + '>' + wm + '</a>' +
+          '<button type="button" class="atl-side-x" data-atl-menu-close ' + lbl('atl.nav.menuClose', 'Menyuni yopish') + '>' + ic('x', 1) + '</button>' +
+        '</div>' +
+        '<a class="atl-side-me" href="' + profileHref + '" data-atl-side-me></a>' +
+        '<nav ' + lbl('atl.nav.main', 'Asosiy') + '>' +
+          SIDE.map(function (m) {
+            var on = SIDE_ACTIVE[m[0]] === page || (m[0] === 'catalog.html' && active === 'catalog');
+            return '<a class="atl-side-i" href="' + m[0] + '"' + cur(on) + '>' + ic(m[1]) + tx(m[2], m[3]) + '</a>';
+          }).join('') +
+        '</nav>' +
+        '<div class="atl-side-ft">' + langSelect('atl-lang-side') + themeIb + '</div>' +
+      '</div>' +
+    '</div>';
 
   var HDR = [
     ['catalog', 'catalog.html', 'atl.nav.catalog', 'Katalog', ''],
@@ -180,22 +230,15 @@
       '</div>' +
     '</header>';
 
-  var BN = [
-    ['home', 'index.html', 'home', 'atl.nav.tabHome', 'Asosiy'],
-    ['catalog', 'catalog.html', 'grid', 'atl.nav.catalog', 'Katalog'],
-    ['configurator', 'configurator.html', 'plus', 'atl.nav.tabCreate', 'Yaratish'],
-    ['cart', 'cart.html', 'bag', 'atl.nav.cart', 'Savat'],
-    ['account', profileHref, 'user', 'atl.nav.profile', 'Profil']
-  ];
-  var bnav =
-    '<nav class="atl-bnav" ' + lbl('atl.nav.main', 'Asosiy') + '>' +
-      BN.map(function (b) {
-        var icon = b[0] === 'configurator' ? '<span class="atl-bnav-mk">' + ic(b[2]) + '</span>' : ic(b[2]);
-        var badge = b[0] === 'cart' ? '<span class="atl-bdg" id="cartCount" data-atl-cart hidden>0</span>' : '';
-        return '<a href="' + esc(b[1]) + '"' + cur(active === b[0]) + (b[0] === 'cart' ? ' data-atl-cart-link' : '') + '>' +
-          icon + badge + '<span class="atl-bnav-t" data-i18n="' + b[3] + '">' + esc(t(b[3], b[4])) + '</span></a>';
-      }).join('') +
-    '</nav>';
+  /* Floating cart + back to top (canvas `fab`), replacing the bottom
+     tab bar. The badge keeps the old #cartCount id for cart.js. */
+  var fab =
+    '<div class="atl-fab">' +
+      '<button type="button" class="atl-fab-top" data-atl-top ' + lbl('atl.nav.toTop', 'Tepaga qaytish') + '>' + ic('up') + '</button>' +
+      '<a class="atl-fab-cart" href="cart.html" data-atl-cart-link ' + lbl('atl.nav.cart', 'Savat') + '>' + ic('basket') +
+        '<span class="atl-bdg" id="cartCount" data-atl-cart aria-hidden="true" hidden>0</span></a>' +
+      '<span class="atl-sr" aria-live="polite" data-atl-cart-live></span>' +
+    '</div>';
 
   function fcol(key, fb, links) {
     return '<div class="atl-foot-col"><h2>' + tx(key, fb) + '</h2>' + links.map(function (l) {
@@ -264,16 +307,19 @@
     if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1');
   }
   var top = document.createElement('div');
-  top.innerHTML = skip + mbar + hdr;
+  top.innerHTML = skip + mbar + hdr + side;
   var end = document.createElement('div');
   /* data-no-footer="phone": the footer shows on desktop only (404) */
   var noFoot = body.hasAttribute('data-no-footer') && body.getAttribute('data-no-footer') !== 'phone';
-  end.innerHTML = (noFoot ? '' : foot) +
-                  (body.hasAttribute('data-no-nav') ? '' : bnav);
+  var hasFab = !body.hasAttribute('data-no-nav') && page !== 'cart';
+  end.innerHTML = (noFoot ? '' : foot) + (hasFab ? fab : '');
   if (main && main.id !== 'main') top.querySelector('.atl-skip').setAttribute('href', '#' + main.id);
   while (top.lastChild) body.insertBefore(top.lastChild, body.firstChild);
   while (end.firstChild) body.appendChild(end.firstChild);
-  if (!body.hasAttribute('data-no-nav')) body.classList.add('atl-has-bnav');
+  if (hasFab) body.classList.add('atl-has-bnav');
+  /* the sub-page title shows only when <main> has no phone heading */
+  var mtitle = body.querySelector('.atl-mtitle');
+  if (mtitle && (page === 'product' || (main && main.querySelector('h1:not(.atl-only-d)')))) mtitle.classList.add('atl-sr');
 
   /* ── back: history first, data-back when the page was opened directly ── */
   function goBack() {
@@ -283,6 +329,82 @@
   }
   var backLink = body.querySelector('[data-atl-back]');
   if (backLink) backLink.addEventListener('click', function (e) { e.preventDefault(); goBack(); });
+
+  /* ── phone side menu ─────────────────────────────────────────── */
+  var sideEl = body.querySelector('.atl-side');
+  var menuBtn = body.querySelector('[data-atl-menu]');
+  var sideTimer = 0;
+  function sideOpen() {
+    clearTimeout(sideTimer);
+    sideEl.hidden = false;
+    void sideEl.offsetWidth; /* reflow so the slide-in plays */
+    sideEl.classList.add('is-open');
+    root.classList.add('atl-side-open');
+    menuBtn.setAttribute('aria-expanded', 'true');
+    sideEl.querySelector('.atl-side-x').focus();
+  }
+  function sideClose(focusBtn) {
+    if (sideEl.hidden) return;
+    sideEl.classList.remove('is-open');
+    root.classList.remove('atl-side-open');
+    menuBtn.setAttribute('aria-expanded', 'false');
+    sideTimer = setTimeout(function () { sideEl.hidden = true; }, 220);
+    if (focusBtn) menuBtn.focus();
+  }
+  if (sideEl && menuBtn) {
+    menuBtn.addEventListener('click', sideOpen);
+    sideEl.addEventListener('click', function (e) {
+      if (e.target.closest('[data-atl-menu-close]')) sideClose(true);
+      else if (e.target.closest('a')) sideClose(false);
+    });
+    sideEl.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); sideClose(true); return; }
+      if (e.key !== 'Tab') return;
+      /* keep focus inside the open menu */
+      var f = [].filter.call(sideEl.querySelectorAll('a[href], button, select'), function (x) { return x.offsetParent; });
+      if (!f.length) return;
+      if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+      else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+    });
+    /* desktop has no hamburger: a menu left open when the window widens closes */
+    if (window.matchMedia) {
+      var mq = matchMedia('(min-width: 900px)');
+      var onMq = function () { if (mq.matches) sideClose(false); };
+      if (mq.addEventListener) mq.addEventListener('change', onMq); else if (mq.addListener) mq.addListener(onMq);
+    }
+    /* back/forward cache: never come back to an open menu */
+    window.addEventListener('pagehide', function () { sideClose(false); });
+  }
+
+  /* ── scroll: header shadow, back to top (canvas skMore/lsMore) ──
+     Back to top appears after a long scroll and hides near the end of
+     the page, where the footer already gives a way on. */
+  var mhd = body.querySelector('.atl-mhd');
+  var topBtn = body.querySelector('[data-atl-top]');
+  var topAt = page === 'home' ? 1200 : 900;
+  var scrollQueued = false;
+  function onScroll() {
+    scrollQueued = false;
+    var y = window.scrollY || window.pageYOffset || 0;
+    if (mhd) mhd.classList.toggle('is-scrolled', y > 4);
+    if (topBtn) {
+      var left = document.documentElement.scrollHeight - y - window.innerHeight;
+      topBtn.classList.toggle('is-on', y > topAt && left > 240);
+    }
+  }
+  window.addEventListener('scroll', function () {
+    if (scrollQueued) return;
+    scrollQueued = true;
+    (window.requestAnimationFrame || setTimeout)(onScroll);
+  }, { passive: true });
+  onScroll();
+  if (topBtn) {
+    topBtn.addEventListener('click', function () {
+      var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
+      if (main) main.focus({ preventScroll: true });
+    });
+  }
 
   /* ── language ────────────────────────────────────────────────── */
   Array.prototype.forEach.call(body.querySelectorAll('.atl-lang'), function (sel) {
@@ -401,7 +523,18 @@
     return d.length === 12 && d.indexOf('998') === 0
       ? '+998 ' + d.slice(3, 5) + ' ' + d.slice(5, 8) + ' ' + d.slice(8, 10) + ' ' + d.slice(10) : (p || '');
   }
+  var sideMe = body.querySelector('[data-atl-side-me]');
+  function paintSideMe(user) {
+    if (!sideMe) return;
+    var name = user && (user.name || [user.first_name, user.last_name].filter(Boolean).join(' '));
+    var ini = initials(name);
+    sideMe.innerHTML =
+      '<span class="atl-side-av" aria-hidden="true">' + (ini ? esc(ini) : ic('user', 1)) + '</span>' +
+      '<span class="atl-side-who"><b>' + (user ? esc(name || t('atl.nav.profile', 'Profil')) : tx('atl.acc.signInBtn', 'Kirish')) + '</b>' +
+        tx('atl.nav.profile', 'Profil') + '</span>' + ic('chev', 1);
+  }
   function paintMe(user) {
+    paintSideMe(user);
     if (!mePop) return;
     var wasOpen = openPop === mePop;
     if (wasOpen) closePop(false);
@@ -479,7 +612,12 @@
     Array.prototype.forEach.call(body.querySelectorAll('[data-atl-cart-link]'), function (a) {
       a.setAttribute('aria-label', label);
     });
+    /* announce a change, not the first paint */
+    var live = body.querySelector('[data-atl-cart-live]');
+    if (live && countShown !== null && countShown !== count) live.textContent = label;
+    countShown = count;
   }
+  var countShown = null;
   var nb = document.getElementById('cartCount');
   if (nb && window.MutationObserver) {
     new MutationObserver(function () {

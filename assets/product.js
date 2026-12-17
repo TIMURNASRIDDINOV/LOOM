@@ -63,7 +63,7 @@
      the shell's count fetch fills the badge. */
   var barTitle = document.querySelector('.atl-mbar h1');
   if (barTitle) barTitle.textContent = t('atl.nav.catalog', 'Katalog');
-  var mbar = document.querySelector('.atl-mbar-sub');
+  var mbar = document.querySelector('.atl-mbar-sub .atl-mhd-pill');
   if (mbar) {
     var cl = document.createElement('a');
     cl.className = 'atl-ib';
