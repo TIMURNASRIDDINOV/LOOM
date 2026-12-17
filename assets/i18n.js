@@ -22,7 +22,7 @@
   // (/catalog), Uzbek and English live at /uz/catalog and /en/catalog.
   // tools/build-locales.mjs reads this list; run it after editing a page
   // in the list or a string one of them uses.
-  const PAGES = ['index', 'catalog', 'futbolka-s-printom', 'hudi-s-printom', 'svitshot-s-printom', 'merch-dlya-kompanii'];
+  const PAGES = ['index', 'catalog', 'search', 'futbolka-s-printom', 'hudi-s-printom', 'svitshot-s-printom', 'merch-dlya-kompanii'];
   // '/uz/catalog.html' -> { lang: 'uz', page: 'catalog' }; '/' -> { lang: null, page: 'index' }
   function pageOf(pathname) {
     const m = /^\/(?:(uz|en)(?:\/|$))?(.*)$/.exec(pathname || '/');
@@ -675,6 +675,25 @@
     'atl.cat.trustDel': { uz: "Yetkazish 30 000 so‘m", ru: "Доставка 30 000 сум", en: "Delivery 30 000 UZS" },
     'atl.cat.trustDelSub': { uz: "Toshkent bo‘ylab 2–4 ish kuni", ru: "По Ташкенту 2–4 рабочих дня", en: "Tashkent: 2–4 working days" },
     'atl.cat.trustHelp': { uz: "Savollar — Telegramda", ru: "Вопросы — в Telegram", en: "Questions? Ask on Telegram" },
+    // search.html (redesign 4/8, canvas L206–L208, W103)
+    'atl.sr.h1': { uz: "Qidiruv", ru: "Поиск", en: "Search" },
+    'atl.sr.label': { uz: "Katalog bo‘yicha qidiruv", ru: "Поиск по каталогу", en: "Search the catalogue" },
+    'atl.sr.ph': { uz: "Masalan: xudi, Khabib…", ru: "Например: худи, Khabib…", en: "For example: hoodie, Khabib…" },
+    'atl.sr.go': { uz: "Qidirish", ru: "Найти", en: "Search" },
+    'atl.sr.clearQ': { uz: "So‘rovni o‘chirish", ru: "Стереть запрос", en: "Clear the search" },
+    'atl.sr.recent': { uz: "Oldingi qidiruvlar", ru: "Вы искали", en: "Recent searches" },
+    'atl.sr.clearRecent': { uz: "Tozalash", ru: "Очистить", en: "Clear" },
+    'atl.sr.popular': { uz: "Ko‘p qidiriladi", ru: "Часто ищут", en: "Popular searches" },
+    'atl.sr.q.tee': { uz: "Futbolka", ru: "Футболка", en: "T-shirt" },
+    'atl.sr.q.hoodie': { uz: "Xudi", ru: "Худи", en: "Hoodie" },
+    'atl.sr.q.sweat': { uz: "Svitshot", ru: "Свитшот", en: "Sweatshirt" },
+    'atl.sr.for': { uz: "“{q}” bo‘yicha natijalar", ru: "Результаты по запросу «{q}»", en: "Results for “{q}”" },
+    'atl.sr.count': { uz: "{n} ta mahsulot topildi", ru: "Найдено товаров: {n}", en: "Products found: {n}" },
+    'atl.sr.none': { uz: "“{q}” topilmadi", ru: "По запросу «{q}» ничего нет", en: "Nothing found for “{q}”" },
+    'atl.sr.make': { uz: "O‘zim yarataman", ru: "Создам сам", en: "I’ll make it myself" },
+    'atl.sr.other': { uz: "Boshqa so‘z bilan qidirish", ru: "Искать другое слово", en: "Try another word" },
+    'atl.sr.loading': { uz: "Katalog yuklanmoqda…", ru: "Загружаем каталог…", en: "Loading the catalogue…" },
+    'atl.sr.err': { uz: "Katalogni yuklab bo‘lmadi. Internetni tekshirib, sahifani yangilang.", ru: "Не удалось загрузить каталог. Проверьте интернет и обновите страницу.", en: "The catalogue did not load. Check your connection and reload the page." },
     // Product page
     'atl.prod.color': { uz: "Rang: {color}", ru: "Цвет: {color}", en: "Colour: {color}" },
     'atl.prod.size': { uz: "O‘lcham", ru: "Размер", en: "Size" },
@@ -929,6 +948,8 @@
     'seo.index.desc': { uz: "Toshkentda futbolka, xudi va svitshotlarga bosma: o‘z rasmingiz, suratingiz yoki yozuvingiz. Futbolka 220 000 so‘mdan, butun O‘zbekiston bo‘ylab yetkazamiz.", ru: "Печать на футболках, худи и свитшотах в Ташкенте: свой рисунок, фото или текст. Футболка от 220 000 сум, доставка по всему Узбекистану.", en: "Printing on T-shirts, hoodies and sweatshirts in Tashkent: your own artwork, photo or text. T-shirts from 220 000 UZS, delivery across Uzbekistan." },
     'seo.catalog.title': { uz: "Buyurtma asosida bosmali kiyim: futbolka, xudi, svitshot — LOOM", ru: "Одежда с печатью на заказ: футболки, худи, свитшоты — LOOM", en: "Custom printed clothing: T-shirts, hoodies, sweatshirts — LOOM" },
     'seo.catalog.desc': { uz: "LOOM katalogi: o‘z printingiz, suratingiz yoki yozuvingiz bilan buyurtma asosida bosiladigan futbolka, xudi va svitshotlar. Futbolka 220 000 so‘mdan, O‘zbekiston bo‘ylab yetkazamiz.", ru: "Каталог LOOM: футболки, худи и свитшоты для печати на заказ со своим принтом, фото или текстом. Футболка от 220 000 сум, доставка по Узбекистану.", en: "The LOOM catalogue: T-shirts, hoodies and sweatshirts printed to order with your own design, photo or text. T-shirts from 220 000 UZS, delivery across Uzbekistan." },
+    'seo.search.title': { uz: "Qidiruv — LOOM", ru: "Поиск — LOOM", en: "Search — LOOM" },
+    'seo.search.desc': { uz: "LOOM katalogida qidiruv: futbolka, xudi, svitshot va dizaynerlar printlari.", ru: "Поиск по каталогу LOOM: футболки, худи, свитшоты и принты дизайнеров.", en: "Search the LOOM catalogue: T-shirts, hoodies, sweatshirts and designer prints." },
     'seo.futbolka-s-printom.title': { uz: "Toshkentda o‘z printingiz bilan futbolka buyurtma qiling — LOOM", ru: "Футболка со своим принтом на заказ в Ташкенте — LOOM", en: "Custom T-shirt with your own print in Tashkent — LOOM" },
     'seo.futbolka-s-printom.desc': { uz: "Printingiz, suratingiz yoki yozuvingiz bilan oversize futbolka: dizayn 3D ko‘rinishli konstruktorda. 220 000 so‘mdan, Toshkent va O‘zbekiston bo‘ylab yetkazamiz.", ru: "Футболка oversize с вашим принтом, фото или надписью: дизайн в конструкторе с 3D-просмотром. От 220 000 сум, доставка по Ташкенту и Узбекистану.", en: "An oversized T-shirt with your print, photo or text: design it in the 3D designer. From 220 000 UZS, delivery in Tashkent and across Uzbekistan." },
     'seo.hudi-s-printom.title': { uz: "Toshkentda o‘z printingiz bilan xudi buyurtma qiling — LOOM", ru: "Худи со своим принтом на заказ в Ташкенте — LOOM", en: "Custom hoodie with your own print in Tashkent — LOOM" },

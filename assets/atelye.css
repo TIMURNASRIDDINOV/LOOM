@@ -369,6 +369,15 @@ html[data-theme="dark"] .atl-addr-map .maplibregl-ctrl-icon { filter: invert(1);
 .atl-mhd .atl-ib:hover, .atl-mhd .atl-ib:active { background: var(--atl-hd-q); }
 .atl-mhd-q { flex: 1; min-width: 0; height: 48px; padding: 0 16px; border-radius: 24px; background: var(--atl-hd-q); display: flex; align-items: center; gap: 10px; color: var(--atl-hd-mut); font: 400 16px/1 var(--f); text-decoration: none; white-space: nowrap; overflow: hidden; }
 .atl-mhd-q:focus-visible, .atl-mhd .atl-ib:focus-visible, .atl-mhd .atl-wm:focus-visible { outline-offset: -2px; border-radius: 24px; }
+/* search.html (canvas L206): the white pill is the input itself */
+.atl-mhd-in { margin: 0; padding: 0 4px 0 16px; }
+.atl-mhd-in:focus-within { box-shadow: inset 0 0 0 2px var(--ink); }
+.atl-mhd-in input { flex: 1; min-width: 0; height: 100%; border: 0; padding: 0; background: transparent; color: var(--ink); font: 400 16px var(--f); outline: 0; }
+.atl-mhd-in input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+.atl-mhd-in input::placeholder { color: var(--atl-hd-mut); opacity: 1; }
+.atl-mhd-x { flex: none; width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; color: var(--atl-hd-mut); }
+.atl-mhd-x:focus-visible { outline-offset: -2px; }
+.atl-mhd-in input:placeholder-shown ~ .atl-mhd-x { display: none; }
 .atl-mtitle { padding: 12px 16px 4px; font: 800 28px/1.05 var(--f); font-stretch: 112%; letter-spacing: -.01em; }
 
 /* Phone side menu (canvas `menuOpen`): slides in from the right,
