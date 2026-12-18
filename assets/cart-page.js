@@ -133,7 +133,8 @@
       var act = b.getAttribute('data-act');
       if (act === 'del') {
         b.disabled = true;
-        C.remove(it.id).then(function () {
+        // gone at once, sent after 5 s unless Undo (cart.js, LOOM-382)
+        (C.removeLater || C.remove)(it.id).then(function () {
           // the line is gone: keep keyboard focus on the page, not on <body>
           var next = document.querySelector('#cp-items button[data-act="del"]') || $('cp-empty-cta');
           if (next && next.offsetParent) next.focus();

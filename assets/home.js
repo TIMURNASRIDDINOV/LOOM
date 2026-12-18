@@ -345,10 +345,12 @@
   };
   var MAX = 30, garments = null, works = [];
   function card(c) {
-    return '<a class="atl-pc" href="' + esc(c.href) + '">' +
+    var F = window.LOOM_FAV;
+    var h = '<a class="atl-pc" href="' + esc(c.href) + '">' +
       '<span class="atl-cv atl-gtile">' + (c.img ? '<img src="' + esc(c.img) + '" alt="" loading="lazy" decoding="async">' : '') + '</span>' +
       '<span class="atl-pc-nm">' + esc(c.name) + '</span>' +
       (c.price ? '<span class="atl-pc-pr">' + esc(money(c.price)) + '</span>' : '') + '</a>';
+    return F && c.fav ? F.wrap(h, c.fav[0], c.fav[1], c.name) : h;
   }
   function shuffle(a) {
     for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), x = a[i]; a[i] = a[j]; a[j] = x; }
@@ -360,10 +362,10 @@
     if (!garments) return;
     var tee = garments.filter(function (p) { return p.slug === 'tshirt-regular'; })[0];
     var pool = garments.map(function (p) {
-      return { href: 'product.html?slug=' + encodeURIComponent(p.slug), img: PHOTO[p.slug] || p.thumbnail_url, name: productName(p), price: p.price };
+      return { href: 'product.html?slug=' + encodeURIComponent(p.slug), img: PHOTO[p.slug] || p.thumbnail_url, name: productName(p), price: p.price, fav: ['product', p.id] };
     }).concat(works.map(function (a) {
       /* a print on the oversize tee: garment price + the designer's markup */
-      return { href: 'market.html', img: a.image_url, name: a.title, price: tee ? Number(tee.price) + Number(a.markup || 0) : 0 };
+      return { href: 'market.html', img: a.image_url, name: a.title, price: tee ? Number(tee.price) + Number(a.markup || 0) : 0, fav: ['artwork', a.id] };
     }));
     if (!pool.length) return;
     /* shuffled once per visit; a language switch keeps the order */

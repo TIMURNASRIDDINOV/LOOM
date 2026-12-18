@@ -129,6 +129,16 @@ async function loadOrder(id) {
 
     document.getElementById('order-customer').textContent = o.customer_name
     document.getElementById('order-phone').textContent = window.LOOM.formatPhone(o.customer_phone)
+    // Recipient + gift (LOOM-389). No recipient = the buyer receives it.
+    if (o.recipient_name || o.recipient_phone) {
+      document.getElementById('order-recipient').textContent =
+        [o.recipient_name, o.recipient_phone ? window.LOOM.formatPhone(o.recipient_phone) : ''].filter(Boolean).join(' · ')
+      document.getElementById('order-recipient-row').style.display = ''
+    }
+    if (o.is_gift) {
+      document.getElementById('order-gift').textContent = o.gift_note ? `Да · «${o.gift_note}»` : 'Да'
+      document.getElementById('order-gift-row').style.display = ''
+    }
     document.getElementById('order-comment').textContent = o.comment || '—'
     document.getElementById('order-price').textContent = formatPrice(o.total_price)
 
@@ -720,7 +730,8 @@ function setupPayment(o) {
   const card = document.getElementById('payment-card')
   const body = document.getElementById('payment-body')
   if (!card || !body) return
-  card.style.display = o.payment_method === 'p2p' ? '' : 'none'
+  card.style.display = o.payment_method === 'p2p' || o.payment_method === 'cod' ? '' : 'none'
+  if (o.payment_method === 'cod') return setupCashPayment(o, body)
   if (o.payment_method !== 'p2p') return
 
   const { formatPrice, formatDate, apiJSON } = window.LOOM
@@ -810,6 +821,58 @@ function setupPayment(o) {
       confirmLabel: 'Отклонить чек',
       danger: true,
     })
+  }
+}
+
+// ── Pay on arrival (LOOM-389) ───────────────────────────────────────────────
+// Staff call the customer and set «Подтверждён» before printing (the server
+// refuses production otherwise). The courier takes the money; staff record it
+// here once the order is shipped or delivered.
+function setupCashPayment(o, body) {
+  const { formatPrice, formatDate, apiJSON } = window.LOOM
+  document.getElementById('payment-title').textContent = 'Оплата при получении'
+  document.getElementById('payment-sub').textContent =
+    'Позвоните клиенту и переведите заказ в «Подтверждён» до печати. Деньги берёт курьер при доставке.'
+  const pay = o.payment || {}
+  const sub = (text) => `<div class="muted" style="font-size:var(--fs-sm);margin-top:var(--sp-1)">${text}</div>`
+  const canMark = o.payment_status !== 'paid' && (o.status === 'shipped' || o.status === 'delivered')
+  const state = o.payment_status === 'paid'
+    ? `<span class="ps-approved">✓ Курьер получил оплату</span>` +
+      sub(`${o.paid_at ? escHtml(formatDate(o.paid_at)) : ''}${pay.checkedBy ? ' · ' + escHtml(pay.checkedBy.email) : ''}`)
+    : o.status === 'new'
+      ? `<span class="ps-pending">● Ждёт звонка и подтверждения</span>`
+      : `<span class="muted">Не оплачен — оплата при получении</span>`
+  body.innerHTML =
+    `<div class="info-row"><span class="info-label">Курьер берёт</span><span class="info-value pay-sum">${escHtml(formatPrice(o.total_price))}</span></div>` +
+    `<div style="margin-top:var(--sp-3)">${state}</div>` +
+    (canMark && pay.canCheck
+      ? `<button type="button" id="pay-cash" class="btn btn--primary btn--block" style="margin-top:var(--sp-3)">Курьер получил оплату</button>`
+      : '') +
+    (canMark && !pay.canCheck
+      ? `<div class="notice" style="margin-top:var(--sp-3)"><span aria-hidden="true">🔒</span><span>Отметить оплату может только администратор с правом проверки заказов.</span></div>`
+      : '')
+  const btn = document.getElementById('pay-cash')
+  if (!btn) return
+  btn.onclick = async () => {
+    btn.disabled = true
+    const yes = await window.LOOM_UI.confirmDialog({
+      title: `Курьер получил ${formatPrice(o.total_price)}?`,
+      body: `Заказ №${o.id} будет отмечен как оплаченный. Отменить отметку нельзя.`,
+      confirmLabel: 'Да, оплачено',
+    })
+    if (!yes) { btn.disabled = false; return }
+    try {
+      await apiJSON(`/api/admin/orders/${o.id}/payment`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'cash_received' }),
+      })
+      location.reload()
+    } catch (e) {
+      window.LOOM_UI.toast(window.LOOM_UI.apiErrorMessage(e), 'error')
+      if (e && e.status === 409) setTimeout(() => location.reload(), 1500)
+      else btn.disabled = false
+    }
   }
 }
 

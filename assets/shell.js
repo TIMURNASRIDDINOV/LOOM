@@ -12,7 +12,7 @@
 
      data-page      home | catalog | product | cart | checkout | order |
                     login | account | market | designers | designer |
-                    lab | help | legal | 404 — marks the active link
+                    lab | help | legal | search | 404 — marks the active link
      data-title     phone top bar shows Back + this title instead of
                     the logo (sub pages)
      data-title-key i18n key for data-title (re-translated on language
@@ -26,10 +26,10 @@
    no-JS crawlers; the shell removes every [data-atl-static] first.
 
    Draws: skip link, phone header (redesign 2026-12, canvas L101: one
-   grey pill with the wordmark or Back, a Qidirish link and the
-   hamburger; sub pages put their title under it), the phone side menu,
+   grey pill with the wordmark or Back, a Qidirish link (the input
+   itself on search.html) and the hamburger; sub pages put their title under it), the phone side menu,
    desktop header (logo, Katalog, Market, Dizaynerlar, Lab, Yordam,
-   language, theme, cart, profile, Dizayn yaratish), the phone floating
+   search, language, theme, cart, profile, Dizayn yaratish), the phone floating
    cart + back-to-top buttons (no bottom tab bar any more), the footer
    and an offline strip at the top of <main> while the browser reports
    no connection.
@@ -97,6 +97,7 @@
     box: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',
     pin: 'M12 21s-7-6.5-7-12a7 7 0 0114 0c0 5.5-7 12-7 12zM12 11a2 2 0 100-4 2 2 0 000 4z',
     menu: 'M4 7h16M4 12h16M4 17h16',
+    heart: 'M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0112 7.3a4.3 4.3 0 017.5 2.5C19.5 15.4 12 20 12 20z',
     x: 'M6 6l12 12M18 6L6 18',
     up: 'M12 19V5M6 11l6-6 6 6',
     chev: 'M9 6l6 6-6 6',
@@ -155,17 +156,28 @@
      phone, in the side menu */
   var themeIb = '<button type="button" class="atl-ib" data-atl-theme></button>';
   /* Phone header (canvas L101/L201/L601): white sticky bar, one grey
-     pill. Home: wordmark; sub pages: Back. Qidirish goes to the catalog
-     until the search page exists. A sub page's title sits under the
-     bar (visually hidden when <main> already shows its own heading);
-     page scripts still write it through `.atl-mbar h1`. */
+     pill. Home: wordmark; sub pages: Back. Qidirish opens search.html;
+     on search.html (canvas L206) the pill holds the real input: a GET
+     form, so Enter reloads with ?q= and assets/search.js renders.
+     A sub page's title sits under the bar (visually hidden when <main>
+     already shows its own heading); page scripts still write it
+     through `.atl-mbar h1`. */
+  var isSearch = page === 'search';
+  var q0 = isSearch ? (new URLSearchParams(location.search).get('q') || '') : '';
+  var qBox = isSearch
+    ? '<form class="atl-mhd-q atl-mhd-in" role="search" action="' + esc(location.pathname) + '" method="get">' + ic('search', 1) +
+        '<input type="search" name="q" enterkeyhint="search" autocomplete="off" value="' + esc(q0) + '"' +
+        ' placeholder="' + esc(t('atl.sr.ph', 'Masalan: xudi, Khabib…')) + '" data-i18n-attr="placeholder:atl.sr.ph;aria-label:atl.sr.label"' +
+        ' aria-label="' + esc(t('atl.sr.label', 'Katalog bo‘yicha qidiruv')) + '">' +
+        '<button type="button" class="atl-mhd-x" data-sr-clear ' + lbl('atl.sr.clearQ', 'So‘rovni o‘chirish') + '>' + ic('x', 1) + '</button></form>'
+    : '<a class="atl-mhd-q" href="search.html">' + ic('search', 1) + tx('atl.nav.search', 'Qidirish') + '</a>';
   var mbar =
     '<div class="atl-mbar' + (title ? ' atl-mbar-sub' : '') + '">' +
       '<header class="atl-mhd"><div class="atl-mhd-pill">' +
-        (title
+        (title || isSearch
           ? '<a class="atl-ib" href="' + esc(backHref) + '" data-atl-back ' + lbl('atl.nav.back', 'Orqaga') + '>' + ic('back') + '</a>'
           : '<a class="atl-wm" translate="no" href="index.html" ' + lbl('atl.nav.homeAria', 'LOOM bosh sahifa') + '>' + wm + '</a>') +
-        '<a class="atl-mhd-q" href="catalog.html">' + ic('search', 1) + tx('atl.nav.search', 'Qidirish') + '</a>' +
+        qBox +
         '<button type="button" class="atl-ib" aria-expanded="false" aria-controls="atl-side" data-atl-menu ' + lbl('atl.nav.menu', 'Menyu') + '>' + ic('menu') + '</button>' +
       '</div></header>' +
       (title ? '<h1 class="atl-mtitle">' + (titleKey ? tx(titleKey, title) : esc(title)) + '</h1>' : '') +
@@ -179,6 +191,7 @@
     ['configurator.html', 'plus', 'atl.nav.create', 'Dizayn yaratish'],
     ['cart.html', 'bag', 'atl.nav.cart', 'Savat'],
     ['order.html', 'box', 'atl.orders.title', 'Buyurtmalarim'],
+    ['account.html#favourites', 'heart', 'atl.nav.favs', 'Sevimlilar'],
     ['market.html', 'store', 'atl.nav.market', 'Market'],
     ['designers.html', 'people', 'atl.nav.designers', 'Dizaynerlar'],
     ['lab.html', 'spark', 'atl.nav.lab', 'LOOM Lab'],
@@ -221,6 +234,7 @@
         }).join('') +
       '</nav>' +
       '<div class="atl-hdr-r">' +
+        (isSearch ? '' : '<a class="atl-ib" href="search.html" ' + lbl('atl.nav.search', 'Qidirish') + '>' + ic('search') + '</a>') +
         '<div class="atl-hdr-pop" data-atl-pop="lang"></div>' +
         themeIb +
         '<a class="atl-ib atl-hdr-cart" href="cart.html" data-atl-cart-link ' + lbl('atl.nav.cart', 'Savat') + '>' + ic('bag') +

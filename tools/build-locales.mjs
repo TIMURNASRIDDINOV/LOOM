@@ -11,6 +11,7 @@
 //   uz/<page>.html   generated copy in Uzbek   — never edit by hand
 //   en/<page>.html   generated copy in English — never edit by hand
 //   sitemap.xml      one <url> per language version, with xhtml:link alternates
+//                    (pages with <meta name="robots" content="noindex…"> stay out)
 //
 // One dictionary: every string comes from assets/i18n.js, including titles
 // and descriptions (seo.<page>.title / seo.<page>.desc). The page list is
@@ -207,7 +208,7 @@ function render(page, lang) {
 
   if (lang !== 'ru') {
     // ── URLs: the file lives one folder down ──
-    html = html.replace(/(\s(?:href|src|data-back)=")([^"]*)(")/g, (m, a, raw, b) => {
+    html = html.replace(/(\s(?:href|src|data-back|action)=")([^"]*)(")/g, (m, a, raw, b) => {
       if (!raw || /^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(raw)) return m;
       const [, path, rest] = /^\/?([^?#]*)(.*)$/.exec(raw);
       const name = path.replace(/\.html$/, '') || 'index';
@@ -244,7 +245,12 @@ function sitemap() {
       .replace(/<loc>[^<]*<\/loc>/, `<loc>${ORIGIN}${pageUrl(page, l)}</loc>`)
       .replace(/  <\/url>\n$/, alternates + '  </url>\n')).join('');
   });
-  for (const page of PAGES) if (!seen.has(page)) fail(`sitemap.xml: no <url> for ${ORIGIN}${pageUrl(page, 'ru')}`);
+  // a noindex page (search results) has its language URLs but no sitemap entry
+  const noindex = (page) => /<meta name="robots" content="noindex/.test(readFileSync(join(root, `${page}.html`), 'utf8'));
+  for (const page of PAGES) {
+    if (noindex(page)) { if (seen.has(page)) fail(`sitemap.xml: ${page} is noindex, remove its <url>`); }
+    else if (!seen.has(page)) fail(`sitemap.xml: no <url> for ${ORIGIN}${pageUrl(page, 'ru')}`);
+  }
   return xml;
 }
 

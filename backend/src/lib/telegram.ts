@@ -12,6 +12,16 @@ interface OrderNotificationData {
   productName: string | null
   size?: string
   unverified?: boolean // guest order (LOOM-363): the number was not confirmed in Telegram
+  paymentMethod?: string // 'p2p' card prepay | 'cod' pay on arrival (LOOM-389)
+  recipientName?: string | null
+  recipientPhone?: string | null
+  isGift?: boolean
+  giftNote?: string | null
+}
+
+const PAYMENT_LINES: Record<string, string> = {
+  p2p: '💳 Оплата: перевод на карту — ждём чек клиента.',
+  cod: '💵 Оплата: при получении — позвоните, подтвердите заказ в админке до печати, деньги берёт курьер.',
 }
 
 function formatPrice(sums: number): string {
@@ -77,10 +87,15 @@ export function buildOrderMessage(order: OrderNotificationData): string {
     `📍 Адрес: ${escapeHtml(order.address) || 'не указан'}`,
   ]
 
+  if (order.recipientName || order.recipientPhone) {
+    lines.push(`🎯 Получатель: <b>${escapeHtml(order.recipientName) || '—'}</b>, <code>${escapeHtml(order.recipientPhone) || '—'}</code>`)
+  }
+  if (order.isGift) lines.push(`🎁 Подарок${order.giftNote ? `: ${escapeHtml(order.giftNote)}` : ''}`)
   if (order.coordinates) lines.push(`🗺 Координаты: ${escapeHtml(order.coordinates)}`)
   if (order.comment) lines.push(`💬 Комментарий: ${escapeHtml(order.comment)}`)
 
   lines.push(`💰 Сумма: <b>${formatPrice(order.totalPrice)}</b>`)
+  if (order.paymentMethod) lines.push(PAYMENT_LINES[order.paymentMethod] ?? `Оплата: ${escapeHtml(order.paymentMethod)}`)
   lines.push(`🕐 Время: ${formatDate(Date.now())}`)
 
   return lines.join('\n')

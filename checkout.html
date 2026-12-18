@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
   <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/atelye.css?v=8">
+  <link rel="stylesheet" href="assets/atelye.css?v=11">
   <style>
     /* Checkout only (LOOM-323 phase 9). Shared parts come from atelye.css. */
     .atl-fs legend { display: flex; gap: 8px; align-items: center; }
@@ -26,6 +26,10 @@
     .atl-co-form { gap: 28px; }
     .atl-co-sum .atl-row { min-height: 64px; }
     .atl-co-sum .atl-thumb { width: 48px; height: 54px; }
+    /* Recipient / gift toggles (LOOM-390): native checkboxes, 44 px rows */
+    .atl-chk { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 15px; font-weight: 600; cursor: pointer; }
+    .atl-chk input { width: 22px; height: 22px; margin: 0; accent-color: var(--ink); flex: none; }
+    .atl-co-sub { display: flex; flex-direction: column; gap: 14px; padding-left: 34px; }
     /* Desktop (LOOM-333): contact on one line, options in one panel,
        address details in four columns. */
     @media (min-width: 900px) {
@@ -122,12 +126,36 @@
           <label class="atl-field-l" for="co-courier"><span data-i18n="atl.co.note">Kuryer uchun izoh</span> <i>· <span data-i18n="atl.optional">ixtiyoriy</span></i></label>
           <textarea class="atl-inp" id="co-courier" maxlength="200" data-i18n-attr="placeholder:atl.co.notePh" placeholder="Masalan: oldindan qo‘ng‘iroq qiling…"></textarea>
         </div>
+        <!-- Recipient + gift (LOOM-390): optional, both payment methods -->
+        <label class="atl-chk"><input type="checkbox" id="co-rec-on" aria-controls="co-rec"><span data-i18n="atl.co.recipient">Boshqa odam qabul qiladi</span></label>
+        <div class="atl-co-sub" id="co-rec" hidden>
+          <div class="atl-field">
+            <label class="atl-field-l" for="co-rec-name" data-i18n="atl.co.recName">Qabul qiluvchining ismi</label>
+            <input class="atl-inp" id="co-rec-name" autocomplete="off" spellcheck="false" maxlength="80" aria-describedby="co-rec-name-err">
+            <span class="atl-ferr" id="co-rec-name-err" hidden></span>
+          </div>
+          <div class="atl-field">
+            <label class="atl-field-l" for="co-rec-phone" data-i18n="atl.co.recPhone">Qabul qiluvchining telefoni</label>
+            <span class="atl-inp" id="co-rec-phone-box">
+              <span class="atl-inp-pre">+998</span>
+              <input id="co-rec-phone" type="tel" inputmode="numeric" autocomplete="off" placeholder="90 123 45 67" aria-describedby="co-rec-phone-err">
+            </span>
+            <span class="atl-ferr" id="co-rec-phone-err" hidden></span>
+          </div>
+        </div>
+        <label class="atl-chk"><input type="checkbox" id="co-gift-on" aria-controls="co-gift"><span data-i18n="atl.co.gift">Bu sovg‘a</span></label>
+        <div class="atl-co-sub" id="co-gift" hidden>
+          <div class="atl-field">
+            <label class="atl-field-l" for="co-gift-note"><span data-i18n="atl.co.giftNote">Sovg‘a uchun xat</span> <i>· <span data-i18n="atl.optional">ixtiyoriy</span></i></label>
+            <textarea class="atl-inp" id="co-gift-note" maxlength="300" data-i18n-attr="placeholder:atl.co.giftNotePh" placeholder="Masalan: Tug‘ilgan kuning bilan!"></textarea>
+          </div>
+        </div>
       </fieldset>
 
       <fieldset class="atl-fs">
         <legend><b>3</b><span data-i18n="atl.co.payment">To‘lov</span></legend>
         <div class="atl-radios" role="radiogroup" id="co-pay" data-i18n-attr="aria-label:atl.co.payment" aria-label="To‘lov"></div>
-        <p class="atl-hint" data-i18n="atl.co.payHint">Karta raqami va aniq summa keyingi sahifada chiqadi.</p>
+        <p class="atl-hint" id="co-pay-hint" aria-live="polite">Karta raqami va aniq summa keyingi sahifada chiqadi.</p>
       </fieldset>
     </form>
 
@@ -146,21 +174,21 @@
 </main>
 
 <div class="atl-abar" id="co-bar" hidden>
-  <div class="atl-abar-pr"><b id="co-bar-total">—</b><span data-i18n="atl.prepaid">oldindan to‘lov</span></div>
+  <div class="atl-abar-pr"><b id="co-bar-total">—</b><span id="co-bar-sub">oldindan to‘lov</span></div>
   <button type="button" class="atl-btn atl-btn-p" data-co-place><span data-co-label data-i18n="atl.co.toPay">To‘lovga o‘tish</span></button>
 </div>
 
 <script src="assets/config.js?v=11"></script>
-<script src="assets/i18n.js?v=69"></script>
+<script src="assets/i18n.js?v=76"></script>
 <script src="assets/auth.js?v=7"></script>
 <script src="assets/sheet-drag.js?v=1"></script>
 <script src="assets/tma.js?v=7"></script>
-<script src="assets/shell.js?v=6"></script>
+<script src="assets/shell.js?v=8"></script>
 <script src="assets/track.js?v=6"></script>
 <script src="assets/analytics.js?v=5"></script>
-<script src="assets/toast.js?v=1"></script>
-<script src="assets/cart.js?v=13"></script>
+<script src="assets/toast.js?v=2"></script>
+<script src="assets/cart.js?v=14"></script>
 <script src="assets/address-picker.js?v=4"></script>
-<script src="assets/checkout.js?v=13"></script>
+<script src="assets/checkout.js?v=15"></script>
 </body>
 </html>

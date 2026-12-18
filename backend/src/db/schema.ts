@@ -166,7 +166,7 @@ export interface Order {
   // Added in migration 0010 — interactive 3D review model (.glb)
   model_key: string | null
   // Added in migration 0011
-  payment_method: string          // cod (old orders only) | p2p | payme | click | uzum
+  payment_method: string          // cod (pay on arrival) | p2p | payme | click | uzum
   payment_status: string          // unpaid | pending | paid | refunded | failed
   paid_at: number | null
   // Added in migration 0030 — prepayment by card transfer
@@ -178,6 +178,11 @@ export interface Order {
   pay_checked_by: number | null
   pay_checked_at: number | null
   pay_reject_reason: string | null
+  // Added in migration 0035 — recipient (NULL = the buyer) and gift
+  recipient_name: string | null
+  recipient_phone: string | null
+  is_gift: number                 // 0 | 1
+  gift_note: string | null
 }
 
 export interface OrderStatusLog {
