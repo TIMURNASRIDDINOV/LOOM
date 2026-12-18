@@ -6,7 +6,7 @@
    Every Atelye page loads THIS file and nothing of the old skin
    (theme.css, nav.css, auth.css, login-modal.css, market.css,
    products-catalog.css). No skin block, no override of old classes:
-   every class here is atl-*. Header, bottom nav and footer markup come
+   every class here is atl-*. Header, side menu, floating cart and footer markup come
    from assets/shell.js.
 
    Font: each page links Archivo from Google Fonts (same source as the
@@ -40,7 +40,10 @@
   /* Safe areas; inside Telegram 8.0+ the Mini App insets win. */
   --atl-st: env(safe-area-inset-top, 0px);
   --atl-sb: env(safe-area-inset-bottom, 0px);
-  --atl-bnav-h: 60px;
+  /* room kept under the page for the floating cart (canvas: 96 px) */
+  --atl-bnav-h: 96px;
+  /* phone header (canvas L101): white bar, grey pill, white search */
+  --atl-hd-bg: #ffffff; --atl-hd-pill: #f1f2f4; --atl-hd-q: #ffffff; --atl-hd-mut: #6b717a;
   color-scheme: light;
 }
 html.tma {
@@ -54,6 +57,7 @@ html.tma {
   --surface: #2a2e33; --surface2: #3a4047;
   --ink: #f0f2f4; --mut: #a3abb3; --ln: rgba(255, 255, 255, .16);
   --alert: #ff9a8f; --alert-bg: #40211e; --ok: #5fd08f; --ok-bg: #163223;
+  --atl-hd-bg: #121315; --atl-hd-pill: #1b1d20; --atl-hd-q: #2a2e33; --atl-hd-mut: #a3abb3;
   color-scheme: dark;
 }
 
@@ -225,15 +229,33 @@ a.atl-row:active, button.atl-row:active { background: var(--surface2); }
 .atl-pc-nm { font: 600 14.5px/1.25 var(--f); }
 .atl-pc-pr { font: 700 14px var(--f); font-variant-numeric: tabular-nums; }
 .atl-pc .atl-tag { align-self: flex-start; }
+/* Big rounded product card (canvas L101 "Tavsiya", L202 lists): home and catalog */
+.atl-pgrid-r .atl-gtile { aspect-ratio: 1; border-radius: 20px; }
+.atl-pgrid-r .atl-gtile img { min-height: 0; min-width: 0; } /* tall prints stay inside the square */
+.atl-pgrid-r .atl-pc-nm { font-weight: 500; font-size: 14px; }
+.atl-pgrid-r .atl-pc-pr { font-weight: 800; font-size: 15.5px; margin-top: -6px; }
 .atl-hscroll { display: flex; gap: 10px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 4px; scrollbar-width: none; }
 .atl-hscroll::-webkit-scrollbar { display: none; }
 .atl-hscroll .atl-pc { width: 150px; flex: none; }
+/* Favourites heart (LOOM-388, assets/fav.js): a sibling of the card link,
+   over the picture's top-right corner. 44 px target, 34 px disc. */
+.atl-fw { position: relative; display: flex; min-width: 0; }
+.atl-hscroll > .atl-fw { width: 150px; flex: none; }
+.atl-fav { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--ink); -webkit-tap-highlight-color: transparent; }
+.atl-fav > span { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--surface) 88%, transparent); box-shadow: 0 0 0 1px var(--ln); }
+.atl-fav svg { width: 19px; height: 19px; fill: transparent; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; transition: fill 150ms var(--ease); }
+.atl-fav[aria-pressed="true"] { color: var(--cta); }
+.atl-fav[aria-pressed="true"] svg { fill: currentColor; }
+.atl-fav:focus-visible { outline: none; }
+.atl-fav:focus-visible > span { outline: 2px solid var(--ink); outline-offset: 2px; }
+.atl-fav.is-pop > span { animation: atl-fav-pop 350ms cubic-bezier(.34, 1.96, .64, 1); }
+@keyframes atl-fav-pop { 30% { transform: scale(.82); } }
 .atl-thumb { width: 64px; height: 72px; border-radius: 8px; flex: none; display: grid; place-items: center; padding: 6px; overflow: hidden; }
 .atl-thumb img { width: 100%; height: 100%; object-fit: contain; }
 @media (min-width: 900px) {
   .atl-pgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px 20px; }
   .atl-hscroll { margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 18px; }
-  .atl-hscroll .atl-pc { width: auto; }
+  .atl-hscroll .atl-pc, .atl-hscroll > .atl-fw { width: auto; }
 }
 
 /* ── Money: price lines ─────────────────────────────────────────── */
@@ -305,7 +327,7 @@ a.atl-row:active, button.atl-row:active { background: var(--surface2); }
 .atl-abar-fit .atl-abar-pr { flex: 1 1 auto; }
 .atl-abar-fit .atl-btn { flex: none; padding: 0 14px; }
 body.atl-abar-on { padding-bottom: calc(64px + var(--atl-sb)); }
-body.atl-abar-on .atl-bnav { display: none; }
+body.atl-abar-on .atl-fab { display: none; }
 @media (min-width: 900px) {
   .atl-abar { display: none; }
   body.atl-abar-on { padding-bottom: 0; }
@@ -346,25 +368,104 @@ html[data-theme="dark"] .atl-addr-map .maplibregl-ctrl-icon { filter: invert(1);
 
 /* ═══ Shell (markup from assets/shell.js) ════════════════════════ */
 
-/* Phone top bar */
-.atl-mbar { height: calc(56px + var(--atl-st)); padding: var(--atl-st) 8px 0 16px; display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 20; background: var(--page); box-shadow: 0 1px 0 var(--ln); }
-.atl-mbar .atl-wm { font-size: 16px; min-height: 44px; }
-.atl-mbar-sp { flex: 1; }
-.atl-mbar-sub { padding-left: 6px; }
-.atl-mbar h1 { font: 700 17px/1.2 var(--f); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 359px) { .atl-mbar h1 { font-size: 15px; } }
+/* Phone header (redesign 2026-12, canvas L101/L201/L601). The
+   .atl-mbar wrapper only groups the sticky bar and the sub-page title. */
+.atl-mbar { display: contents; }
+/* tabbing and #anchors land below the sticky bar, not under it */
+@media (max-width: 899.98px) { html { scroll-padding-top: 80px; } }
+.atl-mhd, .atl-side, .atl-fab { touch-action: manipulation; }
+.atl-mhd { position: sticky; top: 0; z-index: 20; padding: calc(8px + var(--atl-st)) 12px 8px; background: var(--atl-hd-bg); transition: box-shadow 200ms cubic-bezier(.22, 1, .36, 1); }
+.atl-mhd.is-scrolled { box-shadow: 0 1px 0 var(--ln), 0 8px 16px -12px rgba(17, 20, 24, .2); }
+.atl-mhd-pill { display: flex; align-items: center; gap: 6px; height: 56px; padding: 4px; border-radius: 28px; background: var(--atl-hd-pill); }
+.atl-mhd .atl-wm { flex: none; min-height: 44px; padding: 0 8px 0 12px; font-size: 18px; border-radius: 22px; }
+.atl-mhd .atl-ib { width: 48px; height: 48px; border-radius: 24px; }
+.atl-mhd .atl-ib:hover, .atl-mhd .atl-ib:active { background: var(--atl-hd-q); }
+.atl-mhd-q { flex: 1; min-width: 0; height: 48px; padding: 0 16px; border-radius: 24px; background: var(--atl-hd-q); display: flex; align-items: center; gap: 10px; color: var(--atl-hd-mut); font: 400 16px/1 var(--f); text-decoration: none; white-space: nowrap; overflow: hidden; }
+.atl-mhd-q:focus-visible, .atl-mhd .atl-ib:focus-visible, .atl-mhd .atl-wm:focus-visible { outline-offset: -2px; border-radius: 24px; }
+/* search.html (canvas L206): the white pill is the input itself */
+.atl-mhd-in { margin: 0; padding: 0 4px 0 16px; }
+.atl-mhd-in:focus-within { box-shadow: inset 0 0 0 2px var(--ink); }
+.atl-mhd-in input { flex: 1; min-width: 0; height: 100%; border: 0; padding: 0; background: transparent; color: var(--ink); font: 400 16px var(--f); outline: 0; }
+.atl-mhd-in input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+.atl-mhd-in input::placeholder { color: var(--atl-hd-mut); opacity: 1; }
+.atl-mhd-x { flex: none; width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; color: var(--atl-hd-mut); }
+.atl-mhd-x:focus-visible { outline-offset: -2px; }
+.atl-mhd-in input:placeholder-shown ~ .atl-mhd-x { display: none; }
+.atl-mtitle { padding: 12px 16px 4px; font: 800 28px/1.05 var(--f); font-stretch: 112%; letter-spacing: -.01em; }
+
+/* Phone side menu (canvas `menuOpen`): slides in from the right,
+   slower in (300 ms) than out (200 ms). */
+html.atl-side-open { overflow: hidden; }
+.atl-side { position: fixed; inset: 0; z-index: 60; }
+.atl-side-bg { position: absolute; inset: 0; background: rgba(17, 20, 24, .36); opacity: 0; transition: opacity 200ms ease; }
+.atl-side-p { position: absolute; top: 0; right: 0; bottom: 0; width: min(300px, 86vw); padding: var(--atl-st) 0 var(--atl-sb); background: var(--surface); box-shadow: -8px 0 24px rgba(17, 20, 24, .16); display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; transform: translateX(100%); transition: transform 200ms cubic-bezier(.22, 1, .36, 1); }
+.atl-side.is-open .atl-side-bg { opacity: 1; transition-duration: 220ms; }
+.atl-side.is-open .atl-side-p { transform: none; transition-duration: 300ms; }
+.atl-side-top { display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 8px 16px; }
+.atl-side-top .atl-wm { min-height: 44px; font-size: 20px; }
+.atl-side-x { width: 46px; height: 46px; border-radius: 23px; background: var(--atl-hd-pill); display: grid; place-items: center; }
+.atl-side-me { display: flex; align-items: center; gap: 12px; margin: 8px 12px 12px; padding: 12px; border-radius: 16px; background: var(--atl-hd-pill); text-decoration: none; color: var(--ink); }
+.atl-side-av { width: 44px; height: 44px; flex: none; border-radius: 22px; background: var(--ink); color: var(--page); display: grid; place-items: center; font: 700 15px var(--f); }
+.atl-side-who { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 13px; color: var(--mut); }
+.atl-side-who b { font: 800 16px/1.3 var(--f); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.atl-side-me > .atl-ic { color: var(--mut); }
+.atl-side nav { display: flex; flex-direction: column; }
+.atl-side-i { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 0 24px; font: 600 16px var(--f); color: var(--ink); text-decoration: none; }
+.atl-side-i .atl-ic { width: 24px; height: 24px; }
+.atl-side-i:hover, .atl-side-me:hover { background: var(--surface2); }
+.atl-side-i:focus-visible { outline-offset: -2px; }
+.atl-side-i[aria-current="page"] { box-shadow: inset 3px 0 0 var(--cta); }
+.atl-side-ft { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 12px 12px 16px; border-top: 1px solid var(--ln); }
 
 /* Desktop header (shown from 900 px) */
-.atl-hdr { display: none; }
+.atl-hdr, .atl-hdr-cats { display: none; }
 
-/* Bottom nav (phone) */
-.atl-bnav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 4px 4px var(--atl-sb); background: var(--surface); box-shadow: 0 -1px 0 var(--ln); }
-.atl-bnav a { min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font: 600 11px/1.1 var(--f); color: var(--mut); border-radius: var(--r-chip); position: relative; min-width: 0; text-decoration: none; white-space: nowrap; }
-.atl-bnav-t { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-.atl-bnav a[aria-current="page"] { color: var(--ink); }
-.atl-bnav a[aria-current="page"]::before { content: ""; position: absolute; top: 0; left: 30%; right: 30%; height: 2.5px; border-radius: 2px; background: var(--ink); }
-.atl-bnav-mk { width: 40px; height: 30px; border-radius: 7px; background: var(--ink); color: var(--surface); display: grid; place-items: center; }
-.atl-bnav .atl-bdg { top: 4px; left: calc(50% + 4px); right: auto; min-width: 17px; height: 17px; font-size: 10.5px; line-height: 17px; }
+/* Blank garment card (canvas W101 "Dizaynsiz kiyimlar", W102 "Bo‘sh
+   futbolka"): picture, name + live price, colours and sizes from the
+   API, "Dizayn qo‘shish" (configurator) and "Dizaynsiz olish" (product
+   page). Used by index.html and catalog.html (LOOM-394). */
+.atl-blanks { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.atl-blank { border-radius: 14px; background: var(--surface); box-shadow: 0 0 0 1px var(--ln); overflow: hidden; display: flex; flex-direction: column; }
+.atl-blank-img { display: block; aspect-ratio: 5 / 4; background: var(--canvas); overflow: hidden; }
+.atl-blank-img img { width: 100%; height: 100%; object-fit: contain; padding: 16px; display: block; transition: transform 220ms cubic-bezier(.2, 0, 0, 1); }
+.atl-blank:hover .atl-blank-img img { transform: scale(1.03); }
+.atl-blank-tx { padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 14px; flex: 1; }
+.atl-blank-hd { display: flex; align-items: baseline; gap: 12px; }
+.atl-blank-hd a { flex: 1; min-width: 0; font: 700 19px/1.2 var(--f); color: var(--ink); text-decoration: none; }
+.atl-blank-hd a:hover { text-decoration: underline; }
+.atl-blank-hd b { font: 700 16px var(--f); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.atl-blank-meta { color: var(--mut); font-size: 14px; }
+.atl-blank-meta:empty { display: none; }
+.atl-blank-b { display: flex; gap: 8px; margin-top: auto; }
+.atl-blank-b .atl-btn { flex: 1 1 0; height: 44px; padding: 0 10px; }
+.atl-blank-b .atl-btn:not(.atl-btn-p) { background: var(--surface); font-weight: 600; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 50%, transparent); }
+.atl-blank-b .atl-btn:not(.atl-btn-p):hover { background: var(--surface2); }
+@media (prefers-reduced-motion: reduce) {
+  .atl-blank-img img { transition: none; }
+  .atl-blank:hover .atl-blank-img img { transform: none; }
+}
+
+/* Order rows with an action (LOOM-396, canvas W110): the number is a
+   link stretched over the row, the desktop button sits above it. */
+.atl-ord-r { position: relative; }
+.atl-ord-r:active { background: var(--surface2); }
+.atl-ord-a { color: inherit; text-decoration: none; }
+.atl-ord-a::after { content: ""; position: absolute; inset: 0; }
+.atl-ord-a:focus-visible { outline: none; }
+.atl-ord-a:focus-visible::after { outline: 2px solid var(--ink); outline-offset: -2px; border-radius: 8px; }
+.atl-ord-r .atl-btn { position: relative; z-index: 1; flex: none; height: 40px; padding: 0 16px; }
+@media (min-width: 900px) { .atl-ord-r > .atl-ic { display: none; } }
+
+/* Floating cart + back to top (phone; canvas `fab`). No bottom tab bar. */
+.atl-fab-cart { position: fixed; z-index: 30; right: 16px; bottom: calc(24px + var(--atl-sb)); width: 60px; height: 60px; border-radius: 30px; background: var(--ink); color: var(--page); box-shadow: 0 8px 22px rgba(17, 20, 24, .28); display: grid; place-items: center; transition: transform 140ms cubic-bezier(.22, 1, .36, 1); }
+.atl-fab-cart .atl-ic { width: 26px; height: 26px; stroke-width: 1.75; }
+.atl-fab-cart .atl-bdg { top: 2px; right: 0; min-width: 20px; height: 20px; border-radius: 10px; padding: 0 5px; font-size: 11.5px; line-height: 20px; box-shadow: 0 0 0 2px var(--page); }
+.atl-fab-cart:focus-visible { outline-offset: 3px; border-radius: 30px; }
+.atl-fab-top { position: fixed; z-index: 30; right: 24px; bottom: calc(96px + var(--atl-sb)); width: 44px; height: 44px; border-radius: 22px; background: var(--surface); color: var(--ink); box-shadow: 0 4px 14px rgba(17, 20, 24, .22); display: grid; place-items: center; opacity: 0; transform: translateY(8px); visibility: hidden; pointer-events: none; transition: opacity 200ms cubic-bezier(.22, 1, .36, 1), transform 200ms cubic-bezier(.22, 1, .36, 1), visibility 0s linear 200ms; }
+.atl-fab-top.is-on { opacity: 1; transform: none; visibility: visible; pointer-events: auto; transition-delay: 0s; }
+.atl-fab-top:focus-visible { outline-offset: 3px; border-radius: 22px; }
+.atl-fab-cart:active, .atl-fab-top.is-on:active { transform: scale(.97); }
+html.atl-onb-open .atl-fab { display: none; }
 .atl-has-bnav { padding-bottom: calc(var(--atl-bnav-h) + var(--atl-sb)); }
 
 /* Language picker (header and footer) */
@@ -383,7 +484,7 @@ html[data-theme="dark"] .atl-addr-map .maplibregl-ctrl-icon { filter: invert(1);
 .atl-foot-m { display: contents; }
 
 @media (min-width: 900px) {
-  .atl-mbar, .atl-bnav { display: none; }
+  .atl-mbar, .atl-fab, .atl-side { display: none; }
   .atl-has-bnav { padding-bottom: 0; }
   /* Header (desktop mockup 2026-11-15): surface bar, content on the
      1184 px column, hover = grey fill, focus = 2 px ink ring. */
@@ -396,6 +497,36 @@ html[data-theme="dark"] .atl-addr-map .maplibregl-ctrl-icon { filter: invert(1);
   .atl-hdr nav a[aria-current="page"]:hover { background: none; }
   .atl-hdr-r { display: flex; gap: 8px; align-items: center; flex: none; }
   .atl-hdr-r .atl-btn-p { padding: 0 16px; }
+  /* LOOM-394 (canvas W101): inline search; the nav gives it the room */
+  .atl-hdr-s { gap: 24px; }
+  .atl-hdr-s nav { flex: none; gap: 2px; }
+  .atl-hdr-q { flex: 1 1 240px; min-width: 0; margin: 0; }
+  .atl-hdr-q .atl-inp { height: 44px; padding: 0 14px; gap: 10px; color: var(--mut); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 50%, transparent); }
+  .atl-hdr-q .atl-inp:focus-within { box-shadow: inset 0 0 0 2px var(--ink); }
+  .atl-hdr-q input { font: 400 15px var(--f); color: var(--ink); }
+  .atl-hdr-q input::placeholder { color: var(--mut); opacity: 1; }
+  .atl-hdr-q input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+  .atl-hdr-s .atl-hdr-r { gap: 4px; }
+  .atl-hdr-s .atl-hdr-r .atl-btn-p { height: 44px; margin-left: 4px; padding: 0 16px 0 12px; gap: 6px; }
+  /* category pills under the bar (not sticky) */
+  .atl-hdr-cats { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px max(40px, calc((100% - 1184px) / 2)); background: var(--surface); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 8%, transparent), 0 1px 0 var(--ln); }
+  .atl-hdr-cats a { height: 48px; padding: 0 16px 0 4px; border-radius: 24px; background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--ln); display: inline-flex; align-items: center; gap: 10px; font: 600 14.5px var(--f); text-decoration: none; transition: box-shadow var(--t-fast) var(--ease); }
+  .atl-hdr-cats a:hover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 50%, transparent); }
+  .atl-hdr-cats a[aria-current="page"] { background: var(--ink); color: var(--surface); box-shadow: none; }
+  .atl-hdr-cat-i { width: 40px; height: 40px; flex: none; border-radius: 50%; background: #e9ecef; overflow: hidden; display: grid; place-items: center; }
+  .atl-hdr-cat-i img { width: 36px; height: 36px; object-fit: contain; }
+  .atl-hdr-cats-sep { width: 1px; height: 28px; margin: 0 6px; background: var(--ln); }
+  .atl-hdr-soon { height: 48px; padding: 0 16px; border-radius: 24px; box-shadow: 0 0 0 1px var(--ln); display: inline-flex; align-items: center; gap: 10px; font: 600 14.5px var(--f); color: var(--mut); }
+  .atl-hdr-soon b { padding: 2px 8px; border-radius: 6px; background: var(--surface2); color: var(--ink); font: 600 12px var(--f); }
+  /* Delivery / payment / help strip (catalog.html and index.html) */
+  .ct-trust { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--ln); }
+  .ct-trust li { display: flex; align-items: center; gap: 14px; padding: 22px 24px; }
+  .ct-trust li + li { box-shadow: inset 1px 0 0 var(--ln); }
+  .ct-trust li > span:last-child { display: flex; flex-direction: column; font-size: 14px; color: var(--mut); }
+  .ct-trust b { font: 700 15.5px var(--f); color: var(--ink); }
+  .ct-trust a { color: inherit; }
+  .ct-tr-ic { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--surface2); display: grid; place-items: center; }
+  .ct-tr-ic svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .atl-hdr-btn, .atl-hdr-cart { width: auto; min-width: 44px; padding: 0 10px; display: inline-flex; gap: 6px; font: 600 14px var(--f); white-space: nowrap; }
   .atl-hdr-cart .atl-bdg { position: static; min-width: 20px; height: 20px; border-radius: 10px; background: var(--ink); color: var(--surface); line-height: 20px; font-size: 11.5px; }
   .atl-hdr-av { width: 30px; height: 30px; border-radius: 50%; background: var(--ink); color: var(--surface); display: grid; place-items: center; font: 700 12px var(--f); }
@@ -440,12 +571,15 @@ html[data-theme="dark"] .atl-addr-map .maplibregl-ctrl-icon { filter: invert(1);
   .atl-hdr-r { gap: 2px; }
   .atl-hdr-cart > [data-i18n] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .atl-hdr-btn, .atl-hdr-cart { padding: 0 6px; }
+  .atl-hdr-s { gap: 12px; }
+  .atl-hdr-q { flex-basis: 120px; }
+  .atl-hdr-cats { padding: 10px 20px; }
   .atl-foot-d { grid-template-columns: 1.2fr 1fr 1fr 1fr; gap: 24px; }
 }
 
 /* Telegram Mini App: Telegram draws the header and the MainButton;
    no footer, no phone bar, no bottom nav. */
-html.tma .atl-mbar, html.tma .atl-bnav, html.tma .atl-foot, html.tma .atl-hdr { display: none; }
+html.tma .atl-mbar, html.tma .atl-fab, html.tma .atl-side, html.tma .atl-foot, html.tma .atl-hdr, html.tma .atl-hdr-cats { display: none; }
 html.tma .atl-has-bnav { padding-bottom: var(--atl-sb); }
 html.tma-main [data-tma-main] { display: none !important; }
 
@@ -458,22 +592,71 @@ html.tma-main [data-tma-main] { display: none !important; }
   *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
 }
 
+/* ── Mini-cart (markup from assets/cart.js; LOOM-333, LOOM-382) ──
+   Phone: bottom sheet from the floating cart, dragged with LOOM_SHEET
+   (Vaul curve, so a finger can catch it mid-move). Desktop: drawer. */
+html.atl-drw-open { overflow: hidden; }
+.atl-drw { position: fixed; left: 0; right: 0; bottom: 0; z-index: 51; max-height: 85vh; background: var(--surface); color: var(--ink); border-radius: var(--r-sheet) var(--r-sheet) 0 0; box-shadow: var(--e2); display: flex; flex-direction: column; touch-action: none; transition: transform 500ms cubic-bezier(.32, .72, 0, 1); }
+.atl-drw-dim { transition: opacity 500ms cubic-bezier(.32, .72, 0, 1); }
+.atl-drw-hd { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 8px 8px 16px; box-shadow: 0 1px 0 var(--ln); flex: none; }
+.atl-drw-bd { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 0 16px; }
+.atl-drw-bd .atl-empty { padding: 32px 0; }
+.atl-drw-row { align-items: flex-start; padding: 14px 0; }
+.atl-drw-row .atl-thumb { width: 64px; height: 64px; }
+.atl-drw-row .atl-row-tx { gap: 6px; }
+.atl-drw-top { display: flex; justify-content: space-between; gap: 12px; }
+.atl-drw-top .atl-num { white-space: nowrap; }
+.atl-drw-ctl { display: flex; gap: 8px; align-items: center; }
+.atl-drw-ft { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px calc(14px + var(--atl-sb)); box-shadow: 0 -1px 0 var(--ln); flex: none; }
+/* W107b: drawer right after "Savatga" (cart.js openDrawer added view) */
+.atl-drw-hd-ok { justify-content: flex-start; padding-top: 4px; }
+.atl-drw-hd-ok h2 { flex: 1; font-size: 18px; }
+.atl-drw-ok { width: 32px; height: 32px; border-radius: 50%; background: var(--ok-bg); color: var(--ok); display: grid; place-items: center; flex: none; }
+.atl-drw-ok svg { stroke-width: 2.4; }
+.atl-drw-add { display: flex; gap: 16px; padding: 16px; background: var(--page); flex: none; }
+.atl-drw-add .atl-thumb { width: 96px; height: 120px; border-radius: 10px; background: var(--surface2); }
+.atl-drw-add .atl-row-tx { gap: 2px; }
+.atl-drw-add .atl-row-tx b:first-child { font-size: 16px; }
+.atl-drw-add .atl-num { margin-top: 6px; font-size: 16px; }
+.atl-drw-more { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 16px 0 8px; font-size: 14px; }
+.atl-drw-more span { color: var(--mut); }
+.atl-drw-mini { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 6px 0; }
+.atl-drw-mini .atl-thumb { width: 56px; height: 70px; }
+.atl-drw-mini .atl-row-tx b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14.5px; }
+.atl-drw-mini > .atl-num { font-size: 14.5px; white-space: nowrap; }
+.atl-drw-note { text-align: center; }
+/* Empty states with the canvas picture (L502 / W107c, L603 / W110d, L606) */
+.atl-empty-pic { width: auto; max-width: 180px; height: 170px; object-fit: contain; }
+.atl-empty-btns { width: 100%; max-width: 420px; }
+/* "Bunga ham qarang" row (cart.js more()): scrolls sideways on the
+   phone, four columns on desktop; a button under each card */
+.atl-more { display: flex; flex-direction: column; gap: 14px; padding: 24px 0 8px; }
+.atl-more[hidden] { display: none; }
+.atl-more-hd { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.atl-more-hd > span { display: flex; flex-direction: column; gap: 2px; }
+.atl-more-hd .atl-t3 { font-size: 22px; font-weight: 800; }
+.atl-more-row { display: flex; gap: 10px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 4px; scrollbar-width: none; }
+.atl-more-row::-webkit-scrollbar { display: none; }
+.atl-more-it { display: flex; flex-direction: column; gap: 10px; width: 150px; flex: none; min-width: 0; }
+.atl-more-go { height: 44px; font-size: 14px; }
+
+/* LOOM_TOAST (Undo) sits above a phone action bar, not over it */
+@media (max-width: 600px) { body.atl-abar-on .lt { bottom: calc(80px + var(--atl-sb)); } }
+
 /* ── Desktop shop flow (LOOM-333) ── */
 @media (min-width: 900px) {
-  /* Cart drawer from the header Savat link (markup from assets/cart.js) */
-  html.atl-drw-open { overflow: hidden; }
-  .atl-drw { position: fixed; top: 0; right: 0; bottom: 0; z-index: 51; width: 460px; max-width: 100%; background: var(--surface); box-shadow: var(--e2); display: flex; flex-direction: column; animation: atl-drw-in var(--t-sheet) var(--ease); }
-  .atl-drw-hd { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px 12px 24px; box-shadow: 0 1px 0 var(--ln); }
-  .atl-drw-bd { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 24px; }
-  .atl-drw-bd .atl-empty { padding: 32px 0; }
-  .atl-drw-row { align-items: flex-start; padding: 16px 0; }
+  /* Mini-cart: drawer on the right (phone sheet rules above) */
+  .atl-drw { top: 0; left: auto; width: 460px; max-width: 100%; max-height: none; border-radius: 0; transition: none; animation: atl-drw-in var(--t-sheet) var(--ease); }
+  .atl-drw-hd { padding: 12px 16px 12px 24px; }
+  .atl-drw-bd { padding: 0 24px; }
   .atl-drw-row .atl-thumb { width: 72px; height: 72px; }
-  .atl-drw-row .atl-row-tx { gap: 6px; }
-  .atl-drw-top { display: flex; justify-content: space-between; gap: 12px; }
-  .atl-drw-top .atl-num { white-space: nowrap; }
-  .atl-drw-ctl { display: flex; gap: 8px; align-items: center; }
-  .atl-drw-ft { display: flex; flex-direction: column; gap: 14px; padding: 20px 24px 24px; box-shadow: 0 -1px 0 var(--ln); }
+  .atl-drw-ft { padding: 20px 24px 24px; }
+  .atl-drw-dim { transition: none; }
   @keyframes atl-drw-in { from { transform: translateX(24px); opacity: 0; } }
+  .atl-drw-add { padding: 20px 24px; }
+  .atl-more { padding: 24px; border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--ln); margin-top: 24px; }
+  .atl-more-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; overflow: visible; }
+  .atl-more-it { width: auto; }
 
   /* Order summary panels (cart, checkout, payment, order): the money
      button sits directly under Jami. */

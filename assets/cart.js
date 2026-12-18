@@ -10,8 +10,9 @@
    The cart UI is one page for every entry point: cart.html
    (assets/cart-page.js). open() goes there (LOOM-325).
 
-   Public API: window.LOOM_CART = { load, sync, add, remove, setQty,
-   uploadModel, open, state, updateBadge }
+   Public API: window.LOOM_CART = { load, sync, add, remove, removeLater,
+   setQty, uploadModel, open, state, updateBadge, openDrawer(from,
+   {added}), drawerOn, more(box, opts), deliveryFee, reorder(orderId) }
 
    state = { items, total (items only), delivery, payable (items +
    delivery), failed (true when the last load could not reach the
@@ -22,6 +23,11 @@
   if (window.LOOM_CART) return;
 
   var ATELYE = !!document.querySelector('link[href*="assets/atelye.css"]');
+  /* Flat Tashkent delivery per order (backend DELIVERY_FEE_UZS in
+     lib/pricing.ts). The server cart's `delivery` wins once it has lines;
+     this is only for pages that show the fee before anything is added. */
+  var DELIVERY_FEE = 30000;
+  function deliveryFee() { return state.delivery || DELIVERY_FEE; }
   var EMPTY = function () { return { items: [], total: 0, delivery: 0, payable: 0 }; };
   var state = EMPTY();
   var thumbCache = {};   // itemId → objectURL (authenticated blob fetch)
@@ -95,14 +101,14 @@
 
   /* ── API ────────────────────────────────────────────────────── */
   function sync(json) {
-    if (json && Array.isArray(json.items)) state = json;
+    if (json && Array.isArray(json.items)) state = hidePending(json);
     updateBadge();
     return state;
   }
   async function load() {
     try {
       var res = await fetch(api() + '/api/cart', { headers: authHeaders(false), credentials: 'include' });
-      if (res.ok) state = await res.json();
+      if (res.ok) state = hidePending(await res.json());
       else { state = EMPTY(); state.failed = res.status !== 401; }
     } catch (e) { state = EMPTY(); state.failed = true; }
     updateBadge();
@@ -120,20 +126,48 @@
     sync(await res.json());
     return state;
   }
+  /* Order again (LOOM-396): each line of an own order goes back into the
+     cart through POST /api/cart with the same product, design and files.
+     The server checks every line again (on sale, files owned), so a line
+     it refuses is skipped and counted; the rest are added. */
+  async function reorder(orderId) {
+    var res = await fetch(api() + '/api/me/orders/' + encodeURIComponent(orderId), { headers: authHeaders(false), credentials: 'include' });
+    if (!res.ok) { toast(t('atl.reorder.none', 'Mahsulotlarni savatga qo‘shib bo‘lmadi'), 'error'); return; }
+    var items = ((await res.json()) || {}).items || [];
+    var failed = 0;
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      try {
+        await add({ productId: it.product_id, designJson: it.design_json, quantity: it.quantity || 1,
+          logoKey: it.logo_key, frontPrintKey: it.front_print_key, backPrintKey: it.back_print_key,
+          frontMockupKey: it.front_mockup_key, backMockupKey: it.back_mockup_key,
+          backLogoKey: it.back_logo_key, modelKey: it.model_key });
+      } catch (e) { failed++; }
+    }
+    if (failed === items.length) { toast(t('atl.reorder.none', 'Mahsulotlarni savatga qo‘shib bo‘lmadi'), 'error'); return; }
+    if (failed) toast(t('atl.reorder.some', '{n} ta mahsulot endi sotuvda yo‘q yoki uning fayli topilmadi').replace('{n}', failed), 'warning');
+    var go = { label: t('atl.nav.cart', 'Savat'), run: open };
+    if (window.LOOM_TOAST) window.LOOM_TOAST(t('atl.reorder.done', 'Savatga qayta qo‘shildi'), 'success', 4000, go);
+    else toast(t('atl.reorder.done', 'Savatga qayta qo‘shildi'), 'success');
+  }
   async function remove(id) {
     try {
       var res = await fetch(api() + '/api/cart/' + encodeURIComponent(id), {
         method: 'DELETE', headers: authHeaders(false), credentials: 'include',
+        keepalive: true, // a delayed removal may be sent while the page closes
       });
       if (res.ok) sync(await res.json());
     } catch (e) { /* keep current state */ }
+  }
+  function retotal() {
+    state.total = state.items.reduce(function (s, i) { return s + i.unit_price * i.quantity; }, 0);
+    state.payable = state.total + (state.delivery || 0);
   }
   function setQty(id, qty) {
     qty = Math.max(1, Math.min(99, qty | 0));
     var item = state.items.find(function (i) { return i.id === id; });
     if (item) item.quantity = qty; // optimistic
-    state.total = state.items.reduce(function (s, i) { return s + i.unit_price * i.quantity; }, 0);
-    state.payable = state.total + (state.delivery || 0);
+    retotal();
     updateBadge();
     clearTimeout(qtyTimers[id]);
     qtyTimers[id] = setTimeout(async function () {
@@ -146,6 +180,58 @@
       } catch (e) { /* next load reconciles */ }
     }, 350);
   }
+
+  /* ── remove with Undo (LOOM-382) ──────────────────────────────
+     The line leaves the cart at once (badge, totals, every view), and a
+     toast offers Undo for 5 s. Only then is the DELETE sent. Leaving the
+     page, or going to checkout, sends the waiting deletes first. */
+  var pending = {}; // itemId → send()
+  function hidePending(json) {
+    if (json && Array.isArray(json.items) && Object.keys(pending).length) {
+      json.items = json.items.filter(function (i) { return !pending[i.id]; });
+      json.total = json.items.reduce(function (s, i) { return s + i.unit_price * i.quantity; }, 0);
+      json.payable = json.total + (json.delivery || 0);
+    }
+    return json;
+  }
+  function removeLater(id) {
+    var at = state.items.findIndex(function (i) { return String(i.id) === String(id); });
+    if (at < 0 || !window.LOOM_TOAST) return remove(id); // no toast, no Undo
+    var item = state.items.splice(at, 1)[0], key = item.id, dismiss = null;
+    retotal();
+    updateBadge();
+    var timer = setTimeout(send, 5000);
+    function send() {
+      clearTimeout(timer);
+      if (!pending[key]) return Promise.resolve();
+      delete pending[key];
+      if (dismiss) dismiss();
+      return remove(key);
+    }
+    pending[key] = send;
+    dismiss = window.LOOM_TOAST(t('atl.cart.removed', 'Savatdan olib tashlandi'), 'info', 5000, {
+      label: t('atl.cart.undo', 'Qaytarish'),
+      run: function () {
+        if (!pending[key]) return;
+        clearTimeout(timer);
+        delete pending[key];
+        state.items.splice(Math.min(at, state.items.length), 0, item);
+        retotal();
+        updateBadge();
+      },
+    });
+    return Promise.resolve();
+  }
+  function flush() {
+    return Promise.all(Object.keys(pending).map(function (k) { return pending[k](); }));
+  }
+  window.addEventListener('pagehide', flush);
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href="checkout.html"]');
+    if (!a || !Object.keys(pending).length || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    flush().then(function () { location.href = a.href; });
+  });
 
   /* ── 3D review model: background upload that outlives the page ──
      (LOOM-206) The bag item already carries the model's reserved key. The
@@ -253,14 +339,19 @@
       .then(function () { location.href = 'cart.html'; });
   }
 
-  /* ── desktop drawer (LOOM-333) ────────────────────────────────
-     From 900 px on an Atelye page, the header Savat link opens a 460 px
-     drawer instead of leaving the page: lines, the server's totals and
-     Rasmiylashtirish directly under Jami. Focus moves in and is kept
-     there; Esc, the dimmer and the close button shut it and focus goes
-     back to the link. Phones and the cart/checkout pages keep the link. */
+  /* ── mini-cart (LOOM-333 desktop drawer, LOOM-382 phone sheet) ──
+     On an Atelye page the header Savat link (desktop) and the floating
+     cart (phone) open the mini-cart instead of leaving the page: lines,
+     the server's totals and Rasmiylashtirish directly under Jami. From
+     900 px it is a 460 px drawer on the right; below that a bottom sheet
+     that follows the finger (LOOM_SHEET) and closes on a drag down.
+     Focus moves in and is kept there; Esc, the dimmer and the close
+     button shut it and focus goes back to the opener. The cart and
+     checkout pages and Telegram keep the plain link. */
   var DESK = '(min-width: 900px)';
-  var dr = null, drOpener = null;
+  var dr = null, drOpener = null, drTimer = 0, drAdded = null;
+  function isDesk() { return !!(window.matchMedia && window.matchMedia(DESK).matches); }
+  function calm() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
   var DI = {
     x: 'M6 6l12 12M18 6L6 18',
     shirt: 'M8 4l-5 3 2 4 2-1v10h10V10l2 1 2-4-5-3a4 4 0 01-8 0z',
@@ -272,23 +363,62 @@
   function drawerOn() {
     var page = document.body.getAttribute('data-page');
     // the configurator loads cfg-atelye.css, not atelye.css (LOOM-338)
-    return (ATELYE || document.documentElement.classList.contains('cfg-atelye-d')) &&
+    var cfg = document.documentElement.classList.contains('cfg-atelye-d');
+    return (ATELYE || cfg) &&
       page !== 'cart' && page !== 'checkout' &&
       !document.documentElement.classList.contains('tma') &&
-      !!(window.matchMedia && window.matchMedia(DESK).matches);
+      (isDesk() || !cfg);
+  }
+  /* it.html: the page's own picture markup (product.js: the garment
+     tinted to the chosen colour); otherwise the icon until the mockup */
+  function thumb(it, small) {
+    return '<span class="atl-cv atl-thumb">' + (it && it.html ? it.html : dic('shirt', small) + '<img alt="" decoding="async" style="display:none">') + '</span>';
+  }
+  /* W107b: right after "Savatga" on the product page (desktop) the
+     drawer opens with the added line on top, the other lines under it,
+     and Rasmiylashtirish + Savatni ochish. No steppers here: the page
+     behind keeps its own − n +. */
+  function addedHtml(items) {
+    var a = items.filter(function (i) { return String(i.id) === String(drAdded.id); })[0];
+    var rest = items.filter(function (i) { return i !== a; });
+    var n = items.reduce(function (s, i) { return s + (i.quantity || 1); }, 0);
+    var restN = rest.reduce(function (s, i) { return s + (i.quantity || 1); }, 0);
+    var meta = function (it) { return summarize(it.design_json).join(' · '); };
+    var delivery = state.delivery || 0;
+    var payable = typeof state.payable === 'number' ? state.payable : (state.total || 0) + delivery;
+    return '<div class="atl-drw-hd atl-drw-hd-ok"><span class="atl-drw-ok" aria-hidden="true"><svg class="atl-ic atl-ic-s" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>' +
+        '<h2 class="atl-t3" id="atl-drw-h" role="status">' + desc(t('cart.added', 'Savatga qo‘shildi')) + '</h2>' +
+        '<button type="button" class="atl-ib" data-drw-close aria-label="' + desc(t('atl.close', 'Yopish')) + '">' + dic('x') + '</button></div>' +
+      (a ? '<div class="atl-drw-add" data-id="' + desc(a.id) + '">' + thumb(drAdded) +
+        '<span class="atl-row-tx"><b>' + desc(productName(a)) + '</b>' + (meta(a) ? '<i>' + desc(meta(a)) + '</i>' : '') +
+        '<b class="atl-num">' + desc(fmt(a.unit_price * a.quantity)) + '</b></span></div>' : '') +
+      '<div class="atl-drw-bd">' + (rest.length ?
+        '<p class="atl-drw-more"><b>' + desc(t('atl.cart.alsoIn', 'Savatda yana')) + '</b><span>' + desc(t('atl.cart.nItems', '{n} ta mahsulot').replace('{n}', restN)) + '</span></p>' +
+        rest.map(function (it) {
+          return '<div class="atl-drw-mini" data-id="' + desc(it.id) + '">' + thumb(null, 1) +
+            '<span class="atl-row-tx"><b>' + desc(productName(it)) + '</b>' + (meta(it) ? '<i>' + desc(meta(it)) + '</i>' : '') + '</span>' +
+            '<b class="atl-num">' + desc(fmt(it.unit_price * it.quantity)) + '</b></div>';
+        }).join('') : '') + '</div>' +
+      '<div class="atl-drw-ft"><div class="atl-price-lines">' +
+        '<div><span>' + desc(t('atl.cart.delivDays', 'Yetkazish · 2–4 kun')) + '</span><span>' + desc(fmt(delivery)) + '</span></div>' +
+        '<div class="atl-price-tot"><span>' + desc(t('atl.cart.totalN', 'Jami · {n} ta').replace('{n}', n)) + '</span><span>' + desc(fmt(payable)) + '</span></div></div>' +
+        '<a class="atl-btn atl-btn-p atl-btn-w" href="checkout.html">' + desc(t('atl.cart.checkout', 'Rasmiylashtirish')) + '</a>' +
+        '<a class="atl-btn atl-btn-w" href="cart.html">' + desc(t('atl.cart.open', 'Savatni ochish')) + '</a>' +
+        '<p class="atl-sm atl-drw-note">' + desc(t('atl.cart.payWays', 'Karta yoki qabul qilganda to‘lov')) + '</p></div>';
   }
   function drawerHtml() {
     var items = state.items || [];
+    if (drAdded && items.length) return addedHtml(items);
     var n = items.reduce(function (s, i) { return s + (i.quantity || 1); }, 0);
     var title = n ? t('atl.cart.titleN', 'Savat · {n}').replace('{n}', n) : t('atl.cart.title', 'Savat');
-    var head = '<div class="atl-drw-hd"><h2 class="atl-t3" id="atl-drw-h">' + desc(title) + '</h2>' +
+    var head = '<div class="atl-sheet-grab" aria-hidden="true"></div><div class="atl-drw-hd"><h2 class="atl-t3" id="atl-drw-h">' + desc(title) + '</h2>' +
       '<button type="button" class="atl-ib" data-drw-close aria-label="' + desc(t('atl.close', 'Yopish')) + '">' + dic('x') + '</button></div>';
     if (!items.length) {
       return head + '<div class="atl-drw-bd"><div class="atl-empty">' +
         '<p class="atl-t3">' + desc(t('atl.cart.empty', 'Savat bo‘sh')) + '</p>' +
         '<p class="atl-sm">' + desc(t('atl.cart.emptyLead', '')) + '</p>' +
-        '<div class="atl-btns" style="width:100%"><a class="atl-btn atl-btn-p" href="configurator.html">' + desc(t('atl.nav.create', 'Dizayn yaratish')) + '</a>' +
-        '<a class="atl-btn" href="catalog.html">' + desc(t('atl.cart.toCatalog', 'Katalogga o‘tish')) + '</a></div></div></div>';
+        '<div class="atl-btns" style="width:100%"><a class="atl-btn atl-btn-p" href="catalog.html">' + desc(t('atl.cart.toCatalog', 'Katalogga o‘tish')) + '</a>' +
+        '<a class="atl-btn" href="configurator.html">' + desc(t('atl.nav.create', 'Dizayn yaratish')) + '</a></div></div></div>';
     }
     var lines = items.map(function (it) {
       var meta = summarize(it.design_json).join(' · ');
@@ -318,40 +448,48 @@
         '<p class="atl-sm">' + desc(t('atl.cart.prepayNote', '')) + '</p></div>';
   }
   function paintDrawer() {
-    if (!dr) return;
-    var a = document.activeElement, keep = null;
-    if (a && dr.panel.contains(a)) {
+    if (!dr || dr.panel.hidden) return;
+    var a = document.activeElement, keep = null, inside = !!a && dr.panel.contains(a);
+    if (inside) {
       var row = a.closest('[data-id]');
       keep = a.hasAttribute('data-drw') && row ? '[data-id="' + row.getAttribute('data-id') + '"] [data-drw="' + a.getAttribute('data-drw') + '"]' : null;
     }
     dr.panel.innerHTML = drawerHtml();
     (state.items || []).forEach(function (it) {
       var img = dr.panel.querySelector('[data-id="' + it.id + '"] img');
-      if (!img) return;
+      if (!img || img.getAttribute('src') || !img.style.display) return;
       img.addEventListener('load', function () { var svg = img.previousElementSibling; if (svg) svg.remove(); }, { once: true });
       thumbInto(img, it);
     });
     var f = keep && dr.panel.querySelector(keep);
-    if (a && dr.panel.contains(a) && !document.contains(a)) (f && !f.disabled ? f : dr.panel.querySelector('[data-drw-close]')).focus();
+    // the focused button went with the repaint: keep focus in the panel
+    if (inside && !document.contains(a)) (f && !f.disabled ? f : dr.panel.querySelector('[data-drw-close]')).focus({ preventScroll: true });
   }
   function focusables() {
     return Array.prototype.filter.call(dr.panel.querySelectorAll('a[href],button:not([disabled])'), function (el) { return el.offsetParent !== null; });
   }
-  function openDrawer(from) {
-    if (dr) return;
-    drOpener = from || null;
+  // Built once: the sheet gesture binds window listeners for good.
+  function buildDrawer() {
     var dim = document.createElement('div');
     dim.className = 'atl-dim atl-drw-dim';
+    dim.hidden = true;
     var panel = document.createElement('aside');
     panel.className = 'atl-drw';
+    panel.hidden = true;
     panel.setAttribute('role', 'dialog');
     panel.setAttribute('aria-modal', 'true');
     panel.setAttribute('aria-labelledby', 'atl-drw-h');
     document.body.appendChild(dim);
     document.body.appendChild(panel);
     dr = { dim: dim, panel: panel };
-    paintDrawer();
     dim.addEventListener('click', closeDrawer);
+    if (window.LOOM_SHEET) {
+      window.LOOM_SHEET.attach(panel, {
+        onClose: closeDrawer, backdrop: dim,
+        scroller: { contains: function (n) { var b = panel.querySelector('.atl-drw-bd'); return !!b && b.contains(n); }, get scrollTop() { var b = panel.querySelector('.atl-drw-bd'); return b ? b.scrollTop : 0; } },
+        enabled: function () { return !isDesk(); },
+      });
+    }
     panel.addEventListener('click', function (e) {
       if (e.target.closest('[data-drw-close]')) return closeDrawer();
       var b = e.target.closest('button[data-drw]');
@@ -360,7 +498,7 @@
       var it = state.items.find(function (i) { return String(i.id) === id; });
       if (!it) return;
       var act = b.getAttribute('data-drw');
-      if (act === 'del') { b.disabled = true; remove(it.id); }
+      if (act === 'del') { b.disabled = true; removeLater(it.id); }
       else setQty(it.id, it.quantity + (act === 'inc' ? 1 : -1));
     });
     panel.addEventListener('keydown', function (e) {
@@ -372,17 +510,47 @@
       if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     });
+  }
+  /* opts.added = { id, html }: the W107b "Savatga qo‘shildi" view */
+  function openDrawer(from, opts) {
+    if (!dr) buildDrawer();
+    drAdded = opts && opts.added || null;
+    if (!dr.panel.hidden && !drTimer) { paintDrawer(); return; }
+    clearTimeout(drTimer);
+    drTimer = 0;
+    drOpener = from || null;
+    var p = dr.panel, d = dr.dim;
+    p.hidden = d.hidden = false;
+    paintDrawer();
     document.documentElement.classList.add('atl-drw-open');
-    panel.querySelector('[data-drw-close]').focus();
+    if (!isDesk() && !calm()) {
+      // phone: slide up from below (a CSS transition, so a drag can catch it)
+      p.style.transition = d.style.transition = 'none';
+      p.style.transform = 'translateY(100%)';
+      d.style.opacity = '0';
+      void p.offsetHeight;
+      p.style.transition = d.style.transition = '';
+    }
+    p.style.transform = d.style.opacity = '';
+    p.querySelector('[data-drw-close]').focus({ preventScroll: true });
   }
   function closeDrawer() {
-    if (!dr) return;
-    dr.dim.remove();
-    dr.panel.remove();
-    dr = null;
-    document.documentElement.classList.remove('atl-drw-open');
-    var o = drOpener && document.contains(drOpener) ? drOpener : document.querySelector('.atl-hdr [data-atl-cart-link]');
-    if (o) o.focus();
+    if (!dr || dr.panel.hidden || drTimer) return;
+    var p = dr.panel, d = dr.dim;
+    function done() {
+      drTimer = 0;
+      drAdded = null;
+      p.hidden = d.hidden = true;
+      p.style.transform = d.style.opacity = '';
+      document.documentElement.classList.remove('atl-drw-open');
+      var o = drOpener && document.contains(drOpener) && drOpener.offsetParent ? drOpener
+        : document.querySelector(isDesk() ? '.atl-hdr [data-atl-cart-link]' : '.atl-fab-cart');
+      if (o) o.focus({ preventScroll: true });
+    }
+    if (isDesk() || calm()) { done(); return; }
+    p.style.transform = 'translateY(105%)';
+    d.style.opacity = '0';
+    drTimer = setTimeout(done, 320);
   }
   window.addEventListener('loom:cart', paintDrawer);
   window.addEventListener('loom:langchange', paintDrawer);
@@ -393,6 +561,38 @@
     // the toast's link: hand focus back to the header link, not the vanishing toast
     openDrawer(a.closest('.atl-toast') ? document.querySelector('.atl-hdr [data-atl-cart-link]') : a);
   }, true); // capture: runs before motion.js's page-leave wipe on the configurator (LOOM-338)
+
+  /* ── "Bunga ham qarang" (canvas L501 / W104 / W107) ─────────────
+     Up to 4 live garments from GET /api/products, drawn with the
+     catalogue card (LOOM_FAV.card: picture, name, price, heart) and a
+     button that opens the product page: nothing is added without a
+     size (no default size, Tim's rule). opts: { exclude: productId,
+     title, sub }. Hidden when the API gives nothing to show. */
+  var moreList = null;
+  function more(box, opts) {
+    if (!box) return;
+    opts = opts || {};
+    moreList = moreList || fetch(api() + '/api/products')
+      .then(function (r) { return r.ok ? r.json() : { products: [] }; })
+      .then(function (d) { return (d.products || []).filter(function (p) { return p.active && (p.product_type || 'custom') !== 'ready'; }); })
+      .catch(function () { return []; });
+    moreList.then(function (list) {
+      list = list.filter(function (p) { return p.id !== opts.exclude; }).slice(0, 4);
+      box.hidden = !list.length;
+      if (!list.length) return;
+      var F = window.LOOM_FAV;
+      box.innerHTML = '<div class="atl-more-hd"><span><h2 class="atl-t3" id="' + desc(box.id || 'atl-more') + '-h">' + desc(opts.title || t('atl.more.title', 'Bunga ham qarang')) + '</h2>' +
+          (opts.sub ? '<span class="atl-sm">' + desc(opts.sub) + '</span>' : '') + '</span>' +
+          '<a class="atl-lnk" href="catalog.html">' + desc(t('atl.more.all', 'Hammasi')) + '</a></div>' +
+        '<div class="atl-pgrid-r atl-more-row">' + list.map(function (p) {
+          var href = 'product.html?slug=' + encodeURIComponent(p.slug);
+          var card = F ? F.card(Object.assign({ type: 'product' }, p))
+            : '<a class="atl-pc" href="' + desc(href) + '"><span class="atl-pc-nm">' + desc(productName({ product_name_ru: p.name_ru, product_name_uz: p.name_uz, product_name_en: p.name_en })) + '</span><span class="atl-pc-pr">' + desc(fmt(p.price)) + '</span></a>';
+          return '<div class="atl-more-it">' + card + '<a class="atl-btn atl-more-go" href="' + desc(href) + '">' + desc(t('atl.more.pick', 'O‘lchamni tanlash')) + '</a></div>';
+        }).join('') + '</div>';
+      box.setAttribute('aria-labelledby', (box.id || 'atl-more') + '-h');
+    });
+  }
 
   /* ── boot ───────────────────────────────────────────────────── */
   function boot() {
@@ -411,8 +611,9 @@
 
   window.LOOM_CART = {
     productName: productName,
-    load: load, sync: sync, add: add, remove: remove, setQty: setQty, uploadModel: uploadModel,
-    open: open, updateBadge: updateBadge, toast: toast, openDrawer: openDrawer, closeDrawer: closeDrawer,
+    load: load, sync: sync, add: add, remove: remove, removeLater: removeLater, setQty: setQty, uploadModel: uploadModel,
+    open: open, updateBadge: updateBadge, toast: toast, openDrawer: openDrawer, closeDrawer: closeDrawer, drawerOn: drawerOn,
+    more: more, deliveryFee: deliveryFee, reorder: reorder,
     thumbInto: thumbInto, summarize: summarize,
     get state() { return state; },
   };
