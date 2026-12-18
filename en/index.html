@@ -96,7 +96,7 @@
 
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/assets/atelye.css?v=11" />
+  <link rel="stylesheet" href="/assets/atelye.css?v=12" />
 
   <!-- Theme before first paint -->
   <script src="/assets/boot.js?v=11"></script>
@@ -145,43 +145,32 @@
     .atl-splash-cur { position: fixed; inset: 0; background: var(--cta); transform: translateY(100%); }
     @keyframes atl-fill { from { transform: scaleX(0); } }
 
-    /* First-visit onboarding: three skippable cards. */
-    .atl-onb { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; background: var(--page); padding-top: var(--atl-st); }
-    .atl-onb-art { flex: 1; min-height: 0; display: grid; place-items: center; padding: 24px; }
-    .atl-onb-g { position: relative; height: 100%; max-height: 300px; aspect-ratio: 1; }
-    .atl-onb-g img, .atl-onb-g svg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-    .atl-onb-g .atl-hero-pr { inset: auto; left: 37%; top: 22%; width: 26%; height: auto; filter: invert(1); mix-blend-mode: multiply; } /* the art files are white on black: print them as ink on the white tee */
-    .atl-onb-g .atl-onb-pay { inset: 20%; width: 60%; height: 60%; } /* the card art has heavy outlines: show it smaller than the tees */
-    .atl-onb-tx { padding: 20px 16px calc(16px + var(--atl-sb)); display: flex; flex-direction: column; gap: 14px; }
-    .atl-onb-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; }
-    .atl-onb-dots { display: flex; gap: 6px; }
-    .atl-onb-dots i { width: 8px; height: 8px; border-radius: 4px; background: var(--ln); }
-    .atl-onb-dots i.atl-on { width: 22px; background: var(--ink); }
-    .atl-onb-lang { display: flex; gap: 4px; }
-    html.atl-onb-open .atl-bnav { display: none; }
-    .atl-onb-top .atl-lnk { justify-content: flex-end; }
+    /* First visit (canvas L102): one sheet. Phone: a bottom sheet that
+       follows the finger (LOOM_SHEET, Vaul curve); desktop: a centred
+       card that scales in. assets/home.js opens and closes it. */
+    .hm-wel-dim { z-index: 80; transition: opacity 500ms cubic-bezier(.32, .72, 0, 1); }
+    .hm-wel { position: fixed; left: 0; right: 0; bottom: 0; z-index: 81; padding-bottom: calc(16px + var(--atl-sb)); background: var(--surface); color: var(--ink); border-radius: 28px 28px 0 0; overflow: hidden; touch-action: none; transition: transform 500ms cubic-bezier(.32, .72, 0, 1); }
+    .hm-wel-grab { position: absolute; z-index: 1; left: 0; right: 0; top: 0; height: 22px; display: grid; place-items: center; }
+    .hm-wel-grab::before { content: ""; width: 38px; height: 4px; border-radius: 2px; background: #14171a; opacity: .35; }
+    .hm-wel-art { position: relative; height: 190px; background: #ffe3df; overflow: hidden; }
+    .hm-wel-art img { position: absolute; right: -8px; bottom: -34px; width: 230px; height: auto; transform: rotate(6deg); filter: drop-shadow(0 10px 16px rgba(17, 20, 24, .25)); }
+    .hm-wel-3d { position: absolute; left: 18px; top: 24px; height: 40px; padding: 0 14px; border-radius: 20px; background: var(--cta); color: #fff; font: 900 18px var(--f); display: inline-flex; align-items: center; }
+    .hm-wel h2 { padding: 16px 18px 0; font: 900 26px/1.1 var(--f); outline: 0; }
+    .hm-wel-b { padding: 16px 18px 0; display: flex; flex-direction: column; gap: 6px; }
+    .hm-wel-b .atl-btn-p { height: 56px; border-radius: 18px; font-size: 17px; font-weight: 800; }
+    .hm-wel-b .atl-btn:not(.atl-btn-p) { height: 44px; box-shadow: none; color: var(--mut); font-size: 15px; }
+    .hm-wel-b .atl-btn:not(.atl-btn-p):hover { background: none; color: var(--ink); }
+    html.atl-onb-open { overflow: hidden; }
 
     @media (min-width: 900px) {
-      .atl-onb { flex-direction: row; }
-      .atl-onb-art { flex: 1.2; }
-      .atl-onb-g { max-height: 460px; }
-      .atl-onb-tx { flex: 1; justify-content: center; padding: 60px; max-width: 620px; }
+      .hm-wel-dim { transition: none; }
+      .hm-wel { left: 50%; right: auto; top: 50%; bottom: auto; width: 400px; padding-bottom: 18px; border-radius: 28px; transform: translate(-50%, -50%); transition: none; touch-action: auto; box-shadow: var(--e1); animation: hm-wel-in 250ms cubic-bezier(.22, 1, .36, 1); }
+      .hm-wel-grab { display: none; }
+      @keyframes hm-wel-in { from { opacity: 0; transform: translate(-50%, -50%) scale(.96); } }
 
       /* unpaid order: dark strip under the header (assets/home.js) */
       .atl-home-strip { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px max(48px, calc((100% - 1184px) / 2)); background: var(--ink); color: var(--surface); font: 600 14px var(--f); }
       .atl-home-strip .atl-btn { margin-left: auto; height: 44px; }
-      /* first visit: one centred dialog, the three cards side by side */
-      .atl-onb.atl-onb-d { inset: auto; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(980px, calc(100% - 64px)); max-height: calc(100vh - 48px); overflow-y: auto; flex-direction: column; gap: 18px; padding: 28px; background: var(--surface); border-radius: var(--r-sheet); box-shadow: 0 0 0 100vmax rgba(14, 18, 24, .48), var(--e1); }
-      .atl-onb-d .atl-onb-tx { padding: 0; max-width: none; gap: 18px; }
-      .atl-onb-d .atl-onb-top { order: -1; }
-      .atl-onb-d #atl-onb-h { font-size: 30px; }
-      .atl-onb-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
-      .atl-onb-card { display: flex; flex-direction: column; gap: 10px; }
-      .atl-onb-card .atl-cv { height: 200px; border-radius: 10px; display: grid; place-items: center; }
-      .atl-onb-card .atl-onb-g { height: 170px; }
-      .atl-onb-card p { color: var(--mut); font-size: 13.5px; }
-      .atl-onb-d .atl-btns { justify-content: space-between; }
-      .atl-onb-d .atl-btns > * { flex: none; }
     }
 
     /* ── Home redesign (canvas L101 phone, W101 desktop) ───────────────
@@ -286,6 +275,8 @@
       .hm-ban-in { animation: none !important; transform: none !important; filter: none !important; }
     }
     @media (prefers-reduced-motion: reduce) {
+      .hm-wel, .hm-wel-dim { transition: none; animation: none; }
+      .hm-path img { transition: none; }
       .hm-pair-track, .hm-pair-dots i, .hm-pair, .hm-make, .hm-more-btn { transition: none; }
     }
     @media (min-width: 600px) and (max-width: 899.98px) {
@@ -318,7 +309,24 @@
       .hm-make-tx span { font-size: 15px; }
       .hm-make-plus { right: 20px; bottom: 20px; width: 56px; height: 56px; border-radius: 28px; }
       .hm-make-plus svg { width: 26px; height: 26px; }
-      .hm-chips { margin: 8px 0 0; padding: 0; gap: 28px; }
+      .hm-chips { display: none; } /* the header's category row takes over (canvas W101) */
+      /* W101 sections under the banner row (LOOM-394) */
+      .hm-sec { margin-top: 56px; display: flex; flex-direction: column; gap: 20px; }
+      .hm-sec-h { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 16px; }
+      .hm-sec-h h2, .hm-sec > h2 { font: 700 26px/1.15 var(--f); }
+      .hm-sec-h h2 { flex: 1 1 360px; }
+      .hm-all { height: 44px; padding: 0 14px; border-radius: var(--r-btn); display: inline-flex; align-items: center; gap: 6px; font: 600 14.5px var(--f); color: var(--ink); text-decoration: none; }
+      .hm-all:hover { background: var(--surface2); }
+      .hm-all svg, .hm-path-go svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .hm-paths { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+      .hm-path { position: relative; height: 300px; padding: 24px; border-radius: 14px; background: var(--pb); color: #14171a; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; text-decoration: none; box-shadow: 0 0 0 1px rgba(20, 23, 26, .08); }
+      .hm-path img { position: absolute; height: auto; filter: drop-shadow(0 12px 18px rgba(14, 18, 24, .22)); transition: transform 220ms cubic-bezier(.2, 0, 0, 1); }
+      a.hm-path:hover img { transform: translateY(-4px); }
+      .hm-path b { position: relative; max-width: 220px; font: 700 22px/1.15 var(--f); }
+      .hm-path-go { position: relative; margin-top: auto; width: 44px; height: 44px; border-radius: 50%; background: #fff; color: #14171a; display: grid; place-items: center; box-shadow: 0 0 0 1px rgba(20, 23, 26, .16); transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
+      a.hm-path:hover .hm-path-go { background: #14171a; color: #fff; }
+      .hm-path-soon { position: relative; margin-top: auto; height: 28px; padding: 0 12px; border-radius: 14px; background: #fff; color: #4b5058; font: 700 13px var(--f); display: inline-flex; align-items: center; }
+      .hm-trust { margin-top: 56px; }
       .hm-rec-h { padding: 24px 0 16px; font-size: 30px; letter-spacing: -.01em; }
       .hm-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 32px 24px; }
       .hm-more::before { left: 0; right: 0; }
@@ -403,6 +411,17 @@
         <a href="/en/catalog"><svg viewBox="0 0 256 256" width="20" height="20" fill="#a855f7" aria-hidden="true"><path d="M164.47,195.63a8,8,0,0,1-6.7,12.37H10.23a8,8,0,0,1-6.7-12.37,95.83,95.83,0,0,1,47.22-37.71,60,60,0,1,1,66.5,0A95.83,95.83,0,0,1,164.47,195.63Zm87.91-.15a95.87,95.87,0,0,0-47.13-37.56A60,60,0,0,0,144.7,54.59a4,4,0,0,0-1.33,6A75.83,75.83,0,0,1,147,150.53a4,4,0,0,0,1.07,5.53,112.32,112.32,0,0,1,29.85,30.83,23.92,23.92,0,0,1,3.65,16.47,4,4,0,0,0,3.95,4.64h60.3a7.73,7.73,0,0,0,6.57-3.5A8,8,0,0,0,252.38,195.48Z"/></svg><span data-i18n="atl.home.chipPair">couples</span></a>
       </nav>
 
+      <!-- W101 "Qanday kiyim kerak?" (desktop): three ways in. Templates
+           wait for LOOM-391, so that card says "Tez orada" and links nowhere. -->
+      <section class="hm-sec atl-only-d" aria-labelledby="hm-paths-h">
+        <h2 id="hm-paths-h" data-i18n="atl.home.paths">What do you need?</h2>
+        <div class="hm-paths">
+          <a class="hm-path" href="/configurator.html" style="--pb:#e9ecef"><img src="/images/catalog/blank-tee.webp" alt="" loading="lazy" decoding="async" style="right:-30px;bottom:-56px;width:230px;transform:rotate(-7deg)"><b data-i18n="atl.home.path1">A blank — I’ll design it</b><span class="hm-path-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
+          <div class="hm-path" aria-disabled="true" style="--pb:#f1e6e2"><img src="/images/catalog/pair-tees.webp" alt="" loading="lazy" decoding="async" style="right:-40px;bottom:-30px;width:300px"><b data-i18n="atl.home.path2">An editable template</b><span class="hm-path-soon" data-i18n="atl.cat.soon">Coming soon</span></div>
+          <a class="hm-path" href="/market.html" style="--pb:#e4e7ea"><img src="/images/home/hero-khabib-tee-v1.webp" alt="" loading="lazy" decoding="async" style="right:-36px;bottom:-56px;width:250px;transform:rotate(6deg)"><b data-i18n="atl.home.path3">A ready design</b><span class="hm-path-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
+        </div>
+      </section>
+
       <section class="hm-rec" aria-labelledby="hm-rec-h">
         <h2 class="hm-rec-h" id="hm-rec-h" data-i18n="atl.home.rec">Recommended</h2>
         <!-- Static cards = the live garments, for crawlers without JS.
@@ -416,6 +435,24 @@
           <a class="hm-more-btn" href="/en/catalog"><span data-i18n="atl.home.recAll">See everything in the catalogue</span><i aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M5 12h14M13 6l6 6-6 6"/></svg></i></a>
         </div>
       </section>
+
+      <!-- W101 "Dizaynsiz kiyimlar" (desktop): the garments on sale, blank.
+           Static cards for crawlers; assets/home.js refreshes them from
+           GET /api/products. tools/check-static-prices.mjs checks data-from. -->
+      <section class="hm-sec atl-only-d" aria-labelledby="hm-blank-h">
+        <div class="hm-sec-h"><h2 id="hm-blank-h" data-i18n="atl.home.blanks">Blank garments</h2><a class="hm-all" href="/en/catalog"><span data-i18n="atl.home.toCat">Go to the catalogue</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></div>
+        <div class="atl-blanks" id="home-blanks">
+          <article class="atl-blank" data-slug="tshirt-regular"><a class="atl-blank-img" href="/product.html?slug=tshirt-regular" tabindex="-1" aria-hidden="true"><img src="/images/home/hero-tee-v1.webp" width="1200" height="1200" alt="" loading="lazy" decoding="async"></a><div class="atl-blank-tx"><span class="atl-blank-hd"><a href="/product.html?slug=tshirt-regular" data-i18n="atl.cat.tee">T-shirt</a><b data-slug="tshirt-regular" data-from="220000">from 220&nbsp;000 UZS</b></span><span class="atl-blank-meta"></span><span class="atl-blank-b"><a class="atl-btn atl-btn-p" href="/configurator.html?slug=tshirt-regular" data-i18n="atl.blank.add">Add a design</a><a class="atl-btn" href="/product.html?slug=tshirt-regular" data-i18n="atl.blank.buy">Buy it blank</a></span></div></article>
+          <article class="atl-blank" data-slug="hoodie-regular"><a class="atl-blank-img" href="/product.html?slug=hoodie-regular" tabindex="-1" aria-hidden="true"><img src="/images/garments/hoodie-front-v1.webp" width="1200" height="1200" alt="" loading="lazy" decoding="async"></a><div class="atl-blank-tx"><span class="atl-blank-hd"><a href="/product.html?slug=hoodie-regular" data-i18n="atl.cat.hoodie">Hoodie</a><b data-slug="hoodie-regular" data-from="250000">from 250&nbsp;000 UZS</b></span><span class="atl-blank-meta"></span><span class="atl-blank-b"><a class="atl-btn atl-btn-p" href="/configurator.html?slug=hoodie-regular" data-i18n="atl.blank.add">Add a design</a><a class="atl-btn" href="/product.html?slug=hoodie-regular" data-i18n="atl.blank.buy">Buy it blank</a></span></div></article>
+          <article class="atl-blank" data-slug="sweatshirt"><a class="atl-blank-img" href="/product.html?slug=sweatshirt" tabindex="-1" aria-hidden="true"><img src="/images/garments/sweatshirt-front-v1.webp" width="1200" height="1200" alt="" loading="lazy" decoding="async"></a><div class="atl-blank-tx"><span class="atl-blank-hd"><a href="/product.html?slug=sweatshirt" data-i18n="atl.cat.sweat">Sweatshirt</a><b data-slug="sweatshirt" data-from="240000">from 240&nbsp;000 UZS</b></span><span class="atl-blank-meta"></span><span class="atl-blank-b"><a class="atl-btn atl-btn-p" href="/configurator.html?slug=sweatshirt" data-i18n="atl.blank.add">Add a design</a><a class="atl-btn" href="/product.html?slug=sweatshirt" data-i18n="atl.blank.buy">Buy it blank</a></span></div></article>
+        </div>
+      </section>
+
+      <ul class="ct-trust hm-trust atl-only-d" aria-label="Delivery and payment" data-i18n-attr="aria-label:atl.cat.trustAria">
+        <li><span class="ct-tr-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z"/></svg></span><span><b data-i18n="atl.cat.trustDel">Delivery 30 000 UZS</b><span data-i18n="atl.cat.trustDelSub">Tashkent: 2–4 working days</span></span></li>
+        <li><span class="ct-tr-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 6h18v12H3zM3 10h18M7 15h4"/></svg></span><span><b data-i18n="atl.cat.trustPay">By card or on delivery</b><span data-i18n="atl.cat.trustPaySub">Upfront to the LOOM card, or to the courier on delivery</span></span></li>
+        <li><span class="ct-tr-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M21 4L3 11l6 2 2 6 3-4 4 3z"/></svg></span><span><b data-i18n="atl.cat.trustHelp">Questions? Ask on Telegram</b><a href="https://t.me/looom_design_bot" rel="noopener">@looom_design_bot</a></span></li>
+      </ul>
     </div>
   </main>
 
@@ -434,35 +471,28 @@
     <p class="atl-foot-meta"><span data-i18n="atl.foot.address">Tashkent, Uzbekistan</span> · <a href="https://t.me/looom_design_bot" rel="noopener"><span data-i18n="atl.foot.contact">Telegram: @looom_design_bot</span></a> · © 2026 LOOM</p>
   </footer>
 
-  <!-- First visit: three skippable cards (assets/home.js fills them). -->
-  <div class="atl-onb" id="atl-onb" role="dialog" aria-modal="true" aria-labelledby="atl-onb-h" hidden>
-    <div class="atl-onb-art atl-cv" id="atl-onb-art"></div>
-    <div class="atl-onb-tx">
-      <div class="atl-onb-top">
-        <span class="atl-onb-dots" id="atl-onb-dots"><i></i><i></i><i></i></span>
-        <span class="atl-onb-lang" id="atl-onb-lang" role="group" aria-label="Language" data-i18n-attr="aria-label:seo.langAria">
-          <button type="button" class="atl-chip" data-lang="uz" lang="uz">UZ</button>
-          <button type="button" class="atl-chip" data-lang="ru" lang="ru">RU</button>
-          <button type="button" class="atl-chip" data-lang="en" lang="en">EN</button>
-        </span>
-        <button type="button" class="atl-lnk" id="atl-onb-skip" data-onb-close data-i18n="atl.skip" hidden>Skip</button>
-      </div>
-      <h1 class="atl-t1" id="atl-onb-h" tabindex="-1"></h1>
-      <p class="atl-lead" id="atl-onb-l"></p>
-      <div class="atl-btns" id="atl-onb-btns"></div>
+  <!-- First visit (canvas L102): one sheet, opened by assets/home.js. -->
+  <div class="atl-dim hm-wel-dim" id="hm-wel-dim" hidden></div>
+  <div class="hm-wel" id="hm-wel" role="dialog" aria-modal="true" aria-labelledby="hm-wel-h" hidden>
+    <span class="hm-wel-grab" aria-hidden="true"></span>
+    <div class="hm-wel-art" aria-hidden="true"><img src="/images/home/hero-tee-v1.webp" width="1200" height="1200" alt="" loading="lazy" decoding="async"><span class="hm-wel-3d">3D</span></div>
+    <h2 id="hm-wel-h" tabindex="-1" data-i18n="atl.wel.h">Create your own T-shirt</h2>
+    <div class="hm-wel-b">
+      <a class="atl-btn atl-btn-p" href="/configurator.html" data-wel-go data-i18n="atl.wel.go">Start creating</a>
+      <button type="button" class="atl-btn" data-wel-close data-i18n="atl.wel.later">I’ll browse the shop first</button>
     </div>
   </div>
 
   <script src="/assets/config.js?v=11"></script>
-  <script src="/assets/i18n.js?v=76"></script>
+  <script src="/assets/i18n.js?v=77"></script>
   <script src="/assets/auth.js?v=7"></script>
   <script src="/assets/sheet-drag.js?v=1"></script>
   <script src="/assets/tma.js?v=7"></script>
-  <script src="/assets/shell.js?v=8"></script>
+  <script src="/assets/shell.js?v=9"></script>
   <script src="/assets/toast.js?v=2"></script>
   <script src="/assets/fav.js?v=2"></script>
   <script src="/assets/cart.js?v=14"></script>
-  <script src="/assets/home.js?v=8"></script>
+  <script src="/assets/home.js?v=9"></script>
   <script src="/assets/track.js?v=6"></script>
   <script src="/assets/analytics.js?v=5"></script>
 </body>

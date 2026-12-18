@@ -10,8 +10,10 @@
    Latin, kh/h folded into x (Хабиб = Khabib, худи = xudi = hoodie).
 
    States (main[data-st]): idle (recent searches + popular chips),
-   loading, hits (count + cards, same targets as the catalogue), none
-   ("O‘zim yarataman" to the configurator, which takes no text param).
+   loading, hits (count + cards, same targets as the catalogue, then a
+   "your own design" tile, W103), none (picture, "O‘zim yarataman" to
+   the configurator, which takes no text param; on desktop also a line
+   of copy and the popular chips, W103b).
 
    Typing filters live and keeps ?q= in the URL; Enter submits the GET
    form. Recent searches: localStorage, 6 at most, saved when a query
@@ -136,6 +138,17 @@
       (it.price ? '<span class="atl-pc-pr">' + esc(price(it.price)) + '</span>' : '') + '</a>';
     return F ? F.wrap(h, it.p ? 'product' : 'artwork', it.p ? it.p.id : it.a.id, name) : h;
   }
+  /* closing tile: your own design on the garment the results are about
+     (the first garment hit), else on the tee */
+  function ownTile(hits) {
+    var g = hits.filter(function (it) { return it.p; })[0] || items.filter(function (it) { return it.p && it.p.slug === 'tshirt-regular'; })[0];
+    if (!g) return '';
+    var ty = TYPES.filter(function (x) { return x.re.test(g.p.slug || ''); })[0];
+    return '<a class="sr-own" href="configurator.html?slug=' + encodeURIComponent(g.p.slug) + '">' +
+      (g.img ? '<img src="' + esc(g.img) + '" alt="" loading="lazy" decoding="async">' : '') +
+      '<b>' + esc(ty ? t('atl.sr.own.' + ty.k, '') || t('atl.cat.createT', 'O‘z dizayningizni yarating') : t('atl.cat.createT', 'O‘z dizayningizni yarating')) + '</b>' +
+      '<span>' + esc(t('atl.cat.create', 'Yaratish')) + '</span></a>';
+  }
   function inputs() { return document.querySelectorAll('input[name="q"]'); }
   function query() {
     var v = '';
@@ -158,9 +171,10 @@
     idleEl.hidden = st !== 'idle';
     hitsEl.hidden = st !== 'hits';
     noneEl.hidden = st !== 'none';
-    hitsEl.innerHTML = hits.map(card).join('');
+    document.getElementById('sr-none-img').hidden = st !== 'none';
+    hitsEl.innerHTML = hits.length ? hits.map(card).join('') + ownTile(hits) : '';
 
-    if (st === 'idle') {
+    if (st === 'idle' || st === 'none') {
       var r = recent();
       document.getElementById('sr-recent').hidden = !r.length;
       document.getElementById('sr-recent-l').innerHTML = r.map(function (x) { return chip(x, x, CLOCK); }).join('');
@@ -169,7 +183,9 @@
         return !items || items.some(function (it) { return it.p && ty.re.test(it.p.slug || ''); });
       }).map(function (ty) { var w = t('atl.sr.q.' + ty.k, ty.k); return [w, w]; });
       if (items) POPULAR.forEach(function (w) { if (find(w).length) pop.push([w, w]); });
-      document.getElementById('sr-pop-l').innerHTML = pop.map(function (x) { return chip(x[0], x[1]); }).join('');
+      var chips = pop.map(function (x) { return chip(x[0], x[1]); }).join('');
+      document.getElementById('sr-pop-l').innerHTML = chips;
+      document.getElementById('sr-none-pop').innerHTML = chips;
     }
   }
 

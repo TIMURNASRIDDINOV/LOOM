@@ -5,10 +5,12 @@
    catalog.html            garment tiles + "your own design" tiles; on
                            desktop also a row per garment, couples and
                            gifts, the create band and delivery/payment.
-   catalog.html?type=tee   one garment: the create card (3 ways into the
+   catalog.html?type=tee   one garment: section tabs (desktop, W102),
+                           the create card (3 ways into the
                            configurator), editable templates (none yet),
                            ready designer prints on that garment, the
-                           blank garment itself.
+                           blank garment (Dizayn qo‘shish / Dizaynsiz
+                           olish) and the garments coming soon.
 
    Data: GET /api/products (garments, prices, colours) and
    GET /api/artworks?page=1 (designer prints). The static tiles and
@@ -128,6 +130,21 @@
       '<span class="atl-pc-pr">' + esc(price(Number(p.price) + Number(a.markup || 0))) + '</span></a>', 'artwork', a.id, a.title);
   }
 
+  /* blank garment card (shared .atl-blank in assets/atelye.css): colours
+     and sizes come from the API, nothing else is claimed */
+  function blankCard(p) {
+    var L = lang(), sz = (p.config && p.config.sizes) || [];
+    var meta = [colors(p).map(function (c) { return c['name_' + L] || c.name_ru || ''; }).filter(Boolean).join(', '),
+      sz.length ? sz[0] + (sz.length > 1 ? '–' + sz[sz.length - 1] : '') : ''].filter(Boolean).join(' · ');
+    var href = 'product.html?slug=' + encodeURIComponent(p.slug), art = artOf(p);
+    return '<article class="atl-blank atl-blank-wide"><a class="atl-blank-img" href="' + href + '" tabindex="-1" aria-hidden="true">' +
+        (art ? '<img src="' + esc(art) + '" alt="" loading="lazy" decoding="async">' : '') + '</a>' +
+      '<div class="atl-blank-tx"><span class="atl-blank-hd"><a href="' + href + '">' + esc(name(p)) + '</a><b>' + esc(price(p.price)) + '</b></span>' +
+        '<span class="atl-blank-meta">' + esc(meta) + '</span>' +
+        '<span class="atl-blank-b"><a class="atl-btn atl-btn-p" href="configurator.html?slug=' + encodeURIComponent(p.slug) + '">' + esc(t('atl.blank.add', 'Dizayn qo‘shish')) + '</a>' +
+        '<a class="atl-btn" href="' + href + '">' + esc(t('atl.blank.buy', 'Dizaynsiz olish')) + '</a></span></div></article>';
+  }
+
   function renderHome() {
     var tiles = document.getElementById('ct-tiles');
     tiles.innerHTML = TYPES.map(tile).join('');
@@ -152,6 +169,17 @@
       '<li><a href="' + CAT + '">' + esc(t('atl.cat.h1', 'Katalog')) + '</a></li><li aria-hidden="true">/</li>' +
       '<li aria-current="page">' + esc(title) + '</li></ol></nav>' +
       '<h1 class="atl-t1 ct-h1 atl-only-d">' + esc(title) + '</h1>';
+    /* off-sale garments (polo, cap, joggers, zip hoodie): no notify button, there is no backend for it */
+    var soonList = products ? TYPES.filter(function (x) { return !liveOf(x.k); }) : [];
+    var hasWorks = !!(p && works.length);
+    /* section tabs (W102); Shablonlar waits for LOOM-391 */
+    var tabs = [['#ct-type', 'atl.cat.all', 'Hammasi'], hasWorks && ['#ct-rd', 'atl.cat.ready', 'Tayyor dizaynlar'],
+      p && ['#ct-bl', 'atl.cat.optBlank', 'Bo‘sh kiyim'], soonList.length && ['#ct-soon', 'atl.cat.soon', 'Tez orada']].filter(Boolean);
+    if (p) {
+      head += '<nav class="ct-tabs atl-only-d" aria-label="' + esc(t('atl.cat.tabsAria', 'Sahifa bo‘limlari')) + '">' + tabs.map(function (x, i) {
+        return '<a href="' + x[0] + '"' + (i ? '' : ' aria-current="true"') + '>' + esc(t(x[1], x[2])) + '</a>';
+      }).join('') + '</nav>';
+    }
 
     if (products && !p) {
       box.innerHTML = head + '<p class="ct-empty">' + esc(t('atl.cat.soonL', 'Bu kiyim tez orada sotuvga chiqadi.')) + '</p>' +
@@ -179,14 +207,21 @@
       '</section>' +
       '<section class="ct-sec" aria-labelledby="ct-tp"><h2 class="ct-h2" id="ct-tp">' + esc(t('atl.cat.tpl', 'Tahrirlanadigan shablonlar')) + '</h2>' +
         '<p class="ct-empty">' + esc(t('atl.cat.tplSoon', 'Shablonlar tez orada')) + '</p></section>';
-    if (p && works.length) {
-      html += '<section class="ct-sec" aria-labelledby="ct-rd"><div class="ct-row-h"><h2 class="ct-h2" id="ct-rd">' + esc(t('atl.cat.ready', 'Tayyor dizaynlar')) + '</h2>' +
+    if (hasWorks) {
+      html += '<section class="ct-sec" id="ct-rd" aria-labelledby="ct-rd-h"><div class="ct-row-h"><h2 class="ct-h2" id="ct-rd-h">' + esc(t('atl.cat.ready', 'Tayyor dizaynlar')) + '</h2>' +
         '<a class="ct-all" href="market.html"><span>' + esc(t('atl.cat.readyAll', 'Barcha dizaynlar')) + '</span>' + ARROW + '</a></div>' +
         '<div class="atl-pgrid atl-pgrid-r ct-grid4">' + works.map(function (a) { return workCard(a, p); }).join('') + '</div></section>';
     }
     if (p) {
       html += '<section class="ct-sec" aria-labelledby="ct-bl"><h2 class="ct-h2" id="ct-bl">' + esc(t('atl.cat.optBlank', 'Bo‘sh kiyim')) + '</h2>' +
-        '<div class="atl-pgrid atl-pgrid-r ct-grid4">' + garmentCard(p) + '</div></section>';
+        '<div class="atl-blanks">' + blankCard(p) + '</div></section>';
+    }
+    if (soonList.length) {
+      html += '<section class="ct-sec" id="ct-soon" aria-labelledby="ct-sn"><h2 class="ct-h2" id="ct-sn">' + esc(t('atl.cat.soon', 'Tez orada')) + '</h2>' +
+        '<div class="ct-soonl">' + soonList.map(function (x) {
+          return '<article class="ct-soonc" aria-disabled="true"><span class="ct-soonc-i"><img src="' + esc(x.img) + '" alt="" loading="lazy" decoding="async"></span>' +
+            '<span class="ct-soonc-t"><span class="ct-soonc-b">' + esc(t('atl.cat.soon', 'Tez orada')) + '</span><b>' + esc(t('atl.cat.t.' + x.k, x.k)) + '</b></span></article>';
+        }).join('') + '</div></section>';
     }
     box.innerHTML = html;
   }
@@ -207,6 +242,8 @@
 
   /* designer print: hand the artwork to the configurator (assets/market.js) */
   document.addEventListener('click', function (e) {
+    var tab = e.target.closest && e.target.closest('.ct-tabs a');
+    if (tab) [].forEach.call(tab.parentNode.children, function (x) { x.setAttribute('aria-current', String(x === tab)); });
     var a = e.target.closest && e.target.closest('[data-art]');
     if (!a) return;
     var w = works.filter(function (x) { return String(x.id) === a.getAttribute('data-art'); })[0];
