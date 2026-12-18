@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/atelye.css?v=12" />
+  <link rel="stylesheet" href="assets/atelye.css?v=13" />
   <style>
     /* Product page only (redesign PR 5: canvas L301–L308 phone, W104
        desktop). Phone: gallery on top, info, the action bar at the
@@ -107,6 +107,8 @@
     .pd-tbl { border-collapse: collapse; width: 100%; font-size: 13.5px; font-variant-numeric: tabular-nums; }
     .pd-tbl th, .pd-tbl td { text-align: left; padding: 9px 10px 9px 6px; border-bottom: 1px solid var(--ln); white-space: nowrap; }
     .pd-tbl th { font-weight: 700; color: var(--mut); font-size: 12.5px; }
+    /* phone (L305): O‘lcham, Ko‘krak, Uzunlik, EU only, no sideways scroll */
+    @media (max-width: 899px) { .pd-tbl .pd-tx { display: none; } .pd-tbl th, .pd-tbl td { white-space: normal; } }
     .pd-tbl tr.is-on td { background: color-mix(in srgb, var(--cta) 9%, transparent); font-weight: 700; }
     .pd-notes { display: flex; flex-direction: column; gap: 6px; padding-left: 18px; color: var(--mut); font-size: 14px; }
     .pd-404 { font: 800 34px var(--f); font-stretch: 125%; }
@@ -197,15 +199,15 @@
     <p class="atl-sm" data-i18n="sg.intro">XS–XL belgilari tushunarsizmi? Quyida xalqaro o‘lcham jadvali va o‘lchamlarni qanday olish ko‘rsatilgan.</p>
     <div class="pd-tbl-wrap">
       <table class="pd-tbl">
-        <thead><tr><th data-i18n="sg.colSize">O‘lcham</th><th>US</th><th>EU</th><th>RU</th><th>CN</th><th data-i18n="sg.colChest">Ko‘krak (sm)</th><th data-i18n="sg.colLength">Uzunlik (sm)</th></tr></thead>
+        <thead><tr><th data-i18n="sg.colSize">O‘lcham</th><th data-i18n="sg.colChest">Ko‘krak (sm)</th><th data-i18n="sg.colLength">Uzunlik (sm)</th><th>EU</th><th class="pd-tx">US</th><th class="pd-tx">RU</th><th class="pd-tx">CN</th></tr></thead>
         <tbody>
-          <tr><td>XS</td><td>XS</td><td>42–44</td><td>42–44</td><td>165</td><td>86–89</td><td>66</td></tr>
-          <tr><td>S</td><td>S</td><td>44–46</td><td>46</td><td>170</td><td>90–94</td><td>69</td></tr>
-          <tr><td>M</td><td>M</td><td>48</td><td>48</td><td>175</td><td>95–99</td><td>71</td></tr>
-          <tr><td>L</td><td>L</td><td>50</td><td>50</td><td>180</td><td>100–104</td><td>73</td></tr>
-          <tr><td>XL</td><td>XL</td><td>52–54</td><td>52–54</td><td>185</td><td>105–110</td><td>75</td></tr>
-          <tr><td>XXL</td><td>2XL</td><td>56</td><td>56</td><td>190</td><td>111–116</td><td>77</td></tr>
-          <tr><td>XXXL</td><td>3XL</td><td>58–60</td><td>58–60</td><td>195</td><td>117–122</td><td>79</td></tr>
+          <tr><td>XS</td><td>86–89</td><td>66</td><td>42–44</td><td class="pd-tx">XS</td><td class="pd-tx">42–44</td><td class="pd-tx">165</td></tr>
+          <tr><td>S</td><td>90–94</td><td>69</td><td>44–46</td><td class="pd-tx">S</td><td class="pd-tx">46</td><td class="pd-tx">170</td></tr>
+          <tr><td>M</td><td>95–99</td><td>71</td><td>48</td><td class="pd-tx">M</td><td class="pd-tx">48</td><td class="pd-tx">175</td></tr>
+          <tr><td>L</td><td>100–104</td><td>73</td><td>50</td><td class="pd-tx">L</td><td class="pd-tx">50</td><td class="pd-tx">180</td></tr>
+          <tr><td>XL</td><td>105–110</td><td>75</td><td>52–54</td><td class="pd-tx">XL</td><td class="pd-tx">52–54</td><td class="pd-tx">185</td></tr>
+          <tr><td>XXL</td><td>111–116</td><td>77</td><td>56</td><td class="pd-tx">2XL</td><td class="pd-tx">56</td><td class="pd-tx">190</td></tr>
+          <tr><td>XXXL</td><td>117–122</td><td>79</td><td>58–60</td><td class="pd-tx">3XL</td><td class="pd-tx">58–60</td><td class="pd-tx">195</td></tr>
         </tbody>
       </table>
     </div>
@@ -217,7 +219,7 @@
   </div>
 
   <script src="assets/config.js?v=11"></script>
-  <script src="assets/i18n.js?v=77"></script>
+  <script src="assets/i18n.js?v=78"></script>
   <script src="assets/auth.js?v=7"></script>
   <script src="assets/sheet-drag.js?v=1"></script>
   <script src="assets/tma.js?v=7"></script>
@@ -225,8 +227,8 @@
   <script defer src="assets/track.js?v=6"></script>
   <script defer src="assets/analytics.js?v=5"></script>
   <script src="assets/toast.js?v=2"></script>
-  <script src="assets/fav.js?v=2"></script>
-  <script src="assets/cart.js?v=14"></script>
-  <script src="assets/product.js?v=9"></script>
+  <script src="assets/fav.js?v=3"></script>
+  <script src="assets/cart.js?v=15"></script>
+  <script src="assets/product.js?v=10"></script>
 </body>
 </html>

@@ -11,7 +11,8 @@
    (assets/cart-page.js). open() goes there (LOOM-325).
 
    Public API: window.LOOM_CART = { load, sync, add, remove, removeLater,
-   setQty, uploadModel, open, state, updateBadge }
+   setQty, uploadModel, open, state, updateBadge, openDrawer(from,
+   {added}), drawerOn, more(box, opts), deliveryFee }
 
    state = { items, total (items only), delivery, payable (items +
    delivery), failed (true when the last load could not reach the
@@ -22,6 +23,11 @@
   if (window.LOOM_CART) return;
 
   var ATELYE = !!document.querySelector('link[href*="assets/atelye.css"]');
+  /* Flat Tashkent delivery per order (backend DELIVERY_FEE_UZS in
+     lib/pricing.ts). The server cart's `delivery` wins once it has lines;
+     this is only for pages that show the fee before anything is added. */
+  var DELIVERY_FEE = 30000;
+  function deliveryFee() { return state.delivery || DELIVERY_FEE; }
   var EMPTY = function () { return { items: [], total: 0, delivery: 0, payable: 0 }; };
   var state = EMPTY();
   var thumbCache = {};   // itemId → objectURL (authenticated blob fetch)
@@ -319,7 +325,7 @@
      button shut it and focus goes back to the opener. The cart and
      checkout pages and Telegram keep the plain link. */
   var DESK = '(min-width: 900px)';
-  var dr = null, drOpener = null, drTimer = 0;
+  var dr = null, drOpener = null, drTimer = 0, drAdded = null;
   function isDesk() { return !!(window.matchMedia && window.matchMedia(DESK).matches); }
   function calm() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
   var DI = {
@@ -339,8 +345,46 @@
       !document.documentElement.classList.contains('tma') &&
       (isDesk() || !cfg);
   }
+  /* it.html: the page's own picture markup (product.js: the garment
+     tinted to the chosen colour); otherwise the icon until the mockup */
+  function thumb(it, small) {
+    return '<span class="atl-cv atl-thumb">' + (it && it.html ? it.html : dic('shirt', small) + '<img alt="" decoding="async" style="display:none">') + '</span>';
+  }
+  /* W107b: right after "Savatga" on the product page (desktop) the
+     drawer opens with the added line on top, the other lines under it,
+     and Rasmiylashtirish + Savatni ochish. No steppers here: the page
+     behind keeps its own − n +. */
+  function addedHtml(items) {
+    var a = items.filter(function (i) { return String(i.id) === String(drAdded.id); })[0];
+    var rest = items.filter(function (i) { return i !== a; });
+    var n = items.reduce(function (s, i) { return s + (i.quantity || 1); }, 0);
+    var restN = rest.reduce(function (s, i) { return s + (i.quantity || 1); }, 0);
+    var meta = function (it) { return summarize(it.design_json).join(' · '); };
+    var delivery = state.delivery || 0;
+    var payable = typeof state.payable === 'number' ? state.payable : (state.total || 0) + delivery;
+    return '<div class="atl-drw-hd atl-drw-hd-ok"><span class="atl-drw-ok" aria-hidden="true"><svg class="atl-ic atl-ic-s" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>' +
+        '<h2 class="atl-t3" id="atl-drw-h" role="status">' + desc(t('cart.added', 'Savatga qo‘shildi')) + '</h2>' +
+        '<button type="button" class="atl-ib" data-drw-close aria-label="' + desc(t('atl.close', 'Yopish')) + '">' + dic('x') + '</button></div>' +
+      (a ? '<div class="atl-drw-add" data-id="' + desc(a.id) + '">' + thumb(drAdded) +
+        '<span class="atl-row-tx"><b>' + desc(productName(a)) + '</b>' + (meta(a) ? '<i>' + desc(meta(a)) + '</i>' : '') +
+        '<b class="atl-num">' + desc(fmt(a.unit_price * a.quantity)) + '</b></span></div>' : '') +
+      '<div class="atl-drw-bd">' + (rest.length ?
+        '<p class="atl-drw-more"><b>' + desc(t('atl.cart.alsoIn', 'Savatda yana')) + '</b><span>' + desc(t('atl.cart.nItems', '{n} ta mahsulot').replace('{n}', restN)) + '</span></p>' +
+        rest.map(function (it) {
+          return '<div class="atl-drw-mini" data-id="' + desc(it.id) + '">' + thumb(null, 1) +
+            '<span class="atl-row-tx"><b>' + desc(productName(it)) + '</b>' + (meta(it) ? '<i>' + desc(meta(it)) + '</i>' : '') + '</span>' +
+            '<b class="atl-num">' + desc(fmt(it.unit_price * it.quantity)) + '</b></div>';
+        }).join('') : '') + '</div>' +
+      '<div class="atl-drw-ft"><div class="atl-price-lines">' +
+        '<div><span>' + desc(t('atl.cart.delivDays', 'Yetkazish · 2–4 kun')) + '</span><span>' + desc(fmt(delivery)) + '</span></div>' +
+        '<div class="atl-price-tot"><span>' + desc(t('atl.cart.totalN', 'Jami · {n} ta').replace('{n}', n)) + '</span><span>' + desc(fmt(payable)) + '</span></div></div>' +
+        '<a class="atl-btn atl-btn-p atl-btn-w" href="checkout.html">' + desc(t('atl.cart.checkout', 'Rasmiylashtirish')) + '</a>' +
+        '<a class="atl-btn atl-btn-w" href="cart.html">' + desc(t('atl.cart.open', 'Savatni ochish')) + '</a>' +
+        '<p class="atl-sm atl-drw-note">' + desc(t('atl.cart.payWays', 'Karta yoki qabul qilganda to‘lov')) + '</p></div>';
+  }
   function drawerHtml() {
     var items = state.items || [];
+    if (drAdded && items.length) return addedHtml(items);
     var n = items.reduce(function (s, i) { return s + (i.quantity || 1); }, 0);
     var title = n ? t('atl.cart.titleN', 'Savat · {n}').replace('{n}', n) : t('atl.cart.title', 'Savat');
     var head = '<div class="atl-sheet-grab" aria-hidden="true"></div><div class="atl-drw-hd"><h2 class="atl-t3" id="atl-drw-h">' + desc(title) + '</h2>' +
@@ -349,8 +393,8 @@
       return head + '<div class="atl-drw-bd"><div class="atl-empty">' +
         '<p class="atl-t3">' + desc(t('atl.cart.empty', 'Savat bo‘sh')) + '</p>' +
         '<p class="atl-sm">' + desc(t('atl.cart.emptyLead', '')) + '</p>' +
-        '<div class="atl-btns" style="width:100%"><a class="atl-btn atl-btn-p" href="configurator.html">' + desc(t('atl.nav.create', 'Dizayn yaratish')) + '</a>' +
-        '<a class="atl-btn" href="catalog.html">' + desc(t('atl.cart.toCatalog', 'Katalogga o‘tish')) + '</a></div></div></div>';
+        '<div class="atl-btns" style="width:100%"><a class="atl-btn atl-btn-p" href="catalog.html">' + desc(t('atl.cart.toCatalog', 'Katalogga o‘tish')) + '</a>' +
+        '<a class="atl-btn" href="configurator.html">' + desc(t('atl.nav.create', 'Dizayn yaratish')) + '</a></div></div></div>';
     }
     var lines = items.map(function (it) {
       var meta = summarize(it.design_json).join(' · ');
@@ -389,7 +433,7 @@
     dr.panel.innerHTML = drawerHtml();
     (state.items || []).forEach(function (it) {
       var img = dr.panel.querySelector('[data-id="' + it.id + '"] img');
-      if (!img) return;
+      if (!img || img.getAttribute('src') || !img.style.display) return;
       img.addEventListener('load', function () { var svg = img.previousElementSibling; if (svg) svg.remove(); }, { once: true });
       thumbInto(img, it);
     });
@@ -443,9 +487,11 @@
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     });
   }
-  function openDrawer(from) {
+  /* opts.added = { id, html }: the W107b "Savatga qo‘shildi" view */
+  function openDrawer(from, opts) {
     if (!dr) buildDrawer();
-    if (!dr.panel.hidden && !drTimer) return;
+    drAdded = opts && opts.added || null;
+    if (!dr.panel.hidden && !drTimer) { paintDrawer(); return; }
     clearTimeout(drTimer);
     drTimer = 0;
     drOpener = from || null;
@@ -469,6 +515,7 @@
     var p = dr.panel, d = dr.dim;
     function done() {
       drTimer = 0;
+      drAdded = null;
       p.hidden = d.hidden = true;
       p.style.transform = d.style.opacity = '';
       document.documentElement.classList.remove('atl-drw-open');
@@ -491,6 +538,38 @@
     openDrawer(a.closest('.atl-toast') ? document.querySelector('.atl-hdr [data-atl-cart-link]') : a);
   }, true); // capture: runs before motion.js's page-leave wipe on the configurator (LOOM-338)
 
+  /* ── "Bunga ham qarang" (canvas L501 / W104 / W107) ─────────────
+     Up to 4 live garments from GET /api/products, drawn with the
+     catalogue card (LOOM_FAV.card: picture, name, price, heart) and a
+     button that opens the product page: nothing is added without a
+     size (no default size, Tim's rule). opts: { exclude: productId,
+     title, sub }. Hidden when the API gives nothing to show. */
+  var moreList = null;
+  function more(box, opts) {
+    if (!box) return;
+    opts = opts || {};
+    moreList = moreList || fetch(api() + '/api/products')
+      .then(function (r) { return r.ok ? r.json() : { products: [] }; })
+      .then(function (d) { return (d.products || []).filter(function (p) { return p.active && (p.product_type || 'custom') !== 'ready'; }); })
+      .catch(function () { return []; });
+    moreList.then(function (list) {
+      list = list.filter(function (p) { return p.id !== opts.exclude; }).slice(0, 4);
+      box.hidden = !list.length;
+      if (!list.length) return;
+      var F = window.LOOM_FAV;
+      box.innerHTML = '<div class="atl-more-hd"><span><h2 class="atl-t3" id="' + desc(box.id || 'atl-more') + '-h">' + desc(opts.title || t('atl.more.title', 'Bunga ham qarang')) + '</h2>' +
+          (opts.sub ? '<span class="atl-sm">' + desc(opts.sub) + '</span>' : '') + '</span>' +
+          '<a class="atl-lnk" href="catalog.html">' + desc(t('atl.more.all', 'Hammasi')) + '</a></div>' +
+        '<div class="atl-pgrid-r atl-more-row">' + list.map(function (p) {
+          var href = 'product.html?slug=' + encodeURIComponent(p.slug);
+          var card = F ? F.card(Object.assign({ type: 'product' }, p))
+            : '<a class="atl-pc" href="' + desc(href) + '"><span class="atl-pc-nm">' + desc(productName({ product_name_ru: p.name_ru, product_name_uz: p.name_uz, product_name_en: p.name_en })) + '</span><span class="atl-pc-pr">' + desc(fmt(p.price)) + '</span></a>';
+          return '<div class="atl-more-it">' + card + '<a class="atl-btn atl-more-go" href="' + desc(href) + '">' + desc(t('atl.more.pick', 'O‘lchamni tanlash')) + '</a></div>';
+        }).join('') + '</div>';
+      box.setAttribute('aria-labelledby', (box.id || 'atl-more') + '-h');
+    });
+  }
+
   /* ── boot ───────────────────────────────────────────────────── */
   function boot() {
     var btn = document.getElementById('navCartBtn');
@@ -509,7 +588,8 @@
   window.LOOM_CART = {
     productName: productName,
     load: load, sync: sync, add: add, remove: remove, removeLater: removeLater, setQty: setQty, uploadModel: uploadModel,
-    open: open, updateBadge: updateBadge, toast: toast, openDrawer: openDrawer, closeDrawer: closeDrawer,
+    open: open, updateBadge: updateBadge, toast: toast, openDrawer: openDrawer, closeDrawer: closeDrawer, drawerOn: drawerOn,
+    more: more, deliveryFee: deliveryFee,
     thumbInto: thumbInto, summarize: summarize,
     get state() { return state; },
   };

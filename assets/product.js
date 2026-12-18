@@ -19,6 +19,10 @@
      Design    phone: "Dizayn qo‘shasizmi?" → configurator / ready
                designs of this garment type. Desktop: Dizayn qo‘shish
                next to Savatga (W104).
+     Added     desktop: the cart drawer opens on the added line
+               (W107b); phone: toast "Savatga qo‘shildi · M, Oq".
+     More      desktop: "Bunga ham qarang", other live garments
+               (LOOM_CART.more).
    Telegram: the add button carries data-tma-main (shell.js puts it on
    the MainButton); once the size is in the cart the MainButton goes
    to the cart. Favourites heart (LOOM-388, assets/fav.js) sits on
@@ -112,6 +116,7 @@
     var I = window.LOOM_I18N;
     return (I && I.productName ? I.productName(p) : p.name_ru) || p.slug || '';
   }
+  function fee() { return window.LOOM_CART && window.LOOM_CART.deliveryFee ? window.LOOM_CART.deliveryFee() : 30000; }
   function safePath(s) { return s && /^[\w\/.-]+$/.test(s) ? s : ''; }
   function curColor() { return S.p ? colorsOf(S.p)[S.color] || null : null; }
 
@@ -282,13 +287,15 @@
               '<a class="pd-dz-b" href="catalog.html' + (ty ? '?type=' + ty : '') + '"><span class="pd-dz-i">' + ic('grid') + '</span><b>' + esc(t('atl.prod.readyDesigns', 'Tayyor dizaynlar')) + '</b></a>' +
             '</div></section>' : '') +
           '<div class="atl-lst pd-trust">' +
-            row('truck', t('atl.prod.delivery', 'Yetkazish {amount}').replace('{amount}', price(30000)), t('atl.prod.deliverySub', 'Toshkentda ishlab chiqarishdan keyin 2–4 ish kuni')) +
-            row('card', t('atl.prod.prepay', 'Oldindan to‘lov'), t('atl.prod.prepaySub', 'LOOM kartasiga o‘tkazma, chek bilan')) +
+            row('truck', t('atl.prod.delivery', 'Yetkazish {amount}').replace('{amount}', price(fee())), t('atl.prod.deliverySub', 'Toshkentda ishlab chiqarishdan keyin 2–4 ish kuni')) +
+            row('card', t('atl.prod.pay', 'Karta yoki qabul qilganda to‘lov'), t('atl.prod.paySub', 'Kartaga oldindan o‘tkazma yoki buyurtma yetganda kuryerga')) +
             (custom ? row('shirt', t('atl.prod.area', 'Bosma maydoni 30 × 40 sm'), t('atl.prod.areaSub', 'Rangi ekranda bosmadan biroz farq qilishi mumkin')) : '') +
           '</div>' +
           (desc ? '<section class="pd-about atl-only-d"><h2 class="atl-t3">' + esc(t('atl.prod.about', 'Tavsif')) + '</h2><p>' + esc(desc) + '</p></section>' : '') +
         '</div>' +
-      '</div>';
+      '</div>' +
+      '<section class="atl-more atl-only-d" id="pd-more" hidden></section>';
+    if (window.LOOM_CART && window.LOOM_CART.more) window.LOOM_CART.more(document.getElementById('pd-more'), { exclude: p.id });
 
     var bar = document.getElementById('pd-bar');
     if (!bar) {
@@ -760,12 +767,19 @@
     }
     S.busy = true;
     paint();
-    var size = S.size;
+    var size = S.size, col = curColor(), from = document.activeElement;
     C.add({ productId: p.id, designJson: JSON.stringify(design()), unitPrice: p.price, quantity: 1 })
       .then(function () {
         if (window.LOOM_TRACK) window.LOOM_TRACK.event('cfg_cart');
-        // desktop only: a link that opens the cart drawer (phones keep the plain toast)
-        toast(t('cart.added', 'Savatga qo‘shildi') + ' · ' + size, false);
+        /* desktop (W107b): the drawer opens on the added line; phone
+           (L302): the stepper + "Savatga qo‘shildi · M, Oq" toast */
+        var line = cartLine();
+        if (isDesk() && line && C.openDrawer && C.drawerOn && C.drawerOn()) {
+          var pic = pictures(p)[0];
+          C.openDrawer(from, { added: { id: line.id, html: pic ? garment(pic, col, '', false) : '' } });
+          return;
+        }
+        toast(t('cart.added', 'Savatga qo‘shildi') + ' · ' + size + (col ? ', ' + colorName(col) : ''), false);
       })
       .catch(function (e) {
         if (e && e.status === 401) { toLogin(); return; }
