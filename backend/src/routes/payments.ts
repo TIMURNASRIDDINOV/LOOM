@@ -21,7 +21,7 @@ const payments = new Hono<BaseEnv>()
 payments.get('/methods', (c) => {
   const env = c.env as unknown as PaymentEnvVars
   return c.json({
-    cod: false, // closed for new orders (PRD-216); old clients read this key
+    cod: providerConfigured('cod', env), // pay on arrival (LOOM-389)
     p2p: providerConfigured('p2p', env),
     payme: providerConfigured('payme', env),
     click: providerConfigured('click', env),

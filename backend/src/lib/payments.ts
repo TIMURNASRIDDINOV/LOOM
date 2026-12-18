@@ -15,7 +15,8 @@
    Nothing else in the checkout flow needs to change.
 ================================================================ */
 
-// 'cod' is kept only so old orders still type-check; no new order may use it.
+// 'cod' = pay on arrival (cash or card to the courier). Old cash orders carry it
+// too; it was closed by PRD-216 and reopened next to 'p2p' by LOOM-389.
 export type PaymentMethod = 'cod' | 'p2p' | 'payme' | 'click' | 'uzum'
 
 export const PAYMENT_METHODS: PaymentMethod[] = ['cod', 'p2p', 'payme', 'click', 'uzum']
@@ -24,6 +25,8 @@ export interface PaymentEnvVars {
   /** Card for the P2P transfer screen. Worker secrets only, never in the repo. */
   P2P_CARD_NUMBER?: string
   P2P_CARD_HOLDER?: string
+  /** 'true' opens pay on arrival for NEW orders. Unset = off; existing cod orders still work. */
+  COD_ENABLED?: string
   PAYME_MERCHANT_ID?: string
   PAYME_KEY?: string
   /** 'true' enables Payme for checkout and its webhook (go-live switch). */
@@ -49,10 +52,10 @@ export function p2pCard(env: PaymentEnvVars): { number: string; holder: string }
   return /^\d{16}$/.test(number) && holder ? { number, holder } : null
 }
 
-/** May a NEW order use this method? (secrets present; cash on delivery is closed) */
+/** May a NEW order use this method? (secrets present; pay on arrival needs COD_ENABLED=true) */
 export function providerConfigured(method: PaymentMethod, env: PaymentEnvVars): boolean {
   switch (method) {
-    case 'cod': return false
+    case 'cod': return env.COD_ENABLED === 'true'
     case 'p2p': return !!p2pCard(env)
     case 'payme': return !!(env.PAYME_MERCHANT_ID && env.PAYME_KEY && env.PAYME_LIVE === 'true')
     case 'click': return !!(env.CLICK_MERCHANT_ID && env.CLICK_SERVICE_ID && env.CLICK_SECRET)

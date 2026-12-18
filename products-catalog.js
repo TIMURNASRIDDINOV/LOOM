@@ -1,16 +1,28 @@
 /* ================================================================
-   LOOM — catalogue grid (catalog.html, Atelye skin, LOOM-323).
+   LOOM — catalogue (catalog.html). Redesign 2026-12, canvas L201–L205
+   (phone) and W102a / W102 (desktop).
 
-   GET /api/products → type chips + product cards. A card opens
-   product.html?slug=…; colour, size and the cart live there.
-   Markup is atl-* only (assets/atelye.css). The chip filter is kept in
-   ?type= so Back returns to the same view.
+   catalog.html            garment tiles + "your own design" tiles; on
+                           desktop also a row per garment, couples and
+                           gifts, the create band and delivery/payment.
+   catalog.html?type=tee   one garment: the create card (3 ways into the
+                           configurator), editable templates (none yet),
+                           ready designer prints on that garment, the
+                           blank garment itself.
+
+   Data: GET /api/products (garments, prices, colours) and
+   GET /api/artworks?page=1 (designer prints). The static tiles and
+   cards in catalog.html stay when the API fails.
+
+   A designer print opens the configurator on that garment with the
+   print placed, through the same sessionStorage hand-off as the market
+   (assets/market.js tryOn; the configurator reads loom_pending_art).
 ================================================================ */
 'use strict';
 (function () {
-  var root = document.getElementById('product-list-root');
-  var chips = document.getElementById('catalog-chips');
-  if (!root) return;
+  var home = document.getElementById('ct-home');
+  var box = document.getElementById('ct-type');
+  if (!home || !box) return;
 
   function t(key, fallback) {
     try {
@@ -28,6 +40,7 @@
     return location.hostname === 'localhost' || location.hostname === '127.0.0.1'
       ? 'http://localhost:8787' : 'https://api.loomdesign.uz';
   }
+  function lang() { var I = window.LOOM_I18N; return (I && I.getLang && I.getLang()) || 'ru'; }
   function name(p) {
     var I = window.LOOM_I18N;
     return (I && I.productName ? I.productName(p) : p.name_ru) || p.slug || '';
@@ -36,22 +49,22 @@
     var I = window.LOOM_I18N;
     return I && I.formatPrice ? I.formatPrice(n) : Number(n).toLocaleString('ru-RU') + ' so‘m';
   }
+  function from(n) { return t('atl.land.from', '{price}dan').replace('{price}', price(n)); }
 
-  /* Garment type from the slug (tshirt-regular, hoodie-regular, …).
-     Unknown slugs show under "Hammasi" only. */
+  /* Garment types in canvas order. `re` finds the live product by slug;
+     a type with no live product shows as "Tez orada" (polo, cap and
+     joggers are off sale on purpose; there is no zip hoodie yet). */
   var TYPES = [
-    ['tee', /^t-?shirt|^tee/], ['hoodie', /^hood/], ['polo', /^polo/],
-    ['sweat', /^sweatshirt/], ['cap', /^cap/], ['pants', /^(sweat)?pants|^jogger/]
+    { k: 'tee', re: /^t-?shirt|^tee/, bg: '#eef3fb', img: 'images/home/hero-tee-v1.webp', wide: 1 },
+    { k: 'hoodie', re: /^hood/, bg: '#f3eee8', img: 'images/garments/hoodie-front-v1.webp' },
+    { k: 'sweat', re: /^sweatshirt/, bg: '#eef6ef', img: 'images/garments/sweatshirt-front-v1.webp' },
+    { k: 'polo', re: /^polo/, bg: '#fbeeee', img: 'images/catalog/polo.webp' },
+    { k: 'cap', re: /^cap/, bg: '#f2f0fa', img: 'images/catalog/cap.webp' },
+    { k: 'pants', re: /^(sweat)?pants|^jogger/, bg: '#f4f5f7', img: 'images/catalog/pants.webp' },
+    { k: 'zip', re: /^zip/, bg: '#fff4d6', img: 'images/catalog/zip-hoodie.webp', wide: 1 }
   ];
-  function typeOf(p) {
-    var s = String(p.slug || '');
-    for (var i = 0; i < TYPES.length; i++) if (TYPES[i][1].test(s)) return TYPES[i][0];
-    return '';
-  }
-
-  /* Photoreal transparent pictures, by slug (LOOM-344); the same map is in
-     assets/product.js and assets/home.js. A garment without one shows the
-     product render from our API; anything that is not https is dropped. */
+  /* Photoreal transparent pictures, by slug; the same map is in
+     assets/product.js and assets/home.js. */
   var PHOTO = {
     'tshirt-regular': 'images/home/hero-tee-v1.webp',
     'hoodie-regular': 'images/garments/hoodie-front-v1.webp',
@@ -60,96 +73,160 @@
   function artOf(p) {
     return PHOTO[p.slug] || (/^https:\/\//.test(p.thumbnail_url || '') ? p.thumbnail_url : '');
   }
+  /* the first live product of each type, in API display order */
+  function liveOf(k) {
+    var ty = TYPES.filter(function (x) { return x.k === k; })[0];
+    return ty && products ? products.filter(function (p) { return ty.re.test(p.slug || '') && (p.product_type || 'custom') !== 'ready'; })[0] : null;
+  }
+  function colors(p) {
+    return ((p.config && p.config.colors) || []).filter(function (c) { return c.available !== false && /^#[0-9a-f]{3,8}$/i.test(c.hex || ''); });
+  }
 
-  var products = null;
-  /* catalog.html ships the on-sale garments as static cards for no-JS
-     crawlers (LOOM-328; tools/check-static-prices.mjs keeps them in
-     step with the API). They stay on screen until live data replaces
-     them, and stay under the error block if the API fails. */
-  var fallback = root.querySelector('.atl-pc') ? root.innerHTML : '';
-  var current = (new URLSearchParams(location.search).get('type')) || 'all';
+  /* /uz/ and /en/ pages link within their language (tools/build-locales.mjs) */
+  var L10N = /^\/(uz|en)(?:\/|$)/.exec(location.pathname);
+  var CAT = L10N ? '/' + L10N[1] + '/catalog' : 'catalog.html';
+  var HOME = L10N ? '/' + L10N[1] + '/' : 'index.html';
 
-  function card(p) {
-    var type = p.product_type || 'custom';
-    var tag = type === 'blank' ? t('atl.blankOnly', 'Faqat printsiz')
-      : type === 'ready' ? t('catalog.readyBadge', 'Tayyor dizayn') : '';
+  var products = null, works = [];
+  var type = (/[?&]type=([a-z]+)/.exec(location.search) || [])[1] || '';
+  if (!TYPES.some(function (x) { return x.k === type; })) type = '';
+
+  /* ── default view ─────────────────────────────────────────────── */
+  function tile(ty) {
+    var p = liveOf(ty.k), cls = 'ct-tile' + (ty.wide ? ' ct-w' : '');
+    var head = '<img class="ct-tile-img" src="' + esc(p ? artOf(p) || ty.img : ty.img) + '" alt="" decoding="async"' + (p ? '' : ' loading="lazy"') + '>' +
+      '<b class="ct-tile-t">' + esc(t('atl.cat.t.' + ty.k, ty.k)) + '</b>';
+    if (!p) {
+      return '<div class="' + cls + ' ct-soon" aria-disabled="true" style="--tb:' + ty.bg + '">' + head +
+        '<span class="ct-badge">' + esc(t('atl.cat.soon', 'Tez orada')) + '</span></div>';
+    }
+    var cs = colors(p), L = lang();
+    var thumbs = ty.k === 'tee' && works.length
+      ? '<span class="ct-thumbs" aria-hidden="true">' + works.slice(0, 3).map(function (a) {
+        return '<span><img src="' + esc(a.image_url) + '" alt="" loading="lazy" decoding="async"></span>';
+      }).join('') + '</span>' : '';
+    return '<a class="' + cls + '" href="' + CAT + '?type=' + ty.k + '" style="--tb:' + ty.bg + '">' + head +
+      '<span class="ct-tile-pr">' + esc(from(p.price)) + '</span>' +
+      (cs.length ? '<span class="ct-dots" role="img" aria-label="' + esc(t('atl.cat.colors', 'Ranglar: {list}').replace('{list}', cs.map(function (c) { return c['name_' + L] || c.name_ru || c.hex; }).join(', '))) + '">' +
+        cs.map(function (c) { return '<i style="background:' + c.hex + '"></i>'; }).join('') + '</span>' : '') +
+      thumbs + '</a>';
+  }
+
+  function fw(h, type, id, nm) { return window.LOOM_FAV ? window.LOOM_FAV.wrap(h, type, id, nm) : h; }
+  function garmentCard(p) {
     var art = artOf(p);
-    return '<a class="atl-pc" href="product.html?slug=' + encodeURIComponent(p.slug) + '">' +
+    return fw('<a class="atl-pc" href="product.html?slug=' + encodeURIComponent(p.slug) + '">' +
       '<span class="atl-cv atl-gtile">' + (art ? '<img src="' + esc(art) + '" alt="" loading="lazy" decoding="async">' : '') + '</span>' +
       '<span class="atl-pc-nm">' + esc(name(p)) + '</span>' +
-      '<span class="atl-pc-pr">' + esc(price(p.price)) + '</span>' +
-      (tag ? '<span class="atl-tag">' + esc(tag) + '</span>' : '') +
-    '</a>';
+      '<span class="atl-pc-pr">' + esc(price(p.price)) + '</span></a>', 'product', p.id, name(p));
+  }
+  /* a designer print on garment p: garment price + the designer's markup */
+  function workCard(a, p) {
+    return fw('<a class="atl-pc" href="configurator.html?slug=' + encodeURIComponent(p.slug) + '" data-art="' + esc(a.id) + '">' +
+      '<span class="atl-cv atl-gtile"><img src="' + esc(a.image_url) + '" alt="" loading="lazy" decoding="async"></span>' +
+      '<span class="atl-pc-nm">' + esc(a.title) + '</span>' +
+      '<span class="atl-pc-pr">' + esc(price(Number(p.price) + Number(a.markup || 0))) + '</span></a>', 'artwork', a.id, a.title);
   }
 
-  function renderChips() {
-    var have = {};
-    products.forEach(function (p) { var k = typeOf(p); if (k) have[k] = 1; });
-    var keys = TYPES.map(function (x) { return x[0]; }).filter(function (k) { return have[k]; });
-    if (current !== 'all' && !have[current]) current = 'all';
-    if (keys.length < 2) { chips.hidden = true; chips.innerHTML = ''; return; }
-    chips.hidden = false;
-    chips.innerHTML = ['all'].concat(keys).map(function (k) {
-      return '<button type="button" class="atl-chip" data-type="' + k + '" aria-pressed="' + (k === current) + '">' +
-        esc(t('atl.cat.' + k, k)) + '</button>';
-    }).join('');
+  function renderHome() {
+    var tiles = document.getElementById('ct-tiles');
+    tiles.innerHTML = TYPES.map(tile).join('');
+    /* desktop rows: the blank garment + three designer prints on it */
+    [].forEach.call(home.querySelectorAll('[data-row]'), function (row) {
+      var p = liveOf(row.getAttribute('data-row'));
+      if (!p) { row.closest('.ct-row').hidden = true; return; }
+      row.innerHTML = garmentCard(p) + works.slice(0, 3).map(function (a) { return workCard(a, p); }).join('');
+    });
   }
 
-  function renderGrid() {
-    var list = current === 'all' ? products : products.filter(function (p) { return typeOf(p) === current; });
-    root.removeAttribute('aria-busy');
-    if (!list.length) {
-      root.innerHTML = '<div class="atl-empty"><h2 class="atl-t2">' + esc(t('catalog.empty', 'Katalog bo‘sh.')) + '</h2>' +
-        '<div class="atl-btns"><a class="atl-btn atl-btn-p" href="configurator.html">' + esc(t('atl.nav.create', 'Dizayn yaratish')) + '</a></div></div>';
+  /* ── one garment (?type=) ─────────────────────────────────────── */
+  var PLUS = '<svg viewBox="0 0 256 256" width="16" height="16" aria-hidden="true"><path d="M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z"/></svg>';
+  var ARROW = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+
+  function renderType() {
+    var ty = TYPES.filter(function (x) { return x.k === type; })[0];
+    var title = t('atl.cat.t.' + ty.k, ty.k);
+    var p = products ? liveOf(ty.k) : null;
+    var head = '<nav class="ct-crumbs atl-only-d" aria-label="' + esc(t('atl.cat.crumbs', 'Sahifa yo‘li')) + '"><ol>' +
+      '<li><a href="' + HOME + '">' + esc(t('atl.nav.home', 'Bosh sahifa')) + '</a></li><li aria-hidden="true">/</li>' +
+      '<li><a href="' + CAT + '">' + esc(t('atl.cat.h1', 'Katalog')) + '</a></li><li aria-hidden="true">/</li>' +
+      '<li aria-current="page">' + esc(title) + '</li></ol></nav>' +
+      '<h1 class="atl-t1 ct-h1 atl-only-d">' + esc(title) + '</h1>';
+
+    if (products && !p) {
+      box.innerHTML = head + '<p class="ct-empty">' + esc(t('atl.cat.soonL', 'Bu kiyim tez orada sotuvga chiqadi.')) + '</p>' +
+        '<div class="atl-btns"><a class="atl-btn" href="' + CAT + '">' + esc(t('atl.cat.back', 'Katalogga qaytish')) + '</a></div>';
       return;
     }
-    root.innerHTML = '<div class="atl-pgrid">' + list.map(card).join('') + '</div>';
+    var slug = p ? p.slug : '';
+    var cfg = 'configurator.html' + (slug ? '?slug=' + encodeURIComponent(slug) : '');
+    var garment = p ? artOf(p) || ty.img : ty.img;
+    var print = works[0] ? works[0].image_url : 'images/home/hero-print-suzani-v1.png';
+    var step = function (key, fb, extra) {
+      return '<li><a href="' + cfg + '"><span class="ct-step-art"><img src="' + esc(garment) + '" alt="" decoding="async">' + extra + '</span>' +
+        '<span>' + esc(t(key, fb)) + '</span></a></li>';
+    };
+    var html = head +
+      '<section class="ct-make" aria-labelledby="ct-mk">' +
+        '<div class="ct-make-h"><h2 id="ct-mk">' + esc(t('atl.cat.createT', 'O‘z dizayningizni yarating')) + '</h2>' +
+          '<a class="ct-make-btn" href="' + cfg + '">' + PLUS + esc(t('atl.cat.create', 'Yaratish')) + '</a>' +
+          (p ? '<span class="ct-make-pr">' + esc(from(p.price)) + '</span>' : '') + '</div>' +
+        '<ol class="ct-steps">' +
+          step('atl.cat.optBlank', 'Bo‘sh kiyim', '') +
+          step('atl.cat.optImg', 'Rasm qo‘ying', '<span class="ct-step-pr ct-step-up"><img src="' + esc(print) + '" alt=""></span>') +
+          step('atl.cat.optReady', 'Tayyor', '<span class="ct-step-pr"><img src="' + esc(print) + '" alt=""></span>') +
+        '</ol>' +
+      '</section>' +
+      '<section class="ct-sec" aria-labelledby="ct-tp"><h2 class="ct-h2" id="ct-tp">' + esc(t('atl.cat.tpl', 'Tahrirlanadigan shablonlar')) + '</h2>' +
+        '<p class="ct-empty">' + esc(t('atl.cat.tplSoon', 'Shablonlar tez orada')) + '</p></section>';
+    if (p && works.length) {
+      html += '<section class="ct-sec" aria-labelledby="ct-rd"><div class="ct-row-h"><h2 class="ct-h2" id="ct-rd">' + esc(t('atl.cat.ready', 'Tayyor dizaynlar')) + '</h2>' +
+        '<a class="ct-all" href="market.html"><span>' + esc(t('atl.cat.readyAll', 'Barcha dizaynlar')) + '</span>' + ARROW + '</a></div>' +
+        '<div class="atl-pgrid atl-pgrid-r ct-grid4">' + works.map(function (a) { return workCard(a, p); }).join('') + '</div></section>';
+    }
+    if (p) {
+      html += '<section class="ct-sec" aria-labelledby="ct-bl"><h2 class="ct-h2" id="ct-bl">' + esc(t('atl.cat.optBlank', 'Bo‘sh kiyim')) + '</h2>' +
+        '<div class="atl-pgrid atl-pgrid-r ct-grid4">' + garmentCard(p) + '</div></section>';
+    }
+    box.innerHTML = html;
   }
 
   function render() {
-    if (!products) return;
-    renderChips();
-    renderGrid();
+    if (type) renderType();
+    else if (products) renderHome();
   }
 
-  function skeleton() {
-    var one = '<div class="atl-pc"><span class="atl-skel atl-gtile"></span>' +
-      '<span class="atl-skel" style="height:14px;width:80%"></span>' +
-      '<span class="atl-skel" style="height:14px;width:50%"></span></div>';
-    root.setAttribute('aria-busy', 'true');
-    root.innerHTML = '<div class="atl-pgrid" aria-label="' + esc(t('atl.loading', 'Yuklanmoqda')) + '">' + new Array(7).join(one) + '</div>';
+  if (type) {
+    home.hidden = true;
+    box.hidden = false;
+    /* the phone bar title (assets/shell.js) is the page heading here */
+    var mt = document.querySelector('.atl-mtitle');
+    if (mt) mt.classList.remove('atl-sr');
+    render(); /* the create card works before the API answers */
   }
 
-  function failed() {
-    root.removeAttribute('aria-busy');
-    root.innerHTML = fallback + '<div class="atl-empty"><h2 class="atl-t2">' + esc(t('atl.state.errT', 'Nimadir noto‘g‘ri ketdi')) + '</h2>' +
-      '<p class="atl-lead">' + esc(t('atl.state.errL', 'Sahifani yuklab bo‘lmadi. Internetni tekshirib, yangilang.')) + '</p>' +
-      '<div class="atl-btns"><button type="button" class="atl-btn atl-btn-g" data-retry>' + esc(t('atl.reload', 'Yangilash')) + '</button></div></div>';
-  }
-
-  function load() {
-    if (!fallback) skeleton();
-    fetch(api() + '/api/products')
-      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-      .then(function (d) { products = (d && d.products) || []; render(); })
-      .catch(function () { failed(); });
-  }
-
-  chips && chips.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-type]');
-    if (!b || b.getAttribute('data-type') === current) return;
-    current = b.getAttribute('data-type');
+  /* designer print: hand the artwork to the configurator (assets/market.js) */
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('[data-art]');
+    if (!a) return;
+    var w = works.filter(function (x) { return String(x.id) === a.getAttribute('data-art'); })[0];
+    if (!w) return;
     try {
-      var u = new URL(location.href);
-      if (current === 'all') u.searchParams.delete('type'); else u.searchParams.set('type', current);
-      history.replaceState(null, '', u.pathname + u.search);
-    } catch (err) { /* filter still works, URL just does not remember it */ }
-    render();
-  });
-  root.addEventListener('click', function (e) {
-    if (e.target.closest('[data-retry]')) load();
+      sessionStorage.setItem('loom_pending_art', JSON.stringify({
+        id: w.id, title: w.title, image_url: w.image_url, image_key: w.image_key,
+        markup: w.markup || 0, author: w.author || null
+      }));
+    } catch (err) { /* private mode: the configurator just opens empty */ }
   });
   window.addEventListener('loom:langchange', render);
 
-  load();
+  var base = api();
+  Promise.all([
+    fetch(base + '/api/products').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }),
+    fetch(base + '/api/artworks?page=1').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+  ]).then(function (res) {
+    products = (res[0] && res[0].products || []).filter(function (p) { return p.active !== false && p.active !== 0; });
+    works = ((res[1] && res[1].items) || []).filter(function (a) { return /^https:\/\//.test(a.image_url || ''); }).slice(0, 12);
+    render();
+  }).catch(function () { /* the static tiles and cards in catalog.html stay */ });
 })();
