@@ -441,7 +441,9 @@ admin.post('/orders/:id/payment', requireAdmin, requireCap('orders.approve'), as
   let body: Record<string, unknown>
   try { body = (await c.req.json()) as Record<string, unknown> } catch { return c.json({ error: 'Invalid JSON' }, 400) }
   const action = body.action
-  if (action !== 'confirm' && action !== 'reject') return c.json({ error: "action must be 'confirm' or 'reject'" }, 400)
+  if (action !== 'confirm' && action !== 'reject' && action !== 'cash_received') {
+    return c.json({ error: "action must be 'confirm', 'reject' or 'cash_received'" }, 400)
+  }
   const reason = body.reason as RejectReason
   if (action === 'reject' && !REJECT_REASONS.includes(reason)) {
     return c.json({ error: `reason must be one of: ${REJECT_REASONS.join(', ')}`, code: 'reject_reason_required' }, 400)
@@ -452,6 +454,21 @@ admin.post('/orders/:id/payment', requireAdmin, requireCap('orders.approve'), as
   const now = Date.now()
   const adminId = c.get('adminId')
   const PENDING = "id = ? AND payment_method = 'p2p' AND payment_status = 'pending' AND status = 'new'"
+
+  // Pay on arrival (LOOM-389): the courier took the money. Only for 'cod'
+  // orders that are on their way or delivered; one conditional UPDATE, so a
+  // repeat answers { already: true }.
+  if (action === 'cash_received') {
+    const r = await c.env.DB.prepare(
+      `UPDATE orders SET payment_status = 'paid', paid_at = ?1, pay_checked_by = ?2, pay_checked_at = ?1, updated_at = ?1
+       WHERE id = ?3 AND payment_method = 'cod' AND payment_status != 'paid' AND status IN ('shipped','delivered')`,
+    ).bind(now, adminId, id).run()
+    if (!r.meta.changes) {
+      if (order.payment_method === 'cod' && order.payment_status === 'paid') return c.json({ ok: true, already: true, payment_status: 'paid', status: order.status })
+      return c.json({ error: 'Отметить оплату курьеру можно только у заказа с оплатой при получении, когда он отправлен или доставлен.', code: 'cash_not_allowed' }, 409)
+    }
+    return c.json({ ok: true, payment_status: 'paid', status: order.status })
+  }
 
   if (action === 'confirm') {
     const [update] = await c.env.DB.batch([
@@ -538,6 +555,14 @@ admin.patch('/orders/:id/status', requireAdmin, requireCap('orders.status'), asy
   if ((status === 'confirmed' || GATED_STATUSES.includes(status)) && order.payment_method === 'p2p' && order.payment_status !== 'paid') {
     return c.json(
       { error: 'Оплата не подтверждена. Сначала подтвердите оплату в блоке «Оплата».', code: 'payment_not_confirmed' },
+      409,
+    )
+  }
+  // Pay on arrival (LOOM-389): staff call the customer and set «Подтверждён»
+  // before anything is printed; nothing skips that step.
+  if (GATED_STATUSES.includes(status) && order.payment_method === 'cod' && !['confirmed', ...GATED_STATUSES].includes(order.status)) {
+    return c.json(
+      { error: 'Заказ с оплатой при получении: сначала позвоните клиенту и переведите заказ в «Подтверждён».', code: 'order_not_confirmed' },
       409,
     )
   }

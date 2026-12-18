@@ -95,7 +95,7 @@ try {
   }
 
   // ── Payment methods: card transfer only, and only with the card secrets ──
-  eq(await call('GET', '/api/payments/methods'), { cod: false, p2p: true, payme: false, click: false, uzum: false })
+  eq(await call('GET', '/api/payments/methods'), { cod: true, p2p: true, payme: false, click: false, uzum: false })
   eq((await call('GET', '/api/payments/methods', { on: closed })).p2p, false)
   await call('POST', '/api/cart', { status: 201, headers: user(1), body: { productId: 1001, designJson: design }, on: closed })
   eq((await call('POST', '/api/cart/checkout', { status: 400, on: closed, headers: { ...user(1), 'Idempotency-Key': 'closed-0001' },
@@ -106,8 +106,8 @@ try {
   const bag = await call('POST', '/api/cart', { status: 201, headers: user(1), body: { productId: 1001, designJson: design } })
   eq([bag.total, bag.delivery, bag.payable], [100000, 30000, 130000])
 
-  // ── Cash on delivery and every unknown / missing method are refused, no order written ──
-  for (const paymentMethod of ['cod', 'payme', 'bitcoin', undefined, 7]) {
+  // ── Every unknown / missing method is refused, no order written (pay on arrival: pay-on-arrival-test.mjs) ──
+  for (const paymentMethod of ['payme', 'bitcoin', undefined, 7]) {
     eq((await call('POST', '/api/cart/checkout', { status: 400, headers: { ...user(1), 'Idempotency-Key': `refused-${String(paymentMethod)}-1` },
       body: { ...buyer, paymentMethod } })).code, 'payment_method_unavailable')
   }
@@ -265,7 +265,8 @@ try {
   eq((await pay(unpaid, { action: 'confirm' }, { status: 409 })).code, 'payment_not_pending')
   eq((await pay(9001, { action: 'confirm' }, { status: 409 })).code, 'payment_not_pending')
   eq([(await row(unpaid)).payment_status, (await row(9001)).payment_status], ['unpaid', 'unpaid'])
-  // ── Old cash-on-delivery orders are not held by the payment gate ──
+  // ── Cash-on-delivery orders are not held by the payment gate (staff confirm first, LOOM-389) ──
+  await setStatus(9001, 'confirmed')
   await setStatus(9001, 'producing')
   eq((await row(9001)).status, 'producing')
 

@@ -191,9 +191,9 @@ router.post('/checkout', async (c) => {
   let b: Record<string, unknown>
   try { b = (await c.req.json()) as Record<string, unknown> } catch { return c.json({ error: 'Invalid JSON' }, 400) }
 
-  // Prepayment only (PRD-216). Nothing falls back to cash on delivery: a
-  // missing, unknown, closed or unconfigured method is refused before any
-  // order is written. An old page that still posts 'cod' lands here.
+  // Card prepay ('p2p') or pay on arrival ('cod', LOOM-389); the customer
+  // chooses. Nothing falls back to a default: a missing, unknown or
+  // unconfigured method is refused before any order is written.
   const paymentMethod = b.paymentMethod
   if (!isValidMethod(paymentMethod) || !providerConfigured(paymentMethod, c.env as unknown as PaymentEnvVars)) {
     return c.json(
@@ -268,6 +268,12 @@ router.post('/checkout', async (c) => {
   const customerPhone = (b.customerPhone as string).trim().slice(0, 32)
   const address = typeof b.address === 'string' ? b.address.trim().slice(0, 500) : null
   const comment = typeof b.comment === 'string' ? b.comment.trim().slice(0, 1000) : null
+  // Recipient (LOOM-389): empty means the buyer receives it. Gift note only on a gift.
+  const text = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null)
+  const recipientName = text(b.recipientName, 120)
+  const recipientPhone = text(b.recipientPhone, 32)
+  const isGift = b.isGift === true
+  const giftNote = isGift ? text(b.giftNote, 300) : null
 
   // Structured coordinates (migration 0011). `coordinates` stays mirrored for
   // backward compat with older admin builds.
@@ -285,9 +291,12 @@ router.post('/checkout', async (c) => {
   }
 
   const written = await writeCheckout(c.env.DB, { userId, key, sessionId, platform: b.platform === 'app' ? 'app' : 'web', items, total,
-    deliveryFee: DELIVERY_FEE_UZS, payDeadline: Date.now() + PAY_WINDOW_MS,
+    deliveryFee: DELIVERY_FEE_UZS,
+    // Pay on arrival has no pay window: the timeout sweep (lib/prepay.ts) only touches 'p2p'.
+    payDeadline: paymentMethod === 'cod' ? null : Date.now() + PAY_WINDOW_MS,
     customerName, customerPhone, address, coordinates, comment, paymentMethod,
-    lat, lng, addressDetails, commission: DESIGNER_COMMISSION_PCT })
+    lat, lng, addressDetails, commission: DESIGNER_COMMISSION_PCT,
+    recipientName, recipientPhone, isGift, giftNote })
   if (!written.order) {
     return c.json({ ...await cartSnapshot(c.env.DB, userId), code: 'cart_changed', error: 'The cart changed. Review it and try again.' }, 409)
   }
@@ -308,6 +317,11 @@ router.post('/checkout', async (c) => {
         designJson: `Корзина: ${items.length} позиц., ${totalQty} шт.`,
         productName: `Заказ из корзины (${items.length})`,
         unverified: guest,
+        paymentMethod,
+        recipientName,
+        recipientPhone,
+        isGift,
+        giftNote,
       }),
     )
   }
