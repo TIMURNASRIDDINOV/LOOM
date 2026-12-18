@@ -72,19 +72,25 @@ share frozen at `markup × qty × (100 − commission) / 100`. Migration 0018.
 
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | `/api/payments/methods` | `{ cod, p2p, payme, click, uzum }` — which methods a new order may use. `cod` (pay on arrival, LOOM-389) is always `true`. `p2p` (card transfer) is `true` only when the Worker secrets `P2P_CARD_NUMBER` (16 digits) and `P2P_CARD_HOLDER` are set; without them checkout is closed. |
+| GET | `/api/payments/methods` | `{ cod, p2p, payme, click, uzum }` — which methods a new order may use. `cod` (pay on arrival, LOOM-389) is `true` only when the Worker variable `COD_ENABLED` is exactly `true` (unset = off; `npx wrangler secret put COD_ENABLED`, value `true`). `p2p` (card transfer) is `true` only when the Worker secrets `P2P_CARD_NUMBER` (16 digits) and `P2P_CARD_HOLDER` are set; without them checkout is closed. |
 | POST | `/api/payments/{payme,click,uzum}/webhook` | Provider callbacks; flip `orders.payment_status`. |
 
 #### Pay on arrival (`cod`, LOOM-389, migration 0035)
 
-Same value as the old cash orders. Totals and the 30 000 delivery come from the
+Same value as the old cash orders. New `cod` orders need `COD_ENABLED=true`
+(off by default; checkout answers 400 `payment_method_unavailable` and
+`/api/payments/methods` says `cod: false`). The flag only gates new orders:
+existing `cod` orders, staff `confirmed` and `cash_received` work with it off.
+An unconfirmed `cod` order (`status: new`) does not count as dashboard revenue. Totals and the 30 000 delivery come from the
 server as for `p2p`. No pay window (`payDeadline: null`), no card, no receipt:
 `/receipt` and `/paid` answer 409 `order_not_payable`. Staff call the customer
 and set `confirmed`; `producing` / `shipped` / `delivered` answer 409
 `order_not_confirmed` from `new` or `cancelled`. When the courier has the money,
 `POST /api/admin/orders/:id/payment {action: "cash_received"}` (orders.approve)
 sets `payment_status: paid` — only for `cod` orders that are `shipped` or
-`delivered`, else 409 `cash_not_allowed`; a repeat answers `{ already: true }`.
+`delivered` and `unpaid` or `failed` (never `refunded`), else 409
+`cash_not_allowed`; a repeat answers `{ already: true }`. It writes one
+`order_status_log` row (same old/new status, note `cash_received`).
 The staff Telegram message names the payment method, recipient and gift note.
 
 #### Prepayment by card transfer (`p2p`, PRD-216, migration 0030)
@@ -97,7 +103,7 @@ missing method and an unconfigured provider answer 400
 
 - `GET /api/cart` and every cart response: `{ items, total, delivery, payable, priceChanged }`. `total` is the items subtotal, `payable = total + delivery`.
 - Checkout response adds `deliveryFee` and `payDeadline` (epoch ms, 30 minutes after creation). `totalPrice` is the amount to transfer (items + delivery). `paymentUrl` is `null`: the site's order page is the payment screen.
-- Optional checkout fields (both methods, migration 0035): `recipientName` (≤ 120), `recipientPhone` (≤ 32) — blank means the buyer receives it; `isGift` (only literal `true` counts) and `giftNote` (≤ 300, kept only on a gift). Stored as `recipient_name`, `recipient_phone`, `is_gift`, `gift_note`.
+- Optional checkout fields (both methods, migration 0035): `recipientName` (≤ 120), `recipientPhone` (≤ 32) — blank means the buyer receives it; a non-blank `recipientPhone` that is not 7–20 digits, spaces, `()-` with an optional leading `+` answers 400 `recipient_phone_invalid`; `isGift` (only literal `true` counts) and `giftNote` (≤ 300, kept only on a gift). Stored as `recipient_name`, `recipient_phone`, `is_gift`, `gift_note`.
 - `orders.total_price` includes `orders.delivery_fee`. Designer shares are still computed from item prices only.
 
 | Method | Path | Description |

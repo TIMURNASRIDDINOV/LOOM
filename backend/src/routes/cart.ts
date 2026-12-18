@@ -209,6 +209,9 @@ router.post('/checkout', async (c) => {
   if (typeof b.customerPhone !== 'string' || !b.customerPhone.trim()) {
     return c.json({ error: 'customerPhone is required' }, 400)
   }
+  if (typeof b.recipientPhone === 'string' && b.recipientPhone.trim() && !/^\+?[\d\s()-]{7,20}$/.test(b.recipientPhone.trim())) {
+    return c.json({ error: 'recipientPhone is not a phone number', code: 'recipient_phone_invalid' }, 400)
+  }
 
   const sessionId = typeof b.sessionId === 'string' && /^[A-Za-z0-9_.:-]{1,64}$/.test(b.sessionId) ? b.sessionId : null
   if (!sessionId) return c.json({ error: 'A valid sessionId is required', code: 'session_id_required' }, 400)

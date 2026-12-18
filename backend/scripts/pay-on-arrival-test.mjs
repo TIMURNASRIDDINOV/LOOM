@@ -25,14 +25,15 @@ function token(id, role = 'user') {
 await build({ entryPoints: [join(root, 'src/index.ts')], outfile: join(scratch, 'worker.mjs'), bundle: true, format: 'esm', platform: 'browser', target: 'es2022' })
 
 const telegram = []
-const mf = new Miniflare({ modules: true, modulesRoot: scratch, scriptPath: join(scratch, 'worker.mjs'),
+const options = (cod) => ({ modules: true, modulesRoot: scratch, scriptPath: join(scratch, 'worker.mjs'),
   compatibilityDate: '2024-09-23', cf: false, d1Databases: ['DB'], r2Buckets: ['LOOM_UPLOADS', 'LOOM_MODELS'], kvNamespaces: ['RATE_LIMIT'],
   bindings: { JWT_SECRET: secret, ENVIRONMENT: 'test', TELEGRAM_BOT_TOKEN: 'test-token', TELEGRAM_CHAT_ID: STAFF_CHAT, BOT_USERNAME: '',
-    P2P_CARD_NUMBER: '8600 0000 0000 0000', P2P_CARD_HOLDER: 'TEST HOLDER' },
+    P2P_CARD_NUMBER: '8600 0000 0000 0000', P2P_CARD_HOLDER: 'TEST HOLDER', ...(cod ? { COD_ENABLED: 'true' } : {}) },
   outboundService: async (request) => {
     telegram.push(await request.json().catch(() => ({})))
     return Response.json({ ok: true, result: { message_id: telegram.length } })
   } })
+const mf = new Miniflare(options(true))
 
 let checks = 0
 const eq = (actual, expected, message) => { assert.deepEqual(actual, expected, message); checks++ }
@@ -123,6 +124,32 @@ try {
   eq((await pay(id)).already, true, 'repeat changes nothing')
   o = await row(id)
   eq([o.payment_status, o.pay_checked_by, typeof o.paid_at], ['paid', 1, 'number'])
+  const logs = async (lid) => (await db.prepare("SELECT old_status, new_status, changed_by, note FROM order_status_log WHERE order_id = ? AND note = 'cash_received'").bind(lid).all()).results
+  eq(await logs(id), [{ old_status: 'shipped', new_status: 'shipped', changed_by: 1, note: 'cash_received' }], 'one log row, none for the repeat')
+
+  // ── A refunded order never turns back into paid ──
+  await db.prepare("UPDATE orders SET payment_status = 'refunded' WHERE id = ?").bind(id).run()
+  eq((await pay(id, { status: 409 })).code, 'cash_not_allowed', 'refunded stays refunded')
+  eq([(await row(id)).payment_status, (await logs(id)).length], ['refunded', 1])
+  await db.prepare("UPDATE orders SET payment_status = 'paid' WHERE id = ?").bind(id).run()
+
+  // ── A recipient phone that is not a phone number is refused (user 2: the checkout rate limit is per user) ──
+  await addToBag()
+  for (const recipientPhone of ['abc', '12', '+998 90 <b>', '1'.repeat(25)]) {
+    eq((await call('POST', '/api/cart/checkout', { status: 400, headers: { ...user(2), 'Idempotency-Key': `bad-rec-${checks}` },
+      body: { ...buyer, paymentMethod: 'cod', recipientName: 'R', recipientPhone } })).code, 'recipient_phone_invalid')
+  }
+  eq(await orderCount(), 1)
+
+  // ── An unconfirmed cod order is not revenue; a confirmed one is ──
+  const revenue = async () => (await call('GET', '/api/admin/stats', { headers: admin(1) })).revenueLast30Days
+  const fresh = await call('POST', '/api/cart/checkout', { status: 201, headers: { ...user(1), 'Idempotency-Key': 'cod-second-01' },
+    body: { ...buyer, paymentMethod: 'cod' } })
+  await db.prepare('UPDATE orders SET created_at = ? WHERE id = ?').bind(Date.now(), id).run() // back inside the 30 days
+  const before = await revenue()
+  eq(before, 130000, 'only the confirmed cod order counts')
+  await call('PATCH', `/api/admin/orders/${fresh.id}/status`, { headers: admin(1), body: { status: 'confirmed' } })
+  eq(await revenue(), before + 130000)
 
   // ── Card prepay is unchanged: window, gate, and no cash_received ──
   await addToBag()
@@ -135,6 +162,18 @@ try {
   eq((await pay(card.id, { status: 409 })).code, 'cash_not_allowed')
   eq((await row(card.id)).payment_status, 'unpaid')
   await call('POST', `/api/admin/orders/${card.id}/payment`, { status: 400, headers: admin(1), body: { action: 'mark_paid' } })
+
+  // ── COD_ENABLED unset: no new cod orders; existing ones still go through ──
+  await mf.setOptions(options(false))
+  const off = await mf.getD1Database('DB')
+  eq((await off.prepare('SELECT COUNT(*) AS n FROM orders').first()).n, 3, 'orders survive the restart')
+  eq((await call('GET', '/api/payments/methods')).cod, false, 'flag off')
+  eq((await call('POST', '/api/cart/checkout', { status: 400, headers: { ...user(2), 'Idempotency-Key': 'cod-off-0001' },
+    body: { ...buyer, paymentMethod: 'cod' } })).code, 'payment_method_unavailable')
+  eq((await off.prepare('SELECT COUNT(*) AS n FROM orders').first()).n, 3, 'no order written')
+  await off.prepare('UPDATE orders SET proof_approved_at = 1 WHERE id = ?').bind(fresh.id).run()
+  for (const s of ['producing', 'shipped']) await call('PATCH', `/api/admin/orders/${fresh.id}/status`, { headers: admin(1), body: { status: s } })
+  eq(await pay(fresh.id), { ok: true, payment_status: 'paid', status: 'shipped' }, 'cash_received works with the flag off')
 
   console.log(`PASS: ${checks} pay-on-arrival checks`)
 } finally {

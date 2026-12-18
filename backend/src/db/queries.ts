@@ -764,8 +764,9 @@ export interface AdminStats {
 
 // The shop runs on Tashkent time (UTC+5, no DST): dashboard days start at its midnight.
 const TASHKENT_OFFSET_MS = 5 * 60 * 60 * 1000
-// A p2p order counts as money only once staff confirmed the transfer.
-const PAID_ORDER = "status != 'cancelled' AND (payment_method != 'p2p' OR payment_status = 'paid')"
+// A p2p order counts as money only once staff confirmed the transfer; a cod
+// order only once staff confirmed it by phone (status leaves 'new').
+const PAID_ORDER = "status != 'cancelled' AND (payment_method != 'p2p' OR payment_status = 'paid') AND NOT (payment_method = 'cod' AND status = 'new')"
 const AWAITING_PAYMENT = "payment_method = 'p2p' AND payment_status IN ('unpaid', 'failed')"
 // Customer accounts: users.role can be set to an admin role from the admin users page; those are not counted.
 const CUSTOMER = "status != 'deleted' AND role NOT IN ('admin', 'super_admin', 'owner')"

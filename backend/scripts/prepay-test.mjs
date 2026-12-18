@@ -33,7 +33,7 @@ const worker = (bindings) => new Miniflare({ modules: true, modulesRoot: scratch
     telegram.push(await request.json().catch(() => ({})))
     return Response.json({ ok: true, result: { message_id: telegram.length } })
   } })
-const mf = worker({ P2P_CARD_NUMBER: CARD, P2P_CARD_HOLDER: 'TEST HOLDER' })
+const mf = worker({ P2P_CARD_NUMBER: CARD, P2P_CARD_HOLDER: 'TEST HOLDER', COD_ENABLED: 'true' })
 const closed = worker({}) // no card secrets: checkout must be closed
 
 let checks = 0
@@ -96,7 +96,7 @@ try {
 
   // ── Payment methods: card transfer only, and only with the card secrets ──
   eq(await call('GET', '/api/payments/methods'), { cod: true, p2p: true, payme: false, click: false, uzum: false })
-  eq((await call('GET', '/api/payments/methods', { on: closed })).p2p, false)
+  eq(await call('GET', '/api/payments/methods', { on: closed }), { cod: false, p2p: false, payme: false, click: false, uzum: false }, 'COD_ENABLED unset: pay on arrival off')
   await call('POST', '/api/cart', { status: 201, headers: user(1), body: { productId: 1001, designJson: design }, on: closed })
   eq((await call('POST', '/api/cart/checkout', { status: 400, on: closed, headers: { ...user(1), 'Idempotency-Key': 'closed-0001' },
     body: { ...buyer, paymentMethod: 'p2p' } })).code, 'payment_method_unavailable')

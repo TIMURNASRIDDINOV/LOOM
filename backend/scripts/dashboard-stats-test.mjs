@@ -64,7 +64,7 @@ try {
   }
   // id, status, method, payment_status, total, created_at, lines [product, qty]
   const orders = [
-    [1, 'new', 'cod', 'unpaid', 100, T0, [[901, 1]]],                 // cash on delivery: staff acts now, counts as revenue
+    [1, 'new', 'cod', 'unpaid', 100, T0, [[901, 1]]],                 // pay on arrival: staff acts now; not revenue until confirmed
     [2, 'confirmed', 'p2p', 'paid', 200, T0, [[902, 3], [901, 1]]],   // paid transfer, two-line cart
     [3, 'new', 'p2p', 'unpaid', 400, T0, [[903, 5]]],                 // not paid yet
     [4, 'new', 'p2p', 'pending', 800, T0, [[901, 1]]],                // receipt uploaded, staff must confirm
@@ -88,7 +88,7 @@ try {
   await db.prepare("INSERT INTO page_visits (session_id,page,visited_at) VALUES ('yesterday','/',?),('today','/',?)").bind(tashMidnight - 60000, tashMidnight).run()
 
   const s = await get('/api/admin/stats')
-  assert.equal(s.revenueLast30Days, 100 + 200 + 6400 + 12800, 'revenue: non-p2p (paid or not) + paid p2p, no cancelled')
+  assert.equal(s.revenueLast30Days, 200 + 6400 + 12800, 'revenue: confirmed cod (paid or not) + paid p2p, no cancelled, no unconfirmed cod')
   assert.deepEqual(s.topProducts.map((p) => [p.product_id, p.count]), [[903, 6], [901, 4], [902, 3]], 'top products: order_items quantities + line-less orders once, cancelled left out')
   assert.equal(s.ordersLast7Days, 8, 'ordersLast7Days counts every order, cancelled included')
   assert.equal(s.ordersByStatus.new, 4)

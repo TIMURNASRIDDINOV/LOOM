@@ -41,6 +41,9 @@ export type Bindings = {
   //   wrangler secret put P2P_CARD_HOLDER   (name as the bank shows it)
   P2P_CARD_NUMBER?: string
   P2P_CARD_HOLDER?: string
+  // Pay on arrival for NEW orders (LOOM-389). Unset = off. Turn on with:
+  //   wrangler secret put COD_ENABLED   (value: true)
+  COD_ENABLED?: string
   // Online payment providers (optional; see lib/payments.ts for the secret names)
   PAYME_MERCHANT_ID?: string
   PAYME_KEY?: string

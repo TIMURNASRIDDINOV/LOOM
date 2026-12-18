@@ -458,11 +458,18 @@ admin.post('/orders/:id/payment', requireAdmin, requireCap('orders.approve'), as
   // Pay on arrival (LOOM-389): the courier took the money. Only for 'cod'
   // orders that are on their way or delivered; one conditional UPDATE, so a
   // repeat answers { already: true }.
+  // Only from unpaid/failed: a refunded order never turns back into paid.
   if (action === 'cash_received') {
-    const r = await c.env.DB.prepare(
-      `UPDATE orders SET payment_status = 'paid', paid_at = ?1, pay_checked_by = ?2, pay_checked_at = ?1, updated_at = ?1
-       WHERE id = ?3 AND payment_method = 'cod' AND payment_status != 'paid' AND status IN ('shipped','delivered')`,
-    ).bind(now, adminId, id).run()
+    const [r] = await c.env.DB.batch([
+      c.env.DB.prepare(
+        `UPDATE orders SET payment_status = 'paid', paid_at = ?1, pay_checked_by = ?2, pay_checked_at = ?1, updated_at = ?1
+         WHERE id = ?3 AND payment_method = 'cod' AND payment_status IN ('unpaid','failed') AND status IN ('shipped','delivered')`,
+      ).bind(now, adminId, id),
+      c.env.DB.prepare(
+        `INSERT INTO order_status_log (order_id, old_status, new_status, changed_by, changed_at, note)
+         SELECT id, status, status, ?, ?, 'cash_received' FROM orders WHERE id = ? AND changes() > 0`,
+      ).bind(adminId, now, id),
+    ])
     if (!r.meta.changes) {
       if (order.payment_method === 'cod' && order.payment_status === 'paid') return c.json({ ok: true, already: true, payment_status: 'paid', status: order.status })
       return c.json({ error: 'Отметить оплату курьеру можно только у заказа с оплатой при получении, когда он отправлен или доставлен.', code: 'cash_not_allowed' }, 409)

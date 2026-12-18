@@ -232,19 +232,32 @@
   }
 
   /* ── payment tiles ──────────────────────────────────────────── */
+  /* only methods the server offers get a tile */
   function renderPay() {
-    var soon = t('atl.soon', 'Tez orada');
     var m = pickMethod();
-    var off = function (k) { return !isOn(k); };
     $('co-pay').innerHTML =
-      opt('pay', 'p2p', t('atl.co.p2p', 'Kartaga o‘tkazma'), t('atl.co.p2pSub', 'LOOM kartasiga, buyurtmadan oldin to‘liq summa'), m === 'p2p', off('p2p'), off('p2p') ? soon : '') +
-      opt('pay', 'cod', t('atl.co.cod', 'Qabul qilganda to‘lov'), t('atl.co.codSub', 'Kuryerga naqd yoki karta orqali'), m === 'cod', off('cod'), off('cod') ? soon : '');
+      (isOn('p2p') ? opt('pay', 'p2p', t('atl.co.p2p', 'Kartaga o‘tkazma'), t('atl.co.p2pSub', 'LOOM kartasiga, buyurtmadan oldin to‘liq summa'), m === 'p2p') : '') +
+      (isOn('cod') ? opt('pay', 'cod', t('atl.co.cod', 'Qabul qilganda to‘lov'), t('atl.co.codSub', 'Kuryerga naqd yoki karta orqali'), m === 'cod') : '');
+    paintExtras();
     var cod = m === 'cod';
     $('co-pay-hint').textContent = cod
       ? t('atl.co.payHintCod', 'Chop etishdan oldin qo‘ng‘iroq qilib, buyurtmani tasdiqlaymiz. To‘lov — kuryerga, qabul qilganda.')
       : t('atl.co.payHint', 'Karta raqami va aniq summa keyingi sahifada chiqadi.');
     $('co-bar-sub').textContent = cod ? t('atl.onArrival', 'qabul qilganda to‘lov') : t('atl.prepaid', 'oldindan to‘lov');
     if (!placing) paintLabels();
+  }
+  /* recipient + gift: only a Worker that knows 'cod' (LOOM-389) stores them */
+  function paintExtras() {
+    var on = 'cod' in methods;
+    ['co-rec', 'co-gift'].forEach(function (id) {
+      var box = $(id + '-on');
+      box.closest('label').hidden = !on;
+      if (!on && box.checked) { box.checked = false; $(id).hidden = true; }
+    });
+  }
+  function recPhoneErr(msg) {
+    fieldErr('co-rec-phone-err', msg, $('co-rec-phone'));
+    $('co-rec-phone-box').classList.toggle('atl-inp-err', !!msg);
   }
   function choosePay(v) {
     if (!isOn(v)) return;
@@ -335,7 +348,7 @@
     var rec = $('co-rec-on').checked;
     var recName = $('co-rec-name').value.trim();
     fieldErr('co-rec-name-err', !rec || recName.length >= 2 ? null : t('atl.co.needRecName', 'Qabul qiluvchining ismini kiriting'), $('co-rec-name'));
-    fieldErr('co-rec-phone-err', !rec || phoneValid('co-rec-phone') ? null : t('co.needPhone', 'To‘g‘ri raqam kiriting'), $('co-rec-phone-box'));
+    recPhoneErr(!rec || phoneValid('co-rec-phone') ? null : t('co.needPhone', 'To‘g‘ri raqam kiriting'));
     if (rec && (recName.length < 2 || !phoneValid('co-rec-phone'))) ok = false;
     var addr = readAddress();
     if (addr) fieldErr('co-addr-err', null);
@@ -394,7 +407,7 @@
       renderPay();
       paintGate();
       if (!anyOn()) return;
-      if (method !== chosen) { banner(t('atl.co.methodOff', 'Bu to‘lov usuli hozir ishlamaydi. Sahifani yangilab, qayta urinib ko‘ring.')); return; }
+      if (chosen && method !== chosen) { banner(t('atl.co.methodOff', 'Bu to‘lov usuli hozir ishlamaydi. Sahifani yangilab, qayta urinib ko‘ring.')); return; }
     }
     if (!validate()) return;
     setSending(true);
@@ -468,6 +481,10 @@
       banner(t('atl.co.verifyBanner', 'Buyurtma uchun raqamni Telegram orqali tasdiqlang.'));
     } else if (code === 'payment_method_unavailable') {
       banner(t('atl.co.methodOff', 'Bu to‘lov usuli hozir ishlamaydi. Sahifani yangilab, qayta urinib ko‘ring.'));
+      fetchMethods().then(function () { renderPay(); paintGate(); });
+    } else if (code === 'recipient_phone_invalid') {
+      recPhoneErr(t('co.needPhone', 'To‘g‘ri raqam kiriting'));
+      $('co-rec-phone').focus();
     } else if (code === 'artwork_price_changed') {
       banner(data.artworkTitle
         ? t('artwork_price_changed_title', 'Dizayn narxi o‘zgardi: «{title}». Bu buyumni savatdan olib tashlab, qayta qo‘shing.')
@@ -527,7 +544,7 @@
       $(x[0]).addEventListener('change', function () {
         $(x[1]).hidden = !this.checked;
         if (this.checked) $(x[2]).focus();
-        else if (x[0] === 'co-rec-on') { fieldErr('co-rec-name-err', null, $('co-rec-name')); fieldErr('co-rec-phone-err', null, $('co-rec-phone-box')); }
+        else if (x[0] === 'co-rec-on') { fieldErr('co-rec-name-err', null, $('co-rec-name')); recPhoneErr(null); }
       });
     });
     $('co-rec-phone').addEventListener('input', function () { applyPhoneMask(this); });

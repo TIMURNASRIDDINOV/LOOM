@@ -25,6 +25,8 @@ export interface PaymentEnvVars {
   /** Card for the P2P transfer screen. Worker secrets only, never in the repo. */
   P2P_CARD_NUMBER?: string
   P2P_CARD_HOLDER?: string
+  /** 'true' opens pay on arrival for NEW orders. Unset = off; existing cod orders still work. */
+  COD_ENABLED?: string
   PAYME_MERCHANT_ID?: string
   PAYME_KEY?: string
   /** 'true' enables Payme for checkout and its webhook (go-live switch). */
@@ -50,10 +52,10 @@ export function p2pCard(env: PaymentEnvVars): { number: string; holder: string }
   return /^\d{16}$/.test(number) && holder ? { number, holder } : null
 }
 
-/** May a NEW order use this method? (secrets present; pay on arrival needs none) */
+/** May a NEW order use this method? (secrets present; pay on arrival needs COD_ENABLED=true) */
 export function providerConfigured(method: PaymentMethod, env: PaymentEnvVars): boolean {
   switch (method) {
-    case 'cod': return true
+    case 'cod': return env.COD_ENABLED === 'true'
     case 'p2p': return !!p2pCard(env)
     case 'payme': return !!(env.PAYME_MERCHANT_ID && env.PAYME_KEY && env.PAYME_LIVE === 'true')
     case 'click': return !!(env.CLICK_MERCHANT_ID && env.CLICK_SERVICE_ID && env.CLICK_SECRET)
