@@ -96,7 +96,7 @@
 
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/assets/atelye.css?v=13" />
+  <link rel="stylesheet" href="/assets/atelye.css?v=14" />
 
   <!-- Theme before first paint -->
   <script src="/assets/boot.js?v=11"></script>
@@ -161,6 +161,14 @@
     .hm-wel-b .atl-btn:not(.atl-btn-p) { height: 44px; box-shadow: none; color: var(--mut); font-size: 15px; }
     .hm-wel-b .atl-btn:not(.atl-btn-p):hover { background: none; color: var(--ink); }
     html.atl-onb-open { overflow: hidden; }
+    /* open order: small dark pill left of the floating cart (phone, canvas L101/L507, assets/home.js) */
+    .atl-ordbar { position: fixed; z-index: 30; left: 16px; bottom: calc(32px + var(--atl-sb)); max-width: calc(100% - 108px); height: 44px; padding: 0 12px 0 6px; border-radius: 22px; background: var(--ink); color: var(--page); display: inline-flex; align-items: center; gap: 8px; font: 700 13.5px var(--f); text-decoration: none; box-shadow: 0 8px 22px rgba(17, 20, 24, .28); }
+    .atl-ordbar-i { width: 32px; height: 32px; border-radius: 16px; background: var(--cta); color: var(--on-cta); display: grid; place-items: center; flex: none; }
+    .atl-ordbar-i .atl-ic { width: 18px; height: 18px; }
+    .atl-ordbar > span:not(.atl-ordbar-i) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .atl-ordbar:focus-visible { outline-offset: 3px; }
+    html.tma .atl-ordbar, html.atl-onb-open .atl-ordbar { display: none; }
+    @media (min-width: 900px) { .atl-ordbar { display: none; } }
 
     @media (min-width: 900px) {
       .hm-wel-dim { transition: none; }
@@ -484,15 +492,15 @@
   </div>
 
   <script src="/assets/config.js?v=11"></script>
-  <script src="/assets/i18n.js?v=78"></script>
+  <script src="/assets/i18n.js?v=79"></script>
   <script src="/assets/auth.js?v=7"></script>
   <script src="/assets/sheet-drag.js?v=1"></script>
   <script src="/assets/tma.js?v=7"></script>
   <script src="/assets/shell.js?v=9"></script>
   <script src="/assets/toast.js?v=2"></script>
   <script src="/assets/fav.js?v=3"></script>
-  <script src="/assets/cart.js?v=15"></script>
-  <script src="/assets/home.js?v=9"></script>
+  <script src="/assets/cart.js?v=16"></script>
+  <script src="/assets/home.js?v=10"></script>
   <script src="/assets/track.js?v=6"></script>
   <script src="/assets/analytics.js?v=5"></script>
 </body>

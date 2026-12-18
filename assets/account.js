@@ -274,7 +274,7 @@
       field('acc-first', T('atl.acc.name', 'Ism'), '<input class="atl-inp" id="acc-first" autocomplete="given-name" maxlength="60" value="' + esc(first) + '" required>') +
       field('acc-last', T('atl.acc.surname', 'Familiya'), '<input class="atl-inp" id="acc-last" autocomplete="family-name" maxlength="60" value="' + esc(last) + '">', { opt: 1 }) +
       '<p class="atl-hint">' + esc(T('atl.acc.nameHint')) + '</p>' +
-      '<button type="submit" class="atl-btn atl-btn-g atl-btn-w" data-tma-main>' + esc(T('atl.save', 'Saqlash')) + '</button>' +
+      '<button type="submit" class="atl-btn atl-btn-p atl-btn-w" data-tma-main>' + esc(T('atl.save', 'Saqlash')) + '</button>' +
     '</form>'
   }
 
@@ -484,13 +484,20 @@
     const rank = (o) => (owes(o) ? 0 : 1)
     const sorted = orders.slice().sort((a, b) => rank(a) - rank(b) || b.created_at - a.created_at)
     const t0 = Date.now()
+    const firstOpen = sorted.filter(isOpen)[0]
     const line = (o) => {
       const sub = owes(o) && o.pay_deadline
         ? fill(T('atl.orders.payWithin'), { min: Math.max(1, Math.ceil((o.pay_deadline - t0) / 60000)) })
         : when(o.created_at)
-      return '<a class="atl-row" href="order.html?id=' + encodeURIComponent(o.id) + '"><span class="atl-row-ico">' + ic('pkg', 1) + '</span>' +
-        '<span class="atl-row-tx" style="gap:4px"><b>#' + esc(o.id) + ' · ' + esc(sub) + '</b><span>' + pill(o) + '</span></span>' +
-        '<span class="atl-row-v atl-num">' + esc(som(o.total_price)) + '</span>' + ic('chev', 1) + '</a>'
+      const href = 'order.html?id=' + encodeURIComponent(o.id)
+      // Desktop action (canvas W110): track an open order, order a delivered one again.
+      const act = o.status === 'delivered'
+        ? '<button type="button" class="atl-btn atl-only-d" data-act="reorder" data-id="' + esc(o.id) + '">' + esc(T('atl.reorder.btn')) + '</button>'
+        : o.status === 'cancelled' ? ''
+          : '<a class="atl-btn atl-only-d' + (o === firstOpen ? ' atl-btn-p' : '') + '" href="' + href + '">' + esc(T(owes(o) ? 'atl.co.toPay' : 'atl.orders.trackBtn')) + '</a>'
+      return '<div class="atl-row atl-ord-r"><span class="atl-row-ico">' + ic('pkg', 1) + '</span>' +
+        '<span class="atl-row-tx" style="gap:4px"><a class="atl-ord-a" href="' + href + '"><b>#' + esc(o.id) + ' · ' + esc(sub) + '</b></a><span>' + pill(o) + '</span></span>' +
+        '<span class="atl-row-v atl-num">' + esc(som(o.total_price)) + '</span>' + act + ic('chev', 1) + '</div>'
     }
     const part = (key, list) => list.length
       ? '<section class="atl-grp"><h2>' + esc(T(key)) + '</h2><div class="atl-lst">' + list.map(line).join('') + '</div></section>' : ''
@@ -644,7 +651,11 @@
     const el = e.target.closest('[data-act], [data-lang], [data-theme], [data-notif], [data-size]')
     if (!el || !view.contains(el)) return
     const act = el.getAttribute('data-act')
-    if (el.hasAttribute('data-size')) {
+    if (act === 'reorder') {
+      if (el.getAttribute('aria-busy') === 'true' || !window.LOOM_CART || !window.LOOM_CART.reorder) return
+      el.setAttribute('aria-busy', 'true')
+      window.LOOM_CART.reorder(el.getAttribute('data-id')).catch(() => {}).then(() => el.removeAttribute('aria-busy'))
+    } else if (el.hasAttribute('data-size')) {
       const v = el.getAttribute('data-size')
       try { if (v) localStorage.setItem(SIZE_KEY, v); else localStorage.removeItem(SIZE_KEY) } catch (err) { /* private mode */ }
       render()

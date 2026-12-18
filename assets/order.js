@@ -241,16 +241,30 @@
         const min = Math.max(1, Math.ceil((o.pay_deadline - t0) / 60000))
         sub = fill(T('atl.orders.payWithin'), { min })
       }
-      return '<a class="atl-row" href="order.html?id=' + o.id + '">' + thumb(o.front_mockup_key) +
-        '<span class="atl-row-tx" style="gap:4px"><b>' + esc(num(o.id) + ' · ' + sub) + '</b><span>' + pill(o) + '</span>' +
+      return '<div class="atl-row atl-ord-r">' + thumb(o.front_mockup_key) +
+        '<span class="atl-row-tx" style="gap:4px"><a class="atl-ord-a" href="order.html?id=' + o.id + '"><b>' + esc(num(o.id) + ' · ' + sub) + '</b></a><span>' + pill(o) + '</span>' +
           (stage(o) >= 0 && stage(o) < 5 && !owes(o) ? bar(stage(o)) : '') + '</span>' +
-        '<span class="atl-row-v atl-num">' + esc(som(o.total_price)) + '</span>' + ic('chev', 's') + '</a>'
+        '<span class="atl-row-v atl-num">' + esc(som(o.total_price)) + '</span>' + rowAct(o, o === active[0]) + ic('chev', 's') + '</div>'
     }
     const grp = (key, list) => list.length
       ? '<section class="atl-grp"><h2>' + esc(T(key)) + '</h2><div class="atl-lst">' + list.map(row).join('') + '</div></section>' : ''
     main.innerHTML = '<h1 class="atl-t1 atl-only-d">' + esc(T('atl.orders.title')) + '</h1>' +
       grp('atl.orders.active', active) + grp('atl.orders.done', closed)
     done()
+  }
+
+  /* Desktop list action (canvas W110): track an open order, order a
+     delivered one again. The first open order gets the red button. */
+  function rowAct(o, first) {
+    if (o.status === 'delivered') return '<button type="button" class="atl-btn atl-only-d" data-act="reorder" data-id="' + o.id + '">' + esc(T('atl.reorder.btn')) + '</button>'
+    if (o.status === 'cancelled') return ''
+    return '<a class="atl-btn atl-only-d' + (first ? ' atl-btn-p' : '') + '" href="order.html?id=' + o.id + '">' + esc(T(owes(o) ? 'atl.co.toPay' : 'atl.orders.trackBtn')) + '</a>'
+  }
+  async function reorder(el, id) {
+    if (!window.LOOM_CART || !window.LOOM_CART.reorder) return
+    el.setAttribute('aria-disabled', 'true'); el.setAttribute('aria-busy', 'true')
+    try { await window.LOOM_CART.reorder(id) } catch (e) { toast(T('atl.reorder.none'), true) }
+    el.removeAttribute('aria-disabled'); el.removeAttribute('aria-busy')
   }
 
   /* ════ One order ══════════════════════════════════════════════ */
@@ -578,7 +592,7 @@
       '<h1 class="atl-t1">' + esc(T(cod ? 'atl.placed.codH1' : 'atl.placed.h1')) + '</h1>' +
       '<p class="atl-lead">' + fill(lead, { order: esc(num(o.id)), amount: esc(som(o.total_price)) }) + '</p>' +
       track(o) +
-      '<div class="atl-btns"><button type="button" class="atl-btn atl-btn-g" data-act="track" data-tma-main>' + esc(T('atl.placed.track')) + '</button>' +
+      '<div class="atl-btns"><button type="button" class="atl-btn atl-btn-p" data-act="track" data-tma-main>' + esc(T('atl.placed.track')) + '</button>' +
       '<a class="atl-btn" href="catalog.html">' + esc(T('atl.placed.backCatalog')) + '</a></div></div>'
   }
 
@@ -604,7 +618,8 @@
       row('cash', p2p ? T('atl.co.p2p') : T('atl.co.cod'), paySub) +
       row('tg', T('atl.od.question'), 'Telegram: @looom_design_bot', BOT) + '</div>'
     const beforeProduction = o.status === 'new' || o.status === 'confirmed'
-    const cancelBtn = beforeProduction ? '<a class="atl-btn atl-btn-w" href="' + BOT + '" target="_blank" rel="noopener">' + esc(T('atl.od.cancelWrite')) + '</a>' : ''
+    const cancelBtn = beforeProduction ? '<a class="atl-btn atl-btn-w" href="' + BOT + '" target="_blank" rel="noopener">' + esc(T('atl.od.cancelWrite')) + '</a>'
+      : o.status === 'delivered' ? '<button type="button" class="atl-btn atl-btn-p atl-btn-w" data-act="reorder" data-id="' + o.id + '">' + esc(T('atl.reorder.btn')) + '</button>' : ''
 
     const itemsSum = items.reduce((s, it) => s + (it.unit_price || 0) * (it.quantity || 1), 0)
     const delivery = o.delivery_fee || 0
@@ -641,6 +656,7 @@
     else if (act === 'remove') { if (S.file) URL.revokeObjectURL(S.file.url); S.file = null; S.upload = 'none'; S.uploadErr = ''; render() }
     else if (act === 'revive') { S.revive = true; S.view = 'pay'; render() }
     else if (act === 'track') { S.view = 'detail'; render() }
+    else if (act === 'reorder') reorder(el, el.getAttribute('data-id'))
   })
   main.addEventListener('change', (e) => {
     if (e.target && e.target.id === 'rcpt') onFile(e.target.files && e.target.files[0])
