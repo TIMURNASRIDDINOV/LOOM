@@ -13,6 +13,7 @@ import adminArtworkRoutes from './routes/admin-artworks'
 import adminInstagramRoutes from './routes/admin-instagram'
 import aiCutoutRoutes from './routes/ai-cutout'
 import cartRoutes from './routes/cart'
+import favouritesRoutes from './routes/favourites'
 import paymentsRoutes from './routes/payments'
 import filesRoutes from './routes/files'
 import userProfile from './routes/user-profile'
@@ -64,6 +65,7 @@ app.use('*', (c, next) => {
 // ─── Routes ───────────────────────────────────────────────────────────────────
 
 app.route('/api/cart', cartRoutes)            // GET/POST/PATCH/DELETE /api/cart, POST /api/cart/checkout
+app.route('/api/me/favourites', favouritesRoutes) // GET, PUT/DELETE /:type/:id (LOOM-388)
 app.route('/api/payments', paymentsRoutes)    // POST /api/payments/{payme,click,uzum}/webhook
 app.route('/api', publicRoutes)               // GET /api/products, uploads and order history
 app.route('/api/auth', authRoutes)            // POST /api/auth/register, /login, GET /api/auth/me, PATCH /profile etc.
