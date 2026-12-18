@@ -188,7 +188,8 @@
   }
   function stateBlock(o) {
     return '<div class="atl-empty atl-center">' +
-      '<span class="atl-cv">' + ic(o.icon || 'alert') + '</span>' +
+      (o.pic ? '<img class="atl-empty-pic" src="' + o.pic + '" alt="" width="180" height="170" decoding="async">'
+        : '<span class="atl-cv">' + ic(o.icon || 'alert') + '</span>') +
       '<h1 class="atl-t2">' + esc(o.title) + '</h1>' +
       '<p class="atl-lead">' + esc(o.lead) + '</p>' +
       '<div class="atl-btns" style="width:100%;max-width:420px">' + o.btns + '</div></div>'
@@ -220,10 +221,11 @@
     setTitle(T('atl.orders.title', 'Buyurtmalarim'))
     if (!orders.length) {
       main.innerHTML = stateBlock({
-        icon: 'bag',
+        pic: 'images/empty/orders.webp',
         title: T('atl.orders.empty'),
         lead: T('atl.orders.emptyLead'),
-        btns: '<a class="atl-btn atl-btn-p" href="configurator.html">' + esc(T('atl.nav.create', 'Dizayn yaratish')) + '</a>'
+        btns: '<a class="atl-btn atl-btn-p" href="catalog.html">' + esc(T('atl.cart.toCatalog', 'Katalogga o‘tish')) + '</a>' +
+          '<a class="atl-btn" href="configurator.html">' + esc(T('atl.nav.create', 'Dizayn yaratish')) + '</a>'
       })
       return done()
     }

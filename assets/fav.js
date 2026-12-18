@@ -8,7 +8,10 @@
      load(fresh)                     Promise<items | null | false>
                                      (null = signed out, false = failed)
      card(item)                      a favourites-list card for account.html
+     on(type, id)                    true when the item is saved
    }
+   Any button with data-fav="type:id" (the heart, or the cart line's
+   "Sevimlilarga") toggles the item and follows its aria-pressed.
    type: 'product' (a garment) or 'artwork' (a designer print).
 
    API: GET /api/me/favourites, PUT / DELETE /api/me/favourites/:type/:id
@@ -94,7 +97,7 @@
     return '<div class="atl-fw">' + html + heart(type, id, name) + '</div>';
   }
   function paint(only) {
-    [].forEach.call(document.querySelectorAll('.atl-fav'), function (b) {
+    [].forEach.call(document.querySelectorAll('[data-fav]'), function (b) {
       var k = b.getAttribute('data-fav');
       if (!only || only === k) b.setAttribute('aria-pressed', String(!!set[k]));
     });
@@ -162,7 +165,7 @@
     sync(k);
   }
   document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('.atl-fav');
+    var b = e.target.closest && e.target.closest('[data-fav]');
     if (!b) return;
     e.preventDefault();
     toggle(b);
@@ -202,5 +205,7 @@
     } catch (err) { /* private mode: the configurator just opens empty */ }
   });
 
-  window.LOOM_FAV = { wrap: wrap, heart: heart, load: load, card: card };
+  function on(type, id) { return !!set[type + ':' + id]; }
+
+  window.LOOM_FAV = { wrap: wrap, heart: heart, load: load, card: card, on: on };
 })();

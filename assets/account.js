@@ -345,14 +345,19 @@
   }
   /* Favourites (LOOM-388): cards from assets/fav.js; a heart tapped off
      here stays on the page (tap again to undo) until the next visit. */
+  /* Empty orders / favourites (canvas L603 / W110d, L606 / W110c):
+     the canvas picture, red Katalogga o‘tish, then Dizayn yaratish. */
+  function emptyBlock(pic, title, lead) {
+    return '<div class="atl-empty atl-center"><img class="atl-empty-pic" src="' + pic + '" alt="" width="180" height="170" decoding="async">' +
+      '<h2 class="atl-t2">' + esc(title) + '</h2>' + (lead ? '<p class="atl-lead">' + esc(lead) + '</p>' : '') +
+      '<div class="atl-btns atl-empty-btns"><a class="atl-btn atl-btn-p" href="catalog.html">' + esc(T('atl.cart.toCatalog', 'Katalogga o‘tish')) + '</a>' +
+      '<a class="atl-btn" href="configurator.html">' + esc(T('atl.nav.create', 'Dizayn yaratish')) + '</a></div></div>'
+  }
   function favouritesView() {
     if (favs === null || !window.LOOM_FAV) return '<span class="atl-skel" style="height:180px"></span>'
     if (favs === false) return '<p class="atl-lead">' + esc(errText()) + '</p>'
     if (!favs.length) {
-      return '<div class="atl-empty"><span class="atl-cv">' + ic('heart') + '</span>' +
-        '<h2 class="atl-t3">' + esc(T('atl.fav.none', 'Hozircha sevimlilar yo‘q')) + '</h2>' +
-        '<p class="atl-lead">' + esc(T('atl.fav.noneSub')) + '</p>' +
-        '<div class="atl-btns" style="width:100%;max-width:420px"><a class="atl-btn atl-btn-p" href="catalog.html">' + esc(T('atl.cart.toCatalog', 'Katalogga o‘tish')) + '</a></div></div>'
+      return emptyBlock('images/empty/favourites.webp', T('atl.fav.none', 'Sevimlilar hozircha bo‘sh'), T('atl.fav.noneSub'))
     }
     return '<div class="atl-pgrid atl-pgrid-r">' + favs.map(window.LOOM_FAV.card).join('') + '</div>'
   }
@@ -474,8 +479,7 @@
   function ordersView() {
     if (!orders) return '<span class="atl-skel" style="height:64px"></span><span class="atl-skel" style="height:64px"></span>'
     if (!orders.length) {
-      return '<p class="atl-lead">' + esc(T('atl.orders.emptyLead')) + '</p>' +
-        '<a class="atl-btn atl-btn-p atl-acc-fit" href="configurator.html">' + esc(T('atl.nav.create', 'Dizayn yaratish')) + '</a>'
+      return emptyBlock('images/empty/orders.webp', T('atl.orders.empty'), T('atl.orders.emptyLead'))
     }
     const rank = (o) => (owes(o) ? 0 : 1)
     const sorted = orders.slice().sort((a, b) => rank(a) - rank(b) || b.created_at - a.created_at)
