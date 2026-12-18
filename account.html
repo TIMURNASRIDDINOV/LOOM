@@ -15,7 +15,19 @@
   <style>
     /* account.html only (LOOM-323 phase 12): profile hub + settings sections. */
     .atl-acc-me { display: flex; gap: 14px; align-items: center; }
-    .atl-acc-me > div { min-width: 0; }
+    .atl-acc-me > div { min-width: 0; flex: 1; }
+    /* Hub (canvas L601) and edit (L613): Tahrirlash pill, red sign out, photo, phone box. */
+    .atl-acc-ed { flex: none; height: 40px; padding: 0 14px; }
+    .atl-acc-signout { align-self: center; color: var(--alert); text-decoration: none; }
+    .atl-acc-ph { display: flex; justify-content: center; }
+    .atl-acc-ph-b { display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer; border-radius: var(--r-panel); padding: 4px; }
+    .atl-acc-ph-b:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+    .atl-acc-ph-i { position: relative; }
+    .atl-acc-ava { width: 88px; height: 88px; font-size: 30px; }
+    .atl-acc-cam { position: absolute; right: -2px; bottom: -2px; width: 32px; height: 32px; border-radius: 50%; background: var(--ink); color: var(--surface); box-shadow: 0 0 0 3px var(--page); display: grid; place-items: center; }
+    .atl-acc-ph-t { font-size: 13.5px; font-weight: 600; color: var(--mut); }
+    .atl-acc-tel { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--r-panel); background: var(--surface2); }
+    .atl-acc-tel b { font-size: 16px; }
     .atl-acc-del { display: flex; flex-direction: column; gap: 12px; }
     .atl-acc-del ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
     .atl-acc-dg { color: var(--alert); box-shadow: inset 0 0 0 1.5px var(--alert); }
@@ -57,19 +69,21 @@
       main.atl-acc-wide { max-width: 1280px; }
       .atl-acc-d { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 64px; align-items: start; }
       .atl-acc-nav { display: flex; flex-direction: column; position: sticky; top: 96px; }
-      .atl-acc-who { display: flex; flex-direction: column; gap: 2px; padding-bottom: 18px; }
-      .atl-acc-who b { font: 700 20px/1.2 var(--f); font-stretch: 106%; }
-      .atl-acc-who span { font-size: 13.5px; color: var(--mut); }
-      .atl-acc-nav > a { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 0 12px; margin: 0 -12px; border-radius: var(--r-chip); box-shadow: 0 1px 0 var(--ln); font-size: 14px; font-weight: 500; text-decoration: none; transition: background var(--t-fast) var(--ease); }
-      .atl-acc-nav > a:hover { background: var(--surface2); }
+      .atl-acc-who { display: flex; gap: 12px; align-items: center; padding-bottom: 16px; margin-bottom: 8px; box-shadow: 0 1px 0 var(--ln); }
+      .atl-acc-who .atl-avatar { width: 48px; height: 48px; font-size: 16px; }
+      .atl-acc-who > span:not(.atl-avatar) { display: flex; flex-direction: column; min-width: 0; }
+      .atl-acc-who b { font: 700 16px/1.25 var(--f); }
+      .atl-acc-who .atl-num, .atl-acc-who .atl-warn { font-size: 13.5px; color: var(--mut); }
+      .atl-acc-who .atl-lnk { min-height: 32px; font-size: 13.5px; }
+      .atl-acc-who .atl-lnk[aria-current="page"] { font-weight: 800; }
+      .atl-acc-nav > a, .atl-acc-nav-out { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; margin: 0 -12px; border-radius: var(--r-btn); font-size: 15px; font-weight: 600; text-decoration: none; transition: background var(--t-fast) var(--ease); }
+      .atl-acc-nav > a > span:first-of-type { flex: 1; }
+      .atl-acc-nav > a:hover, .atl-acc-nav-out:hover { background: var(--surface2); }
+      .atl-acc-nav-out { margin-top: 8px; padding-top: 0; color: var(--mut); box-shadow: 0 -1px 0 var(--ln); border-radius: 0 0 var(--r-btn) var(--r-btn); }
       .atl-acc-nav > a[aria-current="page"] { background: var(--surface2); font-weight: 700; }
       .atl-acc-nav-v { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--mut); font-size: 13.5px; font-weight: 500; text-align: right; }
       .atl-acc-nav-v .atl-warn { font-size: 13.5px; }
       .atl-acc-bdg { position: static; }
-      .atl-acc-out { display: flex; flex-direction: column; align-items: flex-start; padding-top: 18px; }
-      .atl-acc-out .atl-lnk { font-size: 14px; }
-      .atl-acc-delk { color: var(--alert); }
-      .atl-acc-delk[aria-current="page"] { font-weight: 800; }
       .atl-acc-body { display: flex; flex-direction: column; gap: 20px; min-width: 0; max-width: 760px; }
       .atl-acc-body > #tab-designer { padding: 0; }
       .atl-acc-body .atl-btn-w, .atl-acc-fit { width: auto; align-self: flex-start; padding: 0 22px; }
@@ -190,7 +204,7 @@
 </main>
 
 <script src="assets/config.js?v=11"></script>
-<script src="assets/i18n.js?v=79"></script>
+<script src="assets/i18n.js?v=80"></script>
 <script src="assets/auth.js?v=7"></script>
 <script src="assets/sheet-drag.js?v=1"></script>
 <script src="assets/tma.js?v=7"></script>
@@ -205,6 +219,6 @@
 <script src="assets/analytics.js?v=5"></script>
 <script src="assets/address-picker.js?v=4"></script>
 <script src="assets/designer.js?v=2"></script>
-<script src="assets/account.js?v=18"></script>
+<script src="assets/account.js?v=19"></script>
 </body>
 </html>

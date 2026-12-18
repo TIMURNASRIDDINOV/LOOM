@@ -2,13 +2,16 @@
    LOOM — account (account.html), Atelye skin (PRD-216, LOOM-323).
 
    One page, hash-routed sections:
-     (none)          profile hub: orders, designs, account, settings, more
+     (none)          profile hub (canvas L601 / W110): header with
+                     Tahrirlash, then two groups and Akkauntdan chiqish
      #designs        garments from the user's orders (front mockups)
      #favourites     saved garments and prints (assets/fav.js, LOOM-388)
      #size           my size: kept on this device only (no account field)
-     #profile        first / last name (saved as users.name)
+     #profile        edit profile (L613/L614): photo, name, phone
      #phone          the number and its Telegram confirmation
      #addresses      the saved delivery address (checkout offers it)
+     #settings       Sozlamalar (L611): notifications, language, theme,
+                     then privacy, designer and account deletion rows
      #language       uz / ru / en, applied at once
      #theme          auto / light / dark
      #notifications  order status / offers switches (Telegram bot)
@@ -19,7 +22,9 @@
                      {scheduled}, POST /api/auth/account/restore).
      #designer       designer studio (static markup, assets/designer.js)
 
-   Signed out: the hub shows "Kiring" plus language, theme and help;
+   #language … #designer still open by hash (other pages link to them);
+   the hub reaches them through #settings.
+   Signed out: the hub shows "Kiring" plus size, help and settings;
    language and theme still work.
 ================================================================ */
 'use strict'
@@ -30,8 +35,10 @@
   if (!view) return
 
   const BOT = 'https://t.me/looom_design_bot'
-  const SECTIONS = ['orders', 'designs', 'favourites', 'size', 'profile', 'phone', 'addresses', 'language', 'theme', 'notifications', 'privacy', 'delete', 'designer']
-  const PUBLIC = ['language', 'theme', 'size']
+  const SECTIONS = ['orders', 'designs', 'favourites', 'size', 'profile', 'phone', 'addresses', 'settings', 'language', 'theme', 'notifications', 'privacy', 'delete', 'designer']
+  const PUBLIC = ['language', 'theme', 'size', 'settings']
+  /* Sections the hub no longer lists: they open from Sozlamalar (canvas L611). */
+  const UNDER_SETTINGS = ['language', 'theme', 'notifications', 'privacy', 'delete', 'designer']
   const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL']
   const SIZE_KEY = 'loom_my_size'
 
@@ -69,6 +76,8 @@
     shirt: 'M8 3l-5 3 2 5 3-1v11h8V10l3 1 2-5-5-3a4 4 0 01-8 0z',
     ruler: 'M3 16L16 3l5 5L8 21zM7 12l2 2M10 9l2 2M13 6l2 2',
     tg: 'M21 4L3 11l6 2 2 6 3-4 5 4z',
+    gear: 'M12 15a3 3 0 100-6 3 3 0 000 6zM19 12l2-1-1-3-2 .2-1.3-1.3L17 5l-3-1-1 2h-2L10 4 7 5l.3 2L6 8.2 4 8l-1 3 2 1-2 1 1 3 2-.2 1.3 1.3L7 19l3 1 1-2h2l1 2 3-1-.3-2 1.3-1.3 2 .2 1-3z',
+    camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 16a3 3 0 100-6 3 3 0 000 6z',
     heart: 'M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0112 7.3a4.3 4.3 0 017.5 2.5C19.5 15.4 12 20 12 20z'
   }
   const ic = (n, s) => '<svg class="atl-ic' + (s ? ' atl-ic-s' : '') + '" viewBox="0 0 24 24" aria-hidden="true"><path d="' + P[n] + '"/></svg>'
@@ -185,9 +194,10 @@
     designs: ['atl.cat.ownMine', 'Mening dizaynlarim'],
     favourites: ['atl.nav.favs', 'Sevimlilar'],
     size: ['atl.acc.size', 'Mening o‘lchamim'],
-    profile: ['atl.acc.profile', 'Profil'],
+    profile: ['atl.acc.editTitle', 'Profilni tahrirlash'],
     phone: ['atl.acc.phone', 'Telefon raqami'],
     addresses: ['atl.acc.addresses', 'Manzillar'],
+    settings: ['atl.acc.settings', 'Sozlamalar'],
     language: ['atl.acc.lang', 'Til'],
     theme: ['atl.acc.theme', 'Mavzu'],
     notifications: ['atl.acc.notifications', 'Bildirishnomalar'],
@@ -203,9 +213,25 @@
     document.title = title + ' — LOOM'
     if (!sec) return ''
     // Desktop has no top bar: a link back to the hub above the title.
-    return '<div class="atl-only-d"><a class="atl-lnk" href="account.html" data-act="hub">' + ic('back', 1) + esc(T('atl.nav.profile', 'Profil')) + '</a></div>' +
+    const up = UNDER_SETTINGS.indexOf(sec) !== -1
+      ? '<a class="atl-lnk" href="#settings">' + ic('back', 1) + esc(T('atl.acc.settings', 'Sozlamalar')) + '</a>'
+      : '<a class="atl-lnk" href="account.html" data-act="hub">' + ic('back', 1) + esc(T('atl.nav.profile', 'Profil')) + '</a>'
+    return '<div class="atl-only-d">' + up + '</div>' +
       '<h1 class="atl-t1 atl-only-d">' + esc(title) + '</h1>'
   }
+
+  /* Avatar: the photo, else initials, else a person icon. */
+  function avatar(cls) {
+    const name = displayName()
+    const initials = name ? name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() : ''
+    return user.avatar_url
+      ? '<span class="atl-avatar' + (cls || '') + '"><img src="' + esc(user.avatar_url) + '" alt=""></span>'
+      : '<span class="atl-avatar' + (cls || '') + '" aria-hidden="true">' + (initials ? esc(initials) : ic('user')) + '</span>'
+  }
+  const panel = (rows) => '<div class="atl-panel atl-lst">' + rows + '</div>'
+  const outBtn = () => '<button type="button" class="atl-lnk atl-acc-signout" data-act="logout">' + esc(T('atl.acc.signOut', 'Akkauntdan chiqish')) + '</button>'
+  /* A guest-checkout account has no confirmed number: offer the Telegram sign-in. */
+  const verifyHref = (back) => 'login.html?next=' + encodeURIComponent(back)
 
   function hub() {
     if (!user) {
@@ -215,16 +241,11 @@
           '<p class="atl-lead">' + esc(T('atl.acc.signInLead')) + '</p>' +
           '<div class="atl-btns" style="width:100%;max-width:420px"><a class="atl-btn atl-btn-p" href="login.html?next=account.html">' + ic('tg', 1) + esc(T('atl.acc.signInBtn', 'Kirish')) + '</a></div>' +
         '</div>' +
-        '<div class="atl-lst">' + appRows(false) + row({ i: 'ruler', b: T('atl.acc.size', 'Mening o‘lchamim'), v: mySize(), href: '#size' }) +
-          row({ i: 'help', b: T('atl.nav.help', 'Yordam'), href: 'help.html' }) + supportRow() + '</div>'
+        panel(row({ i: 'ruler', b: T('atl.acc.size', 'Mening o‘lchamim'), v: mySize(), href: '#size' }) +
+          row({ i: 'help', b: T('atl.nav.help', 'Yordam'), href: 'help.html' }) +
+          row({ i: 'gear', b: T('atl.acc.settings', 'Sozlamalar'), href: '#settings' }))
     }
     const name = displayName()
-    const initials = name ? name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() : ''
-    const avatar = user.avatar_url
-      ? '<span class="atl-avatar"><img src="' + esc(user.avatar_url) + '" alt=""></span>'
-      : '<span class="atl-avatar" aria-hidden="true">' + (initials ? esc(initials) : ic('user')) + '</span>'
-    const sub = [user.phone ? fmtPhone(user.phone, true) : '', user.phone_verified ? T('atl.acc.viaTg', 'Telegram orqali') : ''].filter(Boolean).join(' · ')
-
     let ordersSub = ''
     if (orders) {
       const unpaid = orders.filter((o) => o.payment_method === 'p2p' && o.status === 'new' && (o.payment_status === 'unpaid' || o.payment_status === 'failed')).length
@@ -237,45 +258,59 @@
           esc(fill(T('atl.acc.delScheduled'), { orders: orderList() || '—' })) + '</span>' +
           '<a class="atl-btn" href="#delete">' + esc(T('atl.acc.delUndo', 'O‘chirishni bekor qilish')) + '</a></div></div>'
       : ''
-    return '<div class="atl-acc-me">' + avatar + '<div><h1 class="atl-t2">' + esc(name || T('atl.nav.profile', 'Profil')) + '</h1>' +
-        (sub ? '<p class="atl-sm atl-num">' + esc(sub) + '</p>' : '') + '</div></div>' +
+    // Canvas L601: one header (avatar, name, phone, Tahrirlash), two groups, sign out.
+    return '<div class="atl-acc-me">' + avatar() + '<div><h1 class="atl-t2">' + esc(name || T('atl.nav.profile', 'Profil')) + '</h1>' +
+        (user.phone_verified ? '<p class="atl-sm atl-num">' + esc(fmtPhone(user.phone)) + '</p>'
+          : '<p class="atl-sm"><a class="atl-warn" href="' + verifyHref('account.html') + '">' + esc(T('atl.acc.unverified', 'Tasdiqlanmagan')) + '</a></p>') +
+        '</div><a class="atl-btn atl-acc-ed" href="#profile">' + esc(T('atl.acc.edit', 'Tahrirlash')) + '</a></div>' +
       scheduled +
-      grp(T('atl.acc.grpOrders', 'Buyurtmalar'), row({ i: 'pkg', b: T('atl.orders.title', 'Buyurtmalarim'), s: ordersSub, href: 'order.html' }) +
+      panel(row({ i: 'pkg', b: T('atl.acc.ordersHist', 'Buyurtmalar tarixi'), s: ordersSub, href: 'order.html' }) +
+        row({ i: 'heart', b: T('atl.nav.favs', 'Sevimlilar'), v: favs && favs.length ? String(favs.length) : '', href: '#favourites' }) +
         row({ i: 'shirt', b: T('atl.cat.ownMine', 'Mening dizaynlarim'), v: orders && designs().length ? String(designs().length) : '', href: '#designs' }) +
-        row({ i: 'heart', b: T('atl.nav.favs', 'Sevimlilar'), v: favs && favs.length ? String(favs.length) : '', href: '#favourites' })) +
-      grp(T('atl.acc.grpAccount', 'Akkaunt'),
-        row({ i: 'user', b: T('atl.acc.profile', 'Profil'), s: T('atl.acc.profileSub', 'Ism va familiya'), href: '#profile' }) +
-        row({ i: 'phone', b: T('atl.acc.phone', 'Telefon raqami'), v: user.phone_verified ? T('atl.verified', 'Tasdiqlangan') : '', href: '#phone' }) +
-        row({ i: 'pin', b: T('atl.acc.addresses', 'Manzillar'), v: p ? fill(T('atl.acc.addrCount', '{n} ta'), { n: 1 }) : '', href: '#addresses' }) +
-        row({ i: 'ruler', b: T('atl.acc.size', 'Mening o‘lchamim'), v: mySize(), href: '#size' })) +
-      grp(T('atl.acc.grpApp', 'Ilova'), appRows(true)) +
-      grp(T('atl.acc.grpOther', 'Boshqa'),
-        row({ i: 'store', b: user.is_designer ? T('dz.studioTitle', 'Dizayner kabineti') : T('atl.acc.becomeDesigner', 'Dizayner bo‘lish'), s: user.is_designer ? '' : T('atl.acc.becomeSub'), href: '#designer' }) +
-        row({ i: 'help', b: T('atl.nav.help', 'Yordam'), href: 'help.html' }) + supportRow() +
-        row({ i: 'logout', b: T('atl.acc.logout', 'Chiqish'), act: 'logout' })) +
-      '<div class="atl-lst">' + row({ i: 'trash', b: T('atl.acc.delete', 'Akkauntni o‘chirish'), dg: 1, href: '#delete' }) + '</div>'
+        row({ i: 'ruler', b: T('atl.acc.size', 'Mening o‘lchamim'), v: mySize() || '—', href: '#size' }) +
+        row({ i: 'help', b: T('atl.nav.help', 'Yordam'), href: 'help.html' })) +
+      panel(row({ i: 'pin', b: T('atl.acc.addresses', 'Manzillar'), v: p ? (p.label || fill(T('atl.acc.addrCount', '{n} ta'), { n: 1 })) : '', href: '#addresses' }) +
+        row({ i: 'gear', b: T('atl.acc.settings', 'Sozlamalar'), href: '#settings' })) +
+      outBtn()
   }
-  function appRows(full) {
-    const L = { uz: 'O‘zbekcha', ru: 'Русский', en: 'English' }
-    const th = themeNow()
-    return row({ i: 'globe', b: T('atl.acc.lang', 'Til'), v: L[I() ? I().getLang() : 'uz'], href: '#language' }) +
-      row({ i: 'sun', b: T('atl.acc.theme', 'Mavzu'), v: T('atl.theme.' + th), href: '#theme' }) +
-      (full
-        ? row({ i: 'bell', b: T('atl.acc.notifications', 'Bildirishnomalar'), v: 'Telegram', href: '#notifications' }) +
-          row({ i: 'shield', b: T('atl.acc.privacy', 'Maxfiylik'), href: '#privacy' })
+
+  /* Sozlamalar (canvas L611): notifications and language as there; theme,
+     privacy, designer and account deletion moved here from the old hub. */
+  function settings() {
+    return (user ? grp(T('atl.acc.notifications', 'Bildirishnomalar'), notifications()) : '') +
+      grp(T('atl.acc.lang', 'Til'), language()) +
+      grp(T('atl.acc.theme', 'Mavzu'), theme()) +
+      (user
+        ? grp(T('atl.acc.grpOther', 'Boshqa'), panel(
+            row({ i: 'shield', b: T('atl.acc.privacy', 'Maxfiylik'), href: '#privacy' }) +
+            row({ i: 'store', b: user.is_designer ? T('dz.studioTitle', 'Dizayner kabineti') : T('atl.acc.becomeDesigner', 'Dizayner bo‘lish'), s: user.is_designer ? '' : T('atl.acc.becomeSub'), href: '#designer' }) +
+            row({ i: 'trash', b: T('atl.acc.delete', 'Akkauntni o‘chirish'), dg: 1, href: '#delete' })))
         : '')
   }
 
+  /* Profilni tahrirlash (canvas L613, error L614). */
   function profile() {
     const parts = user.name ? user.name.trim().split(/\s+/) : [user.first_name || '', user.last_name || '']
     const first = parts[0] || ''
     const last = parts.slice(1).join(' ')
-    return '<form class="atl-form" id="acc-profile-form" novalidate>' +
-      field('acc-first', T('atl.acc.name', 'Ism'), '<input class="atl-inp" id="acc-first" autocomplete="given-name" maxlength="60" value="' + esc(first) + '" required>') +
-      field('acc-last', T('atl.acc.surname', 'Familiya'), '<input class="atl-inp" id="acc-last" autocomplete="family-name" maxlength="60" value="' + esc(last) + '">', { opt: 1 }) +
-      '<p class="atl-hint">' + esc(T('atl.acc.nameHint')) + '</p>' +
-      '<button type="submit" class="atl-btn atl-btn-p atl-btn-w" data-tma-main>' + esc(T('atl.save', 'Saqlash')) + '</button>' +
-    '</form>'
+    const telBox = (pill) => '<div class="atl-acc-tel"><span class="atl-row-tx"><i>' + esc(T('atl.acc.phone', 'Telefon raqami')) + '</i>' +
+      '<b class="atl-num">' + esc(user.phone ? fmtPhone(user.phone) : '—') + '</b></span>' + pill + '</div>'
+    const tel = user.phone_verified
+      ? telBox('<span class="atl-pill atl-pill-ok">' + esc(T('atl.verified', 'Tasdiqlangan')) + '</span>') +
+        // No self-service number change yet (needs.md, phase 12): the bot does it.
+        '<p class="atl-hint">' + esc(T('atl.acc.phoneChange')) + '</p>'
+      : telBox('<span class="atl-pill atl-pill-no">' + esc(T('atl.acc.unverified', 'Tasdiqlanmagan')) + '</span>') +
+        '<a class="atl-btn atl-btn-w" href="' + verifyHref('account.html#profile') + '">' + ic('tg', 1) + esc(T('atl.co.verifyBtn', 'Telegram orqali tasdiqlash')) + '</a>'
+    return '<div class="atl-acc-ph"><label class="atl-acc-ph-b"><span class="atl-acc-ph-i">' + avatar(' atl-acc-ava') +
+        '<span class="atl-acc-cam" aria-hidden="true">' + ic('camera', 1) + '</span></span>' +
+        '<input type="file" id="acc-photo" accept="image/png,image/jpeg,image/webp" class="atl-sr">' +
+        '<span class="atl-acc-ph-t">' + esc(T('atl.acc.photo', 'Rasmni almashtirish')) + '</span></label></div>' +
+      '<form class="atl-form" id="acc-profile-form" novalidate>' +
+        field('acc-first', T('atl.acc.name', 'Ism'), '<input class="atl-inp" id="acc-first" autocomplete="given-name" maxlength="60" value="' + esc(first) + '" required>') +
+        field('acc-last', T('atl.acc.surname', 'Familiya'), '<input class="atl-inp" id="acc-last" autocomplete="family-name" maxlength="60" value="' + esc(last) + '">', { opt: 1 }) +
+        tel +
+        '<button type="submit" class="atl-btn atl-btn-p atl-btn-w" data-tma-main' + (first ? '' : ' disabled') + '>' + esc(T('atl.save', 'Saqlash')) + '</button>' +
+      '</form>' + outBtn()
   }
 
   function phone() {
@@ -323,8 +358,6 @@
         '<button type="button" class="atl-btn atl-btn-w" data-act="addr-cancel">' + esc(T('atl.cancel', 'Bekor qilish')) + '</button>' +
       '</form>'
   }
-
-  const supportRow = () => row({ i: 'tg', b: T('atl.acc.support', 'Telegramda yordam'), s: '@looom_design_bot', href: BOT, attrs: ' rel="noopener"' })
 
   function sizeView() {
     const now = mySize()
@@ -504,35 +537,28 @@
     return part('atl.orders.active', sorted.filter(isOpen)) + part('atl.orders.done', sorted.filter((o) => !isOpen(o)))
   }
 
-  /** Desktop side list: label left, what is set right, the open one marked. */
+  /** Desktop side list (canvas W110): who, 7 items, sign out. */
   function sideNav(sec) {
-    const L = { uz: 'O‘zbekcha', ru: 'Русский', en: 'English' }
-    const p = preset()
     const unpaid = (orders || []).filter(owes).length
+    const cur = UNDER_SETTINGS.indexOf(sec) !== -1 ? 'settings' : sec
     const items = [
-      ['orders', T('atl.orders.title', 'Buyurtmalarim'), unpaid ? '<span class="atl-bdg atl-acc-bdg">' + unpaid + '</span>' : ''],
-      ['designs', T('atl.cat.ownMine', 'Mening dizaynlarim'), orders && designs().length ? String(designs().length) : ''],
-      ['favourites', T('atl.nav.favs', 'Sevimlilar'), favs && favs.length ? String(favs.length) : ''],
-      ['profile', T('atl.acc.profile', 'Profil'), esc(displayName())],
-      ['phone', T('atl.acc.phone', 'Telefon raqami'), user.phone_verified ? esc(fmtPhone(user.phone)) : '<span class="atl-warn">' + esc(T('atl.acc.unverified', 'Tasdiqlanmagan')) + '</span>'],
-      ['addresses', T('atl.acc.addresses', 'Manzillar'), p ? esc(p.label || T('atl.co.addr', 'Manzil')) : '—'],
-      ['size', T('atl.acc.size', 'Mening o‘lchamim'), mySize() || '—'],
-      ['language', T('atl.acc.lang', 'Til'), esc(L[I() ? I().getLang() : 'uz'])],
-      ['theme', T('atl.acc.theme', 'Mavzu'), esc(T('atl.theme.' + themeNow()))],
-      ['notifications', T('atl.acc.notifications', 'Bildirishnomalar'), 'Telegram'],
-      ['privacy', T('atl.acc.privacy', 'Maxfiylik'), ''],
-      ['designer', user.is_designer ? T('dz.studioTitle', 'Dizayner kabineti') : T('atl.acc.becomeDesigner', 'Dizayner bo‘lish'), '']
+      ['orders', 'pkg', T('atl.acc.grpOrders', 'Buyurtmalar'), unpaid ? '<span class="atl-bdg atl-acc-bdg">' + unpaid + '</span>' : ''],
+      ['favourites', 'heart', T('atl.nav.favs', 'Sevimlilar'), favs && favs.length ? String(favs.length) : ''],
+      ['designs', 'shirt', T('atl.cat.ownMine', 'Mening dizaynlarim'), orders && designs().length ? String(designs().length) : ''],
+      ['size', 'ruler', T('atl.acc.size', 'Mening o‘lchamim'), mySize() || '—'],
+      ['addresses', 'pin', T('atl.acc.addresses', 'Manzillar'), ''],
+      ['settings', 'gear', T('atl.acc.settings', 'Sozlamalar'), ''],
+      ['help.html', 'help', T('atl.nav.help', 'Yordam'), '']
     ]
-    const sub = [user.phone ? fmtPhone(user.phone) : '', user.phone_verified ? T('atl.acc.viaTg', 'Telegram orqali') : ''].filter(Boolean).join(' · ')
+    const tel = user.phone_verified ? '<span class="atl-num">' + esc(fmtPhone(user.phone)) + '</span>'
+      : '<a class="atl-warn" href="' + verifyHref('account.html#profile') + '">' + esc(T('atl.acc.unverified', 'Tasdiqlanmagan')) + '</a>'
     return '<nav class="atl-acc-nav" aria-label="' + esc(T('atl.nav.profile', 'Profil')) + '">' +
-      '<div class="atl-acc-who"><b>' + esc(displayName() || T('atl.nav.profile', 'Profil')) + '</b>' + (sub ? '<span class="atl-num">' + esc(sub) + '</span>' : '') + '</div>' +
-      items.map((it) => '<a href="#' + it[0] + '"' + (sec === it[0] ? ' aria-current="page"' : '') + '><span>' + esc(it[1]) + '</span>' +
-        '<span class="atl-acc-nav-v">' + it[2] + ic('chev', 1) + '</span></a>').join('') +
-      '<div class="atl-acc-out">' +
-        '<button type="button" class="atl-lnk" data-act="logout">' + esc(T('atl.acc.logout', 'Chiqish')) + '</button>' +
-        '<a class="atl-lnk" href="' + BOT + '" rel="noopener">' + esc(T('atl.acc.support', 'Telegramda yordam')) + '</a>' +
-        '<a class="atl-lnk atl-acc-delk" href="#delete"' + (sec === 'delete' ? ' aria-current="page"' : '') + '>' + esc(T('atl.acc.delete', 'Akkauntni o‘chirish')) + '</a>' +
-      '</div></nav>'
+      '<div class="atl-acc-who">' + avatar() + '<span><b>' + esc(displayName() || T('atl.nav.profile', 'Profil')) + '</b>' + tel +
+        '<a class="atl-lnk" href="#profile"' + (sec === 'profile' || sec === 'phone' ? ' aria-current="page"' : '') + '>' + esc(T('atl.acc.edit', 'Tahrirlash')) + '</a></span></div>' +
+      items.map((it) => '<a href="' + (it[0].indexOf('.') === -1 ? '#' + it[0] : it[0]) + '"' + (cur === it[0] ? ' aria-current="page"' : '') + '>' + ic(it[1], 1) +
+        '<span>' + esc(it[2]) + '</span><span class="atl-acc-nav-v">' + it[3] + '</span></a>').join('') +
+      '<button type="button" class="atl-acc-nav-out" data-act="logout">' + ic('logout', 1) + '<span>' + esc(T('atl.acc.signOut', 'Akkauntdan chiqish')) + '</span></button>' +
+      '</nav>'
   }
   function scheduledBanner() {
     if (!user || !user.delete_requested_at) return ''
@@ -541,7 +567,7 @@
       '<span class="atl-btns"><button type="button" class="atl-btn atl-acc-light" data-act="del-undo">' + esc(T('atl.acc.delUndo', 'O‘chirishni bekor qilish')) + '</button></span></div></div>'
   }
 
-  const RENDER = { orders: ordersView, designs: designsView, favourites: favouritesView, size: sizeView, profile, phone, addresses, language, theme, notifications, privacy, delete: del, designer: () => '' }
+  const RENDER = { orders: ordersView, designs: designsView, favourites: favouritesView, size: sizeView, profile, phone, addresses, settings, language, theme, notifications, privacy, delete: del, designer: () => '' }
 
   function render() {
     let sec = section()
@@ -621,7 +647,7 @@
     if (form.id === 'acc-profile-form') {
       const first = document.getElementById('acc-first').value.trim()
       const last = document.getElementById('acc-last').value.trim()
-      if (!first) return fieldErr('acc-first', T('co.needName', 'Ismingizni kiriting'))
+      if (!first) return fieldErr('acc-first', T('atl.acc.needName', 'Ismni kiriting'))
       fieldErr('acc-first', null)
       guard(btn, async () => {
         await patch({ name: [first, last].filter(Boolean).join(' ') })
@@ -645,6 +671,41 @@
         toast(T('atl.saved', 'Saqlandi!'))
       })
     }
+  })
+
+  /* L614: an empty first name shows the error at once and greys Saqlash. */
+  view.addEventListener('input', (e) => {
+    if (e.target.id !== 'acc-first') return
+    const empty = !e.target.value.trim()
+    fieldErr('acc-first', empty ? T('atl.acc.needName', 'Ismni kiriting') : null)
+    const btn = document.querySelector('#acc-profile-form [type="submit"]')
+    if (btn) btn.disabled = empty
+  })
+  /* Rasmni almashtirish: POST /api/auth/avatar (PNG, JPG or WebP, 2 MB). */
+  view.addEventListener('change', (e) => {
+    if (e.target.id !== 'acc-photo') return
+    const f = e.target.files && e.target.files[0]
+    e.target.value = ''
+    if (!f) return
+    if (f.size > 2 * 1024 * 1024 || !/^image\/(png|jpeg|webp)$/.test(f.type)) return toast(T('atl.acc.photoErr'), true)
+    guard(null, async () => {
+      const fd = new FormData()
+      fd.append('avatar', f)
+      const tok = window.LOOM_AUTH && window.LOOM_AUTH.getToken()
+      const res = await fetch(API() + '/api/auth/avatar', { method: 'POST', headers: tok ? { Authorization: 'Bearer ' + tok } : {}, credentials: 'include', body: fd })
+      if (res.status === 400) return toast(T('atl.acc.photoErr'), true)
+      if (!res.ok) throw new Error('HTTP ' + res.status)
+      const data = await res.json()
+      user.avatar_url = data.avatar_url
+      user.avatar_key = data.avatar_key
+      cacheUser()
+      // keep what was typed in the name fields
+      const keep = ['acc-first', 'acc-last'].map((id) => { const el = document.getElementById(id); return el ? el.value : null })
+      render()
+      ;['acc-first', 'acc-last'].forEach((id, i) => { const el = document.getElementById(id); if (el && keep[i] != null) el.value = keep[i] })
+      if (window.LOOM_SHELL && window.LOOM_SHELL.repaintMe) window.LOOM_SHELL.repaintMe()
+      toast(T('atl.saved', 'Saqlandi!'))
+    })
   })
 
   view.addEventListener('click', (e) => {
@@ -759,7 +820,7 @@
     window.scrollTo(0, 0)
   })
   window.addEventListener('loom:langchange', () => { if (!picker) render() })
-  window.addEventListener('loom:themechange', () => { if (section() === 'theme' || !section()) render() })
+  window.addEventListener('loom:themechange', () => { if (section() === 'theme' || section() === 'settings') render() })
 
   /* ── boot ────────────────────────────────────────────────────── */
   async function boot() {
