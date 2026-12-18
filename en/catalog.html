@@ -32,7 +32,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/assets/atelye.css?v=9" />
+  <link rel="stylesheet" href="/assets/atelye.css?v=11" />
   <style>
     /* Catalog only (canvas L201–L205 phone, W102a/W102 desktop). Shared
        components and the big product card (.atl-pgrid-r) are in assets/atelye.css. */
@@ -218,8 +218,8 @@
           <a class="ct-tile" href="/market.html" style="--tb:#e8f1ff"><img class="ct-tile-img" src="/images/home/hero-khabib-tee-v1.webp" alt="" loading="lazy" decoding="async"><b class="ct-tile-t" data-i18n="atl.cat.ownTpl">Ready designs</b></a>
           <!-- TODO(redesign templates PR): couple templates; the configurator until then. -->
           <a class="ct-tile ct-h" href="/configurator.html" style="--tb:#fff1ef"><img class="ct-tile-img" src="/images/catalog/pair-tees.webp" alt="" loading="lazy" decoding="async"><b class="ct-tile-t" data-i18n="atl.cat.ownPair">Couple set</b></a>
-          <!-- TODO(redesign my-designs PR): saved designs page; the profile until then. -->
-          <a class="ct-tile ct-h" href="/account.html" style="--tb:#eef6ef"><img class="ct-tile-img" src="/images/catalog/my-designs.webp" alt="" loading="lazy" decoding="async"><b class="ct-tile-t" data-i18n="atl.cat.ownMine">My designs</b></a>
+          <!-- My designs = order mockups on the profile (LOOM-384); a saved-designs page needs a backend table. -->
+          <a class="ct-tile ct-h" href="/account.html#designs" style="--tb:#eef6ef"><img class="ct-tile-img" src="/images/catalog/my-designs.webp" alt="" loading="lazy" decoding="async"><b class="ct-tile-t" data-i18n="atl.cat.ownMine">My designs</b></a>
         </div>
       </section>
 
@@ -254,7 +254,7 @@
       <section class="ct-band" aria-labelledby="ct-b-h">
         <img src="/images/home/create-tee.webp" width="900" height="506" alt="" loading="lazy" decoding="async">
         <h2 id="ct-b-h" data-i18n="atl.cat.band">Make it yourself</h2>
-        <span class="ct-band-b"><a class="ct-band-p" href="/configurator.html" data-i18n="atl.cat.create">Create</a><!-- TODO(redesign my-designs PR): saved designs page --><a class="ct-band-g" href="/account.html" data-i18n="atl.cat.ownMine">My designs</a></span>
+        <span class="ct-band-b"><a class="ct-band-p" href="/configurator.html" data-i18n="atl.cat.create">Create</a><a class="ct-band-g" href="/account.html#designs" data-i18n="atl.cat.ownMine">My designs</a></span>
       </section>
       <ul class="ct-trust" aria-label="Delivery and payment" data-i18n-attr="aria-label:atl.cat.trustAria">
         <li><span class="ct-tr-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z"/></svg></span><span><b data-i18n="atl.cat.trustDel">Delivery 30 000 UZS</b><span data-i18n="atl.cat.trustDelSub">Tashkent: 2–4 working days</span></span></li>
@@ -282,13 +282,16 @@
   </footer>
 
   <script src="/assets/config.js?v=11"></script>
-  <script src="/assets/i18n.js?v=71"></script>
+  <script src="/assets/i18n.js?v=76"></script>
   <script src="/assets/auth.js?v=7"></script>
   <script src="/assets/sheet-drag.js?v=1"></script>
   <script src="/assets/tma.js?v=7"></script>
-  <script src="/assets/shell.js?v=7"></script>
+  <script src="/assets/shell.js?v=8"></script>
+  <script src="/assets/toast.js?v=2"></script>
+  <script src="/assets/fav.js?v=2"></script>
+  <script src="/assets/cart.js?v=14"></script>
   <script defer src="/assets/track.js?v=6"></script>
   <script defer src="/assets/analytics.js?v=5"></script>
-  <script src="/products-catalog.js?v=18"></script>
+  <script src="/products-catalog.js?v=19"></script>
 </body>
 </html>

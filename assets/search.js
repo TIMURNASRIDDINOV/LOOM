@@ -128,11 +128,13 @@
   function card(it) {
     var I = window.LOOM_I18N;
     var name = it.p ? ((I && I.productName ? I.productName(it.p) : it.p.name_ru) || it.p.slug) : it.name;
-    return '<a class="atl-pc" href="' + esc(it.href) + '"' + (it.a ? ' data-art="' + esc(it.a.id) + '"' : '') + '>' +
+    var F = window.LOOM_FAV;
+    var h = '<a class="atl-pc" href="' + esc(it.href) + '"' + (it.a ? ' data-art="' + esc(it.a.id) + '"' : '') + '>' +
       '<span class="atl-cv atl-gtile">' + (it.img ? '<img src="' + esc(it.img) + '" alt="" loading="lazy" decoding="async">' : '') + '</span>' +
       '<span class="atl-pc-nm">' + esc(name) + '</span>' +
       (it.by ? '<span class="sr-by">' + esc(it.by) + '</span>' : '') +
       (it.price ? '<span class="atl-pc-pr">' + esc(price(it.price)) + '</span>' : '') + '</a>';
+    return F ? F.wrap(h, it.p ? 'product' : 'artwork', it.p ? it.p.id : it.a.id, name) : h;
   }
   function inputs() { return document.querySelectorAll('input[name="q"]'); }
   function query() {

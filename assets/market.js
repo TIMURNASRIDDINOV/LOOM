@@ -59,13 +59,14 @@
     const author = withAuthor && h
       ? '<a class="atl-sm atl-mk-by" href="designer.html?handle=' + encodeURIComponent(h) + '">@' + esc(h) + '</a>'
       : ''
-    return '<div class="atl-pc">' +
+    const card = '<div class="atl-pc">' +
       '<button type="button" class="atl-mk-try" data-try="' + esc(a.id) + '">' +
         '<span class="atl-cv atl-gtile"><img src="' + esc(a.image_url) + '" alt="" loading="lazy" decoding="async"></span>' +
         '<span class="atl-pc-nm">' + esc(a.title) + '</span>' +
         (a.markup ? '<span class="atl-pc-pr">+ ' + esc(money(a.markup)) + '</span>' : '') +
       '</button>' + author +
     '</div>'
+    return window.LOOM_FAV ? window.LOOM_FAV.wrap(card, 'artwork', a.id, a.title) : card
   }
 
   function skeletons(n) {

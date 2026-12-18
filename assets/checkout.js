@@ -4,16 +4,16 @@
    Flow: payment methods are fetched at once (no auth needed) → auth
    gate (no user = login.html?next=checkout.html) → cart → contact
    prefill, address (saved address or the map picker, plain field
-   when the map cannot load), payment tiles → validate → POST
-   /api/cart/checkout with paymentMethod 'p2p' → order.html?id=<id>,
-   which is the payment screen.
+   when the map cannot load), optional recipient + gift, payment
+   choice → validate → POST /api/cart/checkout with paymentMethod
+   'p2p' → order.html?id=<id> (the payment screen), or 'cod' →
+   order.html?id=<id>&placed=1 (what happens next).
 
    Money rules:
-   · Only a card transfer (p2p) can be ordered. Payme / Click / Uzum
-     are "Tez orada".
-   · No order unless GET /api/payments/methods says p2p:true. A site
-     deployed before its Worker would otherwise create COD orders
-     (plan R2). The check runs again on every submit.
+   · The customer chooses card transfer (p2p) or pay on arrival (cod,
+     LOOM-390). The client sends only the choice.
+   · A method is offered only while GET /api/payments/methods says it
+     is true; the check runs again on every submit.
    · Delivery and every amount on screen come from the server cart
      (delivery, payable); the server prices the order again anyway.
 ================================================================ */
@@ -68,7 +68,8 @@
   var useSaved = false;       // the saved address option is chosen
   var preset = null;          // user.location_preset {address, lat?, lng?}
   var user = null;
-  var methods = { p2p: false };
+  var methods = { p2p: false, cod: false };
+  var method = null;          // 'p2p' | 'cod' — the customer's choice
   var methodsFailed = false;
   var placing = false;
 
@@ -96,11 +97,17 @@
   function fetchMethods() {
     return fetch(api() + '/api/payments/methods')
       .then(function (r) { if (!r.ok) throw new Error('methods ' + r.status); return r.json(); })
-      .then(function (m) { methodsFailed = false; methods = m && typeof m === 'object' ? m : { p2p: false }; })
-      .catch(function () { methodsFailed = true; methods = { p2p: false }; });
+      .then(function (m) { methodsFailed = false; methods = m && typeof m === 'object' ? m : { p2p: false, cod: false }; })
+      .catch(function () { methodsFailed = true; methods = { p2p: false, cod: false }; });
   }
   var methodsPromise = fetchMethods();
-  function p2pOn() { return methods.p2p === true; }
+  function isOn(m) { return methods[m] === true; }
+  /** The chosen method while the server offers it; else the first offered one (card first). */
+  function pickMethod() {
+    if (!isOn(method)) method = isOn('p2p') ? 'p2p' : isOn('cod') ? 'cod' : null;
+    return method;
+  }
+  function anyOn() { return !!pickMethod(); } // some method can be ordered
 
   /* ── address: saved option, map picker, or plain field ──────── */
   function mountManualAddress(host) {
@@ -213,7 +220,7 @@
     while (pos < next.length && seen < digitsBefore) { if (/\d/.test(next.charAt(pos))) seen++; pos++; }
     try { el.setSelectionRange(pos, pos); } catch (e) { /* not a text input */ }
   }
-  function phoneValid() { return /^\d{9}$/.test(nine($('co-phone').value)); }
+  function phoneValid(id) { return /^\d{9}$/.test(nine($(id || 'co-phone').value)); }
   function verified() {
     return !!(user && user.phone_verified) && user.phone && nine(user.phone) === nine($('co-phone').value);
   }
@@ -225,14 +232,46 @@
   }
 
   /* ── payment tiles ──────────────────────────────────────────── */
+  /* only methods the server offers get a tile */
   function renderPay() {
-    var soon = t('atl.soon', 'Tez orada');
-    var on = p2pOn();
+    var m = pickMethod();
     $('co-pay').innerHTML =
-      opt('pay', 'p2p', t('atl.co.p2p', 'Kartaga o‘tkazma'), t('atl.co.p2pSub', 'LOOM kartasiga, buyurtmadan oldin to‘liq summa'), on, !on, on ? '' : soon) +
-      opt('pay', 'payme', 'Payme', '', false, true, soon) +
-      opt('pay', 'click', 'Click', '', false, true, soon) +
-      opt('pay', 'uzum', 'Uzum Bank', '', false, true, soon);
+      (isOn('p2p') ? opt('pay', 'p2p', t('atl.co.p2p', 'Kartaga o‘tkazma'), t('atl.co.p2pSub', 'LOOM kartasiga, buyurtmadan oldin to‘liq summa'), m === 'p2p') : '') +
+      (isOn('cod') ? opt('pay', 'cod', t('atl.co.cod', 'Qabul qilganda to‘lov'), t('atl.co.codSub', 'Kuryerga naqd yoki karta orqali'), m === 'cod') : '');
+    paintExtras();
+    var cod = m === 'cod';
+    $('co-pay-hint').textContent = cod
+      ? t('atl.co.payHintCod', 'Chop etishdan oldin qo‘ng‘iroq qilib, buyurtmani tasdiqlaymiz. To‘lov — kuryerga, qabul qilganda.')
+      : t('atl.co.payHint', 'Karta raqami va aniq summa keyingi sahifada chiqadi.');
+    $('co-bar-sub').textContent = cod ? t('atl.onArrival', 'qabul qilganda to‘lov') : t('atl.prepaid', 'oldindan to‘lov');
+    if (!placing) paintLabels();
+  }
+  /* recipient + gift: only a Worker that knows 'cod' (LOOM-389) stores them */
+  function paintExtras() {
+    var on = 'cod' in methods;
+    ['co-rec', 'co-gift'].forEach(function (id) {
+      var box = $(id + '-on');
+      box.closest('label').hidden = !on;
+      if (!on && box.checked) { box.checked = false; $(id).hidden = true; }
+    });
+  }
+  function recPhoneErr(msg) {
+    fieldErr('co-rec-phone-err', msg, $('co-rec-phone'));
+    $('co-rec-phone-box').classList.toggle('atl-inp-err', !!msg);
+  }
+  function choosePay(v) {
+    if (!isOn(v)) return;
+    method = v;
+    renderPay();
+  }
+  /* the button says what happens next: card → payment page, cod → order placed */
+  function paintLabels() {
+    var key = method === 'cod' ? 'atl.co.place' : 'atl.co.toPay';
+    var text = method === 'cod' ? t('atl.co.place', 'Buyurtma berish') : t('atl.co.toPay', 'To‘lovga o‘tish');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-co-label]'), function (label) {
+      label.setAttribute('data-i18n', key);
+      label.textContent = text;
+    });
   }
 
   /* ── summary + totals (all amounts from the server cart) ──────── */
@@ -293,7 +332,7 @@
   }
   /* payment closed: say so and keep the money buttons off */
   function paintGate() {
-    var open = p2pOn();
+    var open = anyOn();
     Array.prototype.forEach.call(places(), function (b) { b.disabled = !open || placing; });
     if (!open) banner(methodsFailed ? t('atl.co.noServer', 'Server bilan aloqa yo‘q. Qayta urinib ko‘ring.') : t('atl.co.p2pOff', 'To‘lov vaqtincha ishlamayapti. Bir necha daqiqadan keyin sahifani yangilang.'));
   }
@@ -305,6 +344,12 @@
     if (name.length < 2) ok = false;
     fieldErr('co-phone-err', phoneValid() ? null : t('co.needPhone', 'To‘g‘ri raqam kiriting'), $('co-phone-box'));
     if (!phoneValid()) ok = false;
+    // Recipient (LOOM-390): both fields once "someone else receives it" is ticked.
+    var rec = $('co-rec-on').checked;
+    var recName = $('co-rec-name').value.trim();
+    fieldErr('co-rec-name-err', !rec || recName.length >= 2 ? null : t('atl.co.needRecName', 'Qabul qiluvchining ismini kiriting'), $('co-rec-name'));
+    recPhoneErr(!rec || phoneValid('co-rec-phone') ? null : t('co.needPhone', 'To‘g‘ri raqam kiriting'));
+    if (rec && (recName.length < 2 || !phoneValid('co-rec-phone'))) ok = false;
     var addr = readAddress();
     if (addr) fieldErr('co-addr-err', null);
     else {
@@ -326,18 +371,16 @@
   function setSending(on) {
     placing = on;
     Array.prototype.forEach.call(places(), function (b) {
-      b.disabled = on || !p2pOn();
+      b.disabled = on || !anyOn();
       if (on) b.setAttribute('aria-busy', 'true'); else b.removeAttribute('aria-busy');
       var label = b.querySelector('[data-co-label]');
       if (!label) return;
       if (on) {
         label.removeAttribute('data-i18n');
         label.innerHTML = '<span class="atl-spin" aria-hidden="true"></span> ' + esc(t('atl.sending', 'Yuborilmoqda…'));
-      } else {
-        label.setAttribute('data-i18n', 'atl.co.toPay');
-        label.textContent = t('atl.co.toPay', 'To‘lovga o‘tish');
       }
     });
+    if (!on) paintLabels();
   }
 
   function sessionId() {
@@ -354,14 +397,17 @@
   async function place() {
     if (placing) return;             // a double tap sends one order
     banner(null);
-    // R2: re-ask the server; a closed card transfer never orders
-    if (!p2pOn()) {
+    // R2: re-ask the server; a closed method never orders, and a method the
+    // customer did not pick is never sent in its place.
+    var chosen = method;
+    if (!isOn(chosen)) {
       setSending(true);
       await fetchMethods();
       setSending(false);
       renderPay();
       paintGate();
-      if (!p2pOn()) return;
+      if (!anyOn()) return;
+      if (chosen && method !== chosen) { banner(t('atl.co.methodOff', 'Bu to‘lov usuli hozir ishlamaydi. Sahifani yangilab, qayta urinib ko‘ring.')); return; }
     }
     if (!validate()) return;
     setSending(true);
@@ -381,9 +427,18 @@
         customerPhone: '+998' + nine($('co-phone').value),
         address: addr.address,
         addressDetails: Object.keys(details).length ? details : undefined,
-        paymentMethod: 'p2p',
+        paymentMethod: pickMethod(),
         platform: 'web',
       };
+      if ($('co-rec-on').checked) {
+        payload.recipientName = $('co-rec-name').value.trim();
+        payload.recipientPhone = '+998' + nine($('co-rec-phone').value);
+      }
+      if ($('co-gift-on').checked) {
+        payload.isGift = true;
+        var note = $('co-gift-note').value.trim();
+        if (note) payload.giftNote = note;
+      }
       // the plain field has no pin: omit rather than send nulls
       if (typeof addr.lat === 'number' && typeof addr.lng === 'number') {
         payload.addressLat = addr.lat;
@@ -402,7 +457,7 @@
       if (!data.id) { banner(t('co.errGeneric', 'Buyurtma yuborilmadi. Qayta urinib ko‘ring.')); return; }
       leaving = true;
       window.LOOM_CART.load();   // the server emptied the cart: refresh the badge
-      location.href = 'order.html?id=' + encodeURIComponent(data.id);
+      location.href = 'order.html?id=' + encodeURIComponent(data.id) + (data.paymentMethod === 'cod' ? '&placed=1' : '');
     } catch (e) {
       toastErr(t('atl.co.noServer', 'Server bilan aloqa yo‘q. Qayta urinib ko‘ring.'));
     } finally {
@@ -426,6 +481,10 @@
       banner(t('atl.co.verifyBanner', 'Buyurtma uchun raqamni Telegram orqali tasdiqlang.'));
     } else if (code === 'payment_method_unavailable') {
       banner(t('atl.co.methodOff', 'Bu to‘lov usuli hozir ishlamaydi. Sahifani yangilab, qayta urinib ko‘ring.'));
+      fetchMethods().then(function () { renderPay(); paintGate(); });
+    } else if (code === 'recipient_phone_invalid') {
+      recPhoneErr(t('co.needPhone', 'To‘g‘ri raqam kiriting'));
+      $('co-rec-phone').focus();
     } else if (code === 'artwork_price_changed') {
       banner(data.artworkTitle
         ? t('artwork_price_changed_title', 'Dizayn narxi o‘zgardi: «{title}». Bu buyumni savatdan olib tashlab, qayta qo‘shing.')
@@ -479,12 +538,21 @@
     renderPay();
     renderSummary();
     paintGate();
-    wireRadios($('co-pay'), 'pay', function () { /* p2p is the only live method */ });
+    wireRadios($('co-pay'), 'pay', choosePay);
+    // Recipient / gift: the checkbox shows its fields and moves focus into them.
+    [['co-rec-on', 'co-rec', 'co-rec-name'], ['co-gift-on', 'co-gift', 'co-gift-note']].forEach(function (x) {
+      $(x[0]).addEventListener('change', function () {
+        $(x[1]).hidden = !this.checked;
+        if (this.checked) $(x[2]).focus();
+        else if (x[0] === 'co-rec-on') { fieldErr('co-rec-name-err', null, $('co-rec-name')); recPhoneErr(null); }
+      });
+    });
+    $('co-rec-phone').addEventListener('input', function () { applyPhoneMask(this); });
     $('co-form').addEventListener('submit', function (e) { e.preventDefault(); place(); });
     Array.prototype.forEach.call(places(), function (b) { b.addEventListener('click', place); });
     window.addEventListener('loom:langchange', function () {
       paintTitle(); renderPay(); renderSummary(); renderAddrChoice();
-      if (!p2pOn()) paintGate();
+      if (!anyOn()) paintGate();
     });
 
     // 5. address: saved address first, the map only when needed

@@ -2,7 +2,10 @@
    LOOM — account (account.html), Atelye skin (PRD-216, LOOM-323).
 
    One page, hash-routed sections:
-     (none)          profile hub: orders, account, settings, more
+     (none)          profile hub: orders, designs, account, settings, more
+     #designs        garments from the user's orders (front mockups)
+     #favourites     saved garments and prints (assets/fav.js, LOOM-388)
+     #size           my size: kept on this device only (no account field)
      #profile        first / last name (saved as users.name)
      #phone          the number and its Telegram confirmation
      #addresses      the saved delivery address (checkout offers it)
@@ -27,8 +30,10 @@
   if (!view) return
 
   const BOT = 'https://t.me/looom_design_bot'
-  const SECTIONS = ['orders', 'profile', 'phone', 'addresses', 'language', 'theme', 'notifications', 'privacy', 'delete', 'designer']
-  const PUBLIC = ['language', 'theme']
+  const SECTIONS = ['orders', 'designs', 'favourites', 'size', 'profile', 'phone', 'addresses', 'language', 'theme', 'notifications', 'privacy', 'delete', 'designer']
+  const PUBLIC = ['language', 'theme', 'size']
+  const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL']
+  const SIZE_KEY = 'loom_my_size'
 
   /* ── helpers ─────────────────────────────────────────────────── */
   const I = () => window.LOOM_I18N
@@ -61,7 +66,10 @@
     check: 'M5 12l5 5 9-11',
     alert: 'M12 3l10 18H2zM12 10v4M12 17h.01',
     plus: 'M12 5v14M5 12h14',
-    tg: 'M21 4L3 11l6 2 2 6 3-4 5 4z'
+    shirt: 'M8 3l-5 3 2 5 3-1v11h8V10l3 1 2-5-5-3a4 4 0 01-8 0z',
+    ruler: 'M3 16L16 3l5 5L8 21zM7 12l2 2M10 9l2 2M13 6l2 2',
+    tg: 'M21 4L3 11l6 2 2 6 3-4 5 4z',
+    heart: 'M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0112 7.3a4.3 4.3 0 017.5 2.5C19.5 15.4 12 20 12 20z'
   }
   const ic = (n, s) => '<svg class="atl-ic' + (s ? ' atl-ic-s' : '') + '" viewBox="0 0 24 24" aria-hidden="true"><path d="' + P[n] + '"/></svg>'
 
@@ -129,6 +137,7 @@
   /* ── state ───────────────────────────────────────────────────── */
   let user = null
   let orders = null          // GET /api/me/orders, null until loaded
+  let favs = null            // GET /api/me/favourites: null loading, false failed
   let armed = false          // delete: first press done
   let busy = false
   let picker = null          // LOOM_ADDRESS instance on #addresses/edit
@@ -160,11 +169,22 @@
   const isOpen = (o) => o.status !== 'delivered' && o.status !== 'cancelled'
   const openOrders = () => (orders || []).filter(isOpen)
   const orderList = () => openOrders().map((o) => '#' + o.id).join(', ')
+  /* No size field on the account yet: the size lives in localStorage. */
+  function mySize() {
+    let v = null
+    try { v = localStorage.getItem(SIZE_KEY) } catch (e) { /* private mode */ }
+    return SIZES.indexOf(v) === -1 ? '' : v
+  }
+  /* My designs = the garments of my orders (no saved-designs table yet). */
+  const designs = () => (orders || []).filter((o) => o.front_mockup_key)
 
   /* ── views ───────────────────────────────────────────────────── */
   const TITLES = {
     '': ['atl.nav.profile', 'Profil'],
     orders: ['atl.orders.title', 'Buyurtmalarim'],
+    designs: ['atl.cat.ownMine', 'Mening dizaynlarim'],
+    favourites: ['atl.nav.favs', 'Sevimlilar'],
+    size: ['atl.acc.size', 'Mening o‘lchamim'],
     profile: ['atl.acc.profile', 'Profil'],
     phone: ['atl.acc.phone', 'Telefon raqami'],
     addresses: ['atl.acc.addresses', 'Manzillar'],
@@ -195,7 +215,8 @@
           '<p class="atl-lead">' + esc(T('atl.acc.signInLead')) + '</p>' +
           '<div class="atl-btns" style="width:100%;max-width:420px"><a class="atl-btn atl-btn-p" href="login.html?next=account.html">' + ic('tg', 1) + esc(T('atl.acc.signInBtn', 'Kirish')) + '</a></div>' +
         '</div>' +
-        '<div class="atl-lst">' + appRows(false) + row({ i: 'help', b: T('atl.nav.help', 'Yordam'), href: 'help.html' }) + '</div>'
+        '<div class="atl-lst">' + appRows(false) + row({ i: 'ruler', b: T('atl.acc.size', 'Mening o‘lchamim'), v: mySize(), href: '#size' }) +
+          row({ i: 'help', b: T('atl.nav.help', 'Yordam'), href: 'help.html' }) + supportRow() + '</div>'
     }
     const name = displayName()
     const initials = name ? name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() : ''
@@ -219,15 +240,18 @@
     return '<div class="atl-acc-me">' + avatar + '<div><h1 class="atl-t2">' + esc(name || T('atl.nav.profile', 'Profil')) + '</h1>' +
         (sub ? '<p class="atl-sm atl-num">' + esc(sub) + '</p>' : '') + '</div></div>' +
       scheduled +
-      grp(T('atl.acc.grpOrders', 'Buyurtmalar'), row({ i: 'pkg', b: T('atl.orders.title', 'Buyurtmalarim'), s: ordersSub, href: 'order.html' })) +
+      grp(T('atl.acc.grpOrders', 'Buyurtmalar'), row({ i: 'pkg', b: T('atl.orders.title', 'Buyurtmalarim'), s: ordersSub, href: 'order.html' }) +
+        row({ i: 'shirt', b: T('atl.cat.ownMine', 'Mening dizaynlarim'), v: orders && designs().length ? String(designs().length) : '', href: '#designs' }) +
+        row({ i: 'heart', b: T('atl.nav.favs', 'Sevimlilar'), v: favs && favs.length ? String(favs.length) : '', href: '#favourites' })) +
       grp(T('atl.acc.grpAccount', 'Akkaunt'),
         row({ i: 'user', b: T('atl.acc.profile', 'Profil'), s: T('atl.acc.profileSub', 'Ism va familiya'), href: '#profile' }) +
         row({ i: 'phone', b: T('atl.acc.phone', 'Telefon raqami'), v: user.phone_verified ? T('atl.verified', 'Tasdiqlangan') : '', href: '#phone' }) +
-        row({ i: 'pin', b: T('atl.acc.addresses', 'Manzillar'), v: p ? fill(T('atl.acc.addrCount', '{n} ta'), { n: 1 }) : '', href: '#addresses' })) +
+        row({ i: 'pin', b: T('atl.acc.addresses', 'Manzillar'), v: p ? fill(T('atl.acc.addrCount', '{n} ta'), { n: 1 }) : '', href: '#addresses' }) +
+        row({ i: 'ruler', b: T('atl.acc.size', 'Mening o‘lchamim'), v: mySize(), href: '#size' })) +
       grp(T('atl.acc.grpApp', 'Ilova'), appRows(true)) +
       grp(T('atl.acc.grpOther', 'Boshqa'),
         row({ i: 'store', b: user.is_designer ? T('dz.studioTitle', 'Dizayner kabineti') : T('atl.acc.becomeDesigner', 'Dizayner bo‘lish'), s: user.is_designer ? '' : T('atl.acc.becomeSub'), href: '#designer' }) +
-        row({ i: 'help', b: T('atl.nav.help', 'Yordam'), href: 'help.html' }) +
+        row({ i: 'help', b: T('atl.nav.help', 'Yordam'), href: 'help.html' }) + supportRow() +
         row({ i: 'logout', b: T('atl.acc.logout', 'Chiqish'), act: 'logout' })) +
       '<div class="atl-lst">' + row({ i: 'trash', b: T('atl.acc.delete', 'Akkauntni o‘chirish'), dg: 1, href: '#delete' }) + '</div>'
   }
@@ -298,6 +322,61 @@
         (p && !isDesk() ? '<button type="button" class="atl-btn atl-btn-w atl-acc-dg" data-act="addr-remove">' + esc(T('atl.cart.remove', 'O‘chirish')) + '</button>' : '') +
         '<button type="button" class="atl-btn atl-btn-w" data-act="addr-cancel">' + esc(T('atl.cancel', 'Bekor qilish')) + '</button>' +
       '</form>'
+  }
+
+  const supportRow = () => row({ i: 'tg', b: T('atl.acc.support', 'Telegramda yordam'), s: '@looom_design_bot', href: BOT, attrs: ' rel="noopener"' })
+
+  function sizeView() {
+    const now = mySize()
+    return '<div class="atl-acc-opts" role="radiogroup" aria-label="' + esc(T('atl.acc.size', 'Mening o‘lchamim')) + '">' +
+      radio('size', '', T('atl.acc.sizeNone', 'Ko‘rsatilmagan'), '', !now) +
+      SIZES.map((s) => radio('size', s, s, '', now === s)).join('') + '</div>' +
+      '<p class="atl-hint">' + esc(T('atl.acc.sizeHint')) + '</p>'
+  }
+
+  function designsView() {
+    if (!orders) return '<span class="atl-skel" style="height:180px"></span>'
+    const list = designs()
+    const create = '<a class="atl-acc-dz-new" href="configurator.html">' + ic('plus') + '<span>' + esc(T('atl.nav.create', 'Dizayn yaratish')) + '</span></a>'
+    if (!list.length) return '<p class="atl-lead">' + esc(T('atl.acc.designsNone')) + '</p><div class="atl-acc-dz">' + create + '</div>'
+    return '<p class="atl-sm">' + esc(T('atl.acc.designsSub')) + '</p><div class="atl-acc-dz">' + create +
+      list.map((o) => '<a href="order.html?id=' + encodeURIComponent(o.id) + '"><span class="atl-cv"><img data-key="' + esc(o.front_mockup_key) + '" alt="" hidden></span>' +
+        '<span class="atl-sm atl-num">#' + esc(o.id) + ' · ' + esc(when(o.created_at)) + '</span></a>').join('') + '</div>'
+  }
+  /* Favourites (LOOM-388): cards from assets/fav.js; a heart tapped off
+     here stays on the page (tap again to undo) until the next visit. */
+  function favouritesView() {
+    if (favs === null || !window.LOOM_FAV) return '<span class="atl-skel" style="height:180px"></span>'
+    if (favs === false) return '<p class="atl-lead">' + esc(errText()) + '</p>'
+    if (!favs.length) {
+      return '<div class="atl-empty"><span class="atl-cv">' + ic('heart') + '</span>' +
+        '<h2 class="atl-t3">' + esc(T('atl.fav.none', 'Hozircha sevimlilar yo‘q')) + '</h2>' +
+        '<p class="atl-lead">' + esc(T('atl.fav.noneSub')) + '</p>' +
+        '<div class="atl-btns" style="width:100%;max-width:420px"><a class="atl-btn atl-btn-p" href="catalog.html">' + esc(T('atl.cart.toCatalog', 'Katalogga o‘tish')) + '</a></div></div>'
+    }
+    return '<div class="atl-pgrid atl-pgrid-r">' + favs.map(window.LOOM_FAV.card).join('') + '</div>'
+  }
+  function loadFavs(fresh) {
+    if (!window.LOOM_FAV) return Promise.resolve()
+    return window.LOOM_FAV.load(fresh).then((l) => { favs = l === null ? [] : l })
+  }
+  window.addEventListener('loom:favchange', () => {
+    if (user) loadFavs(true).then(() => { if (section() !== 'favourites') render() })
+  })
+
+  /* Mockups are private to their uploader: fetched with the token (as order.js does). */
+  const thumbs = {}
+  function loadThumbs() {
+    view.querySelectorAll('img[data-key]').forEach((img) => {
+      const key = img.getAttribute('data-key')
+      const set = (url) => { img.src = url; img.hidden = false }
+      if (thumbs[key]) return set(thumbs[key])
+      const tok = window.LOOM_AUTH && window.LOOM_AUTH.getToken()
+      fetch(API() + '/api/uploads/' + key.split('/').map(encodeURIComponent).join('/'), { headers: tok ? { Authorization: 'Bearer ' + tok } : {}, credentials: 'include' })
+        .then((r) => (r.ok ? r.blob() : null))
+        .then((b) => { if (b) set(thumbs[key] = URL.createObjectURL(b)) })
+        .catch(() => {})
+    })
   }
 
   function language() {
@@ -421,9 +500,12 @@
     const unpaid = (orders || []).filter(owes).length
     const items = [
       ['orders', T('atl.orders.title', 'Buyurtmalarim'), unpaid ? '<span class="atl-bdg atl-acc-bdg">' + unpaid + '</span>' : ''],
+      ['designs', T('atl.cat.ownMine', 'Mening dizaynlarim'), orders && designs().length ? String(designs().length) : ''],
+      ['favourites', T('atl.nav.favs', 'Sevimlilar'), favs && favs.length ? String(favs.length) : ''],
       ['profile', T('atl.acc.profile', 'Profil'), esc(displayName())],
       ['phone', T('atl.acc.phone', 'Telefon raqami'), user.phone_verified ? esc(fmtPhone(user.phone)) : '<span class="atl-warn">' + esc(T('atl.acc.unverified', 'Tasdiqlanmagan')) + '</span>'],
       ['addresses', T('atl.acc.addresses', 'Manzillar'), p ? esc(p.label || T('atl.co.addr', 'Manzil')) : '—'],
+      ['size', T('atl.acc.size', 'Mening o‘lchamim'), mySize() || '—'],
       ['language', T('atl.acc.lang', 'Til'), esc(L[I() ? I().getLang() : 'uz'])],
       ['theme', T('atl.acc.theme', 'Mavzu'), esc(T('atl.theme.' + themeNow()))],
       ['notifications', T('atl.acc.notifications', 'Bildirishnomalar'), 'Telegram'],
@@ -437,6 +519,7 @@
         '<span class="atl-acc-nav-v">' + it[2] + ic('chev', 1) + '</span></a>').join('') +
       '<div class="atl-acc-out">' +
         '<button type="button" class="atl-lnk" data-act="logout">' + esc(T('atl.acc.logout', 'Chiqish')) + '</button>' +
+        '<a class="atl-lnk" href="' + BOT + '" rel="noopener">' + esc(T('atl.acc.support', 'Telegramda yordam')) + '</a>' +
         '<a class="atl-lnk atl-acc-delk" href="#delete"' + (sec === 'delete' ? ' aria-current="page"' : '') + '>' + esc(T('atl.acc.delete', 'Akkauntni o‘chirish')) + '</a>' +
       '</div></nav>'
   }
@@ -447,7 +530,7 @@
       '<span class="atl-btns"><button type="button" class="atl-btn atl-acc-light" data-act="del-undo">' + esc(T('atl.acc.delUndo', 'O‘chirishni bekor qilish')) + '</button></span></div></div>'
   }
 
-  const RENDER = { orders: ordersView, profile, phone, addresses, language, theme, notifications, privacy, delete: del, designer: () => '' }
+  const RENDER = { orders: ordersView, designs: designsView, favourites: favouritesView, size: sizeView, profile, phone, addresses, language, theme, notifications, privacy, delete: del, designer: () => '' }
 
   function render() {
     let sec = section()
@@ -471,6 +554,7 @@
     if (studio) studio.hidden = sec !== 'designer'
     main.removeAttribute('aria-busy')
     if (sec === 'addresses' && addrEdit) mountPicker()
+    if (sec === 'designs') loadThumbs()
     if (window.LOOM_SHELL) window.LOOM_SHELL.syncMain()
   }
 
@@ -553,10 +637,16 @@
   })
 
   view.addEventListener('click', (e) => {
-    const el = e.target.closest('[data-act], [data-lang], [data-theme], [data-notif]')
+    const el = e.target.closest('[data-act], [data-lang], [data-theme], [data-notif], [data-size]')
     if (!el || !view.contains(el)) return
     const act = el.getAttribute('data-act')
-    if (el.hasAttribute('data-lang')) {
+    if (el.hasAttribute('data-size')) {
+      const v = el.getAttribute('data-size')
+      try { if (v) localStorage.setItem(SIZE_KEY, v); else localStorage.removeItem(SIZE_KEY) } catch (err) { /* private mode */ }
+      render()
+      const on = view.querySelector('[data-size="' + v + '"]')
+      if (on) on.focus()
+    } else if (el.hasAttribute('data-lang')) {
       if (I()) I().setLang(el.getAttribute('data-lang'))   // loom:langchange re-renders
     } else if (el.hasAttribute('data-theme')) {
       const v = el.getAttribute('data-theme')
@@ -662,9 +752,12 @@
     user = A ? await A.getCurrentUser(true).catch(() => null) : null
     render()
     if (!user) return
-    try { orders = (await call('GET', '/api/me/orders')).orders || [] } catch (e) { orders = [] }
+    await Promise.all([
+      call('GET', '/api/me/orders').then((d) => { orders = d.orders || [] }, () => { orders = [] }),
+      loadFavs()
+    ])
     const sec = section()
-    if (!sec || sec === 'delete' || sec === 'orders' || (isDesk() && !addrEdit && sec !== 'profile')) render()
+    if (!sec || sec === 'delete' || sec === 'orders' || sec === 'designs' || sec === 'favourites' || (isDesk() && !addrEdit && sec !== 'profile')) render()
   }
   // crossing 900 px swaps hub and side list (not while a form is open)
   if (mq && mq.addEventListener) mq.addEventListener('change', () => { if (!addrEdit) render() })
