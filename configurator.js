@@ -9303,6 +9303,9 @@ function printDpi(longEdgePx, scalePct) {
 /** Warn once each time a raster logo drops below MIN_PRINT_DPI. SVG is vector. */
 function checkPrintDpi(el) {
   if (!el || el.type !== "image" || !el.img) return;
+  // LOOM-400: marketplace prints are curated and printed from the designer's
+  // full-resolution original (artworkKey), so never warn about them.
+  if (el.artworkId) { el._lowDpi = false; if (_atlMsg && _atlMsg.kind === "low" && _atlMsg.el === el) atlMsg(null); return; }
   const f = uploadedFileData[el.id];
   if (f && f.type === "image/svg+xml") return;
   const px = Math.max(el.img.naturalWidth || 0, el.img.naturalHeight || 0);

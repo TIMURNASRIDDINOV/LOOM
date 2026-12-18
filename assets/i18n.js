@@ -128,7 +128,7 @@
     'cfg.guideHint':    { uz: 'Tahrirlash uchun tomonni bosing · maketni surib ko‘chiring', ru: 'Нажмите на сторону, чтобы её редактировать · тяните макет, чтобы двигать', en: 'Click a side to edit it · drag the artwork to move it' },
     /* Flat face editor (the primary editing surface) */
     'cfg.flatHint':     { uz: 'Dizaynni suring — ko‘chirish · burchaklar — o‘lcham · doira — burish', ru: 'Тяните дизайн — двигать · углы — размер · кружок — поворот', en: 'Drag the design to move · corners resize · circle rotates' },
-    'cfg.printArea':    { uz: 'chop etish maydoni', ru: 'область печати', en: 'print area' },
+    'cfg.printArea':    { uz: 'bosma maydoni', ru: 'область печати', en: 'print area' },
     'cfg.cm':           { uz: 'sm', ru: 'см', en: 'cm' },
     'cfg.zoomPrint':    { uz: 'Chop etish maydonini yaqinlashtirish', ru: 'Приблизить область печати', en: 'Zoom to the print area' },
     'cfg.emptyAdd':     { uz: 'Dizayn qo‘shish', ru: 'Добавить дизайн', en: 'Add a design' },
