@@ -5209,14 +5209,14 @@ const _ATL_IC = {
   garment: '<path d="M8.5 3.5 4 6 2.5 10l3 1.2V20h13v-8.8l3-1.2L20 6l-4.5-2.5c-.6 1.6-2 2.5-3.5 2.5s-2.9-.9-3.5-2.5Z"/>',
   image: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m5 18 5-5 3.5 3.5L16 14l4 4"/>',
   text: '<path d="M5 7V5h14v2M12 5v14M9 19h6"/>',
-  side: '<path d="M12 3v18M8 7 4 12l4 5V7ZM16 7l4 5-4 5V7Z"/>',
+  face: '<path d="M12 3v18M8 7 4 12l4 5V7ZM16 7l4 5-4 5V7Z"/>',
   more: '<circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/>',
 };
 const ATL_RAIL = [
   ["garment", "cfg.stepGarment", "Одежда"],
   ["image", "cfg.railImage", "Картинка"],
   ["text", "cfg.addText", "Текст"],
-  ["side", "cfg.viewBack", "Зад"],
+  ["face", "cfg.viewBack", "Зад"],
   ["more", "cfg.more", "Ещё"],
 ];
 const ATL_MAX_COLORS = 5; // R-6: the first five colours of the product
@@ -5243,7 +5243,7 @@ function bindAtelyeRail() {
       if (fi) { fi.value = ""; fi.click(); }
     } else if (act === "text") {
       addTextElement();
-    } else if (act === "side") {
+    } else if (act === "face") {
       // In 3D the flip lands on the 2D editor of the other face.
       if (!flatMode) setFlatMode(true);
       setActiveView(designState.activeView === "front" ? "back" : "front");
@@ -5298,7 +5298,8 @@ function atlSyncColors() {
 
 /** The side button names the face it goes to; the stack follows "any element?". */
 function atlSyncTools() {
-  const side = document.getElementById("atl-side");
+  // The rail id is atl-face: shell.js owns #atl-side (the site menu drawer).
+  const side = document.getElementById("atl-face");
   if (!side) return;
   const toBack = designState.activeView === "front";
   const label = side.querySelector("span");
@@ -5306,7 +5307,8 @@ function atlSyncTools() {
   label.setAttribute("data-i18n", k[0]); // i18n.apply re-translates it
   label.textContent = CT(k[0], k[1]);
   const any = elementsOf("front").length + elementsOf("back").length > 0;
-  document.getElementById("atl-col").hidden = any;
+  const col = document.getElementById("atl-col");
+  if (col) col.hidden = any;
   atlSyncStrip(); // LOOM-309: an empty design shows the sizes
 }
 
