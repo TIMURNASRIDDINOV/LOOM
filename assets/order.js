@@ -116,6 +116,12 @@
   const thumb = (key) => '<span class="atl-thumb atl-cv">' +
     (key ? '<img data-key="' + esc(key) + '" alt="" hidden>' : ic('bag')) + '</span>'
 
+  const meta = (it) => {
+    const C = window.LOOM_CART
+    const bits = C && C.summarize ? C.summarize(it.design_json) : []
+    return bits.concat(fill(T('atl.pcs'), { n: it.quantity || 1 })).join(' · ')
+  }
+
   /* ── order state ─────────────────────────────────────────────── */
   const isP2p = (o) => o.payment_method === 'p2p'
   const owes = (o) => isP2p(o) && o.status === 'new' && (o.payment_status === 'unpaid' || o.payment_status === 'failed')
@@ -233,7 +239,8 @@
         sub = fill(T('atl.orders.payWithin'), { min })
       }
       return '<a class="atl-row" href="order.html?id=' + o.id + '">' + thumb(o.front_mockup_key) +
-        '<span class="atl-row-tx" style="gap:4px"><b>' + esc(num(o.id) + ' · ' + sub) + '</b><span>' + pill(o) + '</span></span>' +
+        '<span class="atl-row-tx" style="gap:4px"><b>' + esc(num(o.id) + ' · ' + sub) + '</b><span>' + pill(o) + '</span>' +
+          (stage(o) >= 0 && stage(o) < 5 && !owes(o) ? bar(stage(o)) : '') + '</span>' +
         '<span class="atl-row-v atl-num">' + esc(som(o.total_price)) + '</span>' + ic('chev', 's') + '</a>'
     }
     const grp = (key, list) => list.length
@@ -412,7 +419,7 @@
     const delivery = o.delivery_fee || 0
     const itemsSum = items.reduce((s, it) => s + (it.unit_price || 0) * (it.quantity || 1), 0)
     const list = items.map((it) => '<div class="atl-row">' + thumb(it.front_mockup_key) +
-      '<span class="atl-row-tx"><b>' + esc(it.product_name || '—') + '</b><i>' + esc(fill(T('atl.pcs'), { n: it.quantity || 1 })) + '</i></span>' +
+      '<span class="atl-row-tx"><b>' + esc(it.product_name || '—') + '</b><i>' + esc(meta(it)) + '</i></span>' +
       '<span class="atl-row-v atl-num">' + esc(som((it.unit_price || 0) * (it.quantity || 1))) + '</span></div>').join('')
     return '<aside class="atl-ord-side atl-only-d">' +
       '<section class="atl-card"><h2 class="atl-t3">' + esc(T('atl.co.summary', 'Sizning buyurtmangiz')) + '</h2>' +
@@ -506,13 +513,52 @@
     for (let i = log.length - 1; i >= 0; i--) if (log[i].new_status === status) return log[i].changed_at
     return null
   }
+  /* cur = index of the step the order is in; cur === list.length = all done
+     (the last step is then the current one for screen readers). */
   function steps(list, cur) {
+    const last = list.length - 1
     return '<ol class="atl-steps">' + list.map((s, j) => {
       const cls = j < cur ? 'atl-done' : j === cur ? 'atl-cur' : ''
       const dot = j < cur ? ic('check', 's') : j === cur ? '' : String(j + 1)
-      return '<li' + (cls ? ' class="' + cls + '"' : '') + '><span class="atl-steps-dot">' + dot + '</span><span><b>' + esc(s[0]) + '</b>' +
+      const now = j === cur || (cur > last && j === last)
+      return '<li' + (cls ? ' class="' + cls + '"' : '') + (now ? ' aria-current="step"' : '') + '><span class="atl-steps-dot">' + dot + '</span><span><b>' + esc(s[0]) + '</b>' +
         (s[1] ? '<i>' + esc(s[1]) + '</i>' : '') + '</span></li>'
     }).join('') + '</ol>'
+  }
+
+  /* ── tracking (LOOM-383): five steps from the statuses the API has ──
+     received → paid / confirmed → printing → shipped → delivered.
+     0-based index of the current step; 5 = delivered (all done);
+     -1 = cancelled (no timeline). */
+  function stage(o) {
+    if (o.status === 'cancelled') return -1
+    if (o.status === 'delivered') return 5
+    if (o.status === 'shipped') return 3
+    if (o.status === 'producing' || o.status === 'confirmed' || (isP2p(o) && o.payment_status === 'paid')) return 2
+    return 1
+  }
+  /** Five thin segments: done ink, current red. Used in the list and the detail card. */
+  function bar(cur) {
+    let h = ''
+    for (let j = 0; j < 5; j++) h += '<i' + (j < cur ? ' class="is-done"' : j === cur ? ' class="is-cur"' : '') + '></i>'
+    return '<span class="atl-trk-bar" aria-hidden="true">' + h + '</span>'
+  }
+  function track(o) {
+    const cur = stage(o)
+    const p2p = isP2p(o)
+    const at = (ms) => when(ms, true)
+    const list = [
+      [T('atl.trk.s1'), at(o.created_at)],
+      [p2p ? (cur > 1 ? T('atl.st.paid') : T('atl.placed.checking')) : T('atl.trk.s2cod'),
+        cur > 1 ? at(p2p ? (o.paid_at || logAt('confirmed')) : logAt('confirmed'))
+          : p2p && o.payment_status === 'pending' ? T('atl.od.checkingSub') : ''],
+      [T('atl.trk.s3'), cur > 2 ? at(logAt('producing')) : cur === 2 ? T(o.status === 'producing' ? 'atl.trk.s3Now' : 'atl.trk.s3Wait') : ''],
+      [T('atl.trk.s4'), cur > 3 ? at(logAt('shipped')) : cur === 3 ? T('atl.od.shippedSub') : ''],
+      [T('atl.st.delivered'), cur > 4 ? at(logAt('delivered')) : '']
+    ]
+    return '<section class="atl-card atl-trk" aria-labelledby="trk-h"><div class="atl-trk-hd"><h2 class="atl-t3" id="trk-h">' +
+      esc(T('atl.trk.title')) + '</h2><span class="atl-sm atl-num">' + esc(fill(T('atl.trk.step'), { n: Math.min(cur + 1, 5), total: 5 })) + '</span></div>' +
+      bar(cur) + steps(list, cur) + '</section>'
   }
 
   /* ── receipt sent: what happens next ─────────────────────────── */
@@ -523,12 +569,7 @@
       '<span class="atl-ord-ring atl-cv">' + ic('clock') + '</span>' +
       '<h1 class="atl-t1">' + esc(T('atl.placed.h1')) + '</h1>' +
       '<p class="atl-lead">' + fill(lead, { order: esc(num(o.id)), amount: esc(som(o.total_price)) }) + '</p>' +
-      steps([
-        [T('atl.placed.sent'), when(o.receipt_at, true)],
-        [T('atl.placed.checking'), T('atl.placed.checkingSub')],
-        [T('atl.placed.production'), T('atl.placed.productionSub')],
-        [T('atl.placed.delivery'), T('atl.placed.deliverySub')]
-      ], 1) +
+      track(o) +
       '<div class="atl-btns"><button type="button" class="atl-btn atl-btn-g" data-act="track" data-tma-main>' + esc(T('atl.placed.track')) + '</button>' +
       '<a class="atl-btn" href="catalog.html">' + esc(T('atl.placed.backCatalog')) + '</a></div></div>'
   }
@@ -538,27 +579,10 @@
     setTitle(num(o.id))
     const p2p = isP2p(o)
     const items = S.data.items || []
-    let stepHtml = ''
-    let cur = 0
-    if (o.status !== 'cancelled') {
-      if (p2p) {
-        // Steps follow the money: receipt, confirmed payment, production, road, door.
-        const pay = o.payment_status
-        cur = o.status === 'delivered' ? 5 : o.status === 'shipped' ? 3 : pay === 'paid' ? 2 : 1
-        stepHtml = steps([
-          [T('atl.placed.sent'), when(o.receipt_at, true)],
-          [pay === 'paid' ? T('atl.st.paid') : T('atl.placed.checking'),
-            pay === 'paid' ? T('atl.od.paidSub') : cur === 1 ? T('atl.od.checkingSub') : ''],
-          [T('atl.placed.production'), cur === 2 ? T('atl.placed.productionSub') : ''],
-          [T('atl.st.shipped'), cur === 3 ? T('atl.od.shippedSub') : ''],
-          [T('atl.st.delivered'), cur >= 5 ? when(logAt('delivered')) : '']
-        ], cur)
-      } else {
-        const order = ['new', 'confirmed', 'producing', 'shipped', 'delivered']
-        cur = o.status === 'delivered' ? 5 : order.indexOf(o.status)
-        stepHtml = steps(order.map((s) => [codLabel(s), when(logAt(s))]), cur)
-      }
-    }
+    const stepHtml = o.status === 'cancelled'
+      ? '<p class="atl-banner" role="status">' + ic('alert', 's') + '<span class="atl-banner-tx"><span>' +
+          esc(T('atl.trk.cancelled')) + (logAt('cancelled') ? ' · ' + esc(when(logAt('cancelled'), true)) : '') + '</span></span></p>'
+      : track(o)
 
     const paySub = p2p
       ? som(o.total_price) + ' · ' + (o.payment_status === 'paid' ? T('atl.od.payPaid') : o.payment_status === 'failed' ? T('atl.od.payNotFound') : T('atl.od.payChecking'))
@@ -567,7 +591,7 @@
       '<span class="atl-row-ico">' + ic(icon, 's') + '</span><span class="atl-row-tx"><b>' + esc(b) + '</b>' + (i ? '<i>' + esc(i) + '</i>' : '') + '</span>' +
       (href ? ic('chev', 's') + '</a>' : '</div>')
     const rows = '<div class="atl-lst">' +
-      (o.address ? row('pin', o.address, o.comment || '') : '') +
+      (o.address ? row('pin', o.address, [o.customer_name, o.customer_phone, o.comment].filter(Boolean).join(' · ')) : '') +
       row('cash', p2p ? T('atl.co.p2p') : T('co.cod'), paySub) +
       row('tg', T('atl.od.question'), 'Telegram: @looom_design_bot', BOT) + '</div>'
     const beforeProduction = o.status === 'new' || o.status === 'confirmed'
@@ -576,7 +600,7 @@
     const itemsSum = items.reduce((s, it) => s + (it.unit_price || 0) * (it.quantity || 1), 0)
     const delivery = o.delivery_fee || 0
     const list = items.map((it) => '<div class="atl-row">' + thumb(it.front_mockup_key) +
-      '<span class="atl-row-tx"><b>' + esc(it.product_name || '—') + '</b><i>' + esc(fill(T('atl.pcs'), { n: it.quantity || 1 })) + '</i></span>' +
+      '<span class="atl-row-tx"><b>' + esc(it.product_name || '—') + '</b><i>' + esc(meta(it)) + '</i></span>' +
       '<span class="atl-row-v atl-num">' + esc(som((it.unit_price || 0) * (it.quantity || 1))) + '</span></div>').join('')
     const sum = '<div class="atl-price-lines">' +
       (delivery ? '<div><span>' + esc(T('atl.sum.items')) + '</span><span>' + esc(som(itemsSum || o.total_price - delivery)) + '</span></div>' +
@@ -584,7 +608,7 @@
       '<div class="atl-price-tot"><span>' + esc(T('atl.sum.total')) + '</span><span>' + esc(som(o.total_price)) + '</span></div></div>'
 
     main.innerHTML = '<div class="atl-two atl-ord-det"><div class="atl-ord-col">' +
-      '<div class="atl-ord-col atl-ord-head" style="gap:6px"><h1 class="atl-t1">' + esc(fill(T('atl.od.h1'), { order: num(o.id) })) + '</h1><span>' + pill(o) + '</span>' +
+      '<div class="atl-ord-col atl-ord-head" style="gap:6px"><h1 class="atl-t1 atl-only-d">' + esc(fill(T('atl.od.h1'), { order: num(o.id) })) + '</h1><span>' + pill(o) + '</span>' +
       '<span class="atl-sm">' + esc(when(o.created_at, true)) + '</span></div>' +
       stepHtml + rows + cancelBtn + '</div>' +
       '<section class="atl-card atl-stick">' + (list ? '<div class="atl-lst">' + list + '</div>' : '') + sum + '</section></div>'
