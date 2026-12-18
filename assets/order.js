@@ -76,7 +76,8 @@
     tg: 'M21 4L3 11l6 2 2 6 3-4 5 4z',
     chev: 'M9 5l7 7-7 7',
     receipt: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
-    bag: 'M5 8h14l-1 12H6zM9 8V7a3 3 0 016 0v1'
+    bag: 'M5 8h14l-1 12H6zM9 8V7a3 3 0 016 0v1',
+    gift: 'M4 9h16v4H4zM6 13h12v8H6zM12 9v12M12 9c-2-4-6-3-5-1s5 1 5 1zm0 0c2-4 6-3 5-1s-5 1-5 1'
   }
   const ic = (n, s) => '<svg class="atl-ic' + (s ? ' atl-ic-s' : '') + '" viewBox="0 0 24 24" aria-hidden="true"><path d="' + P[n] + '"/></svg>'
 
@@ -263,7 +264,11 @@
     if (!keepView || !S.view) {
       if (owes(o)) S.view = 'pay'
       else if (data.can_revive) S.view = S.revive ? 'pay' : 'expired'
-      else S.view = 'detail'
+      // Pay on arrival, straight from checkout (LOOM-390): say what happens next once.
+      else if (!S.view && !isP2p(o) && o.status === 'new' && /[?&]placed=1\b/.test(location.search)) {
+        S.view = 'placed'
+        try { history.replaceState(null, '', location.pathname + '?id=' + encodeURIComponent(orderId)) } catch (e) { /* old browser */ }
+      } else S.view = 'detail'
     }
     // A stored receipt counts as uploaded (the server never sends it back).
     if (o.receipt && S.upload === 'none') S.upload = 'done'
@@ -551,7 +556,7 @@
       [T('atl.trk.s1'), at(o.created_at)],
       [p2p ? (cur > 1 ? T('atl.st.paid') : T('atl.placed.checking')) : T('atl.trk.s2cod'),
         cur > 1 ? at(p2p ? (o.paid_at || logAt('confirmed')) : logAt('confirmed'))
-          : p2p && o.payment_status === 'pending' ? T('atl.od.checkingSub') : ''],
+          : p2p && o.payment_status === 'pending' ? T('atl.od.checkingSub') : !p2p ? T('atl.trk.s2codWait') : ''],
       [T('atl.trk.s3'), cur > 2 ? at(logAt('producing')) : cur === 2 ? T(o.status === 'producing' ? 'atl.trk.s3Now' : 'atl.trk.s3Wait') : ''],
       [T('atl.trk.s4'), cur > 3 ? at(logAt('shipped')) : cur === 3 ? T('atl.od.shippedSub') : ''],
       [T('atl.st.delivered'), cur > 4 ? at(logAt('delivered')) : '']
@@ -564,10 +569,11 @@
   /* ── receipt sent: what happens next ─────────────────────────── */
   function renderPlaced(o) {
     setTitle(T('atl.placed.title'))
-    const lead = esc(T('atl.placed.leadHtml')).replace(/&lt;b&gt;/g, '<b class="atl-num">').replace(/&lt;\/b&gt;/g, '</b>')
+    const cod = !isP2p(o) // pay on arrival: no payment check, the courier takes the money
+    const lead = esc(T(cod ? 'atl.placed.codLeadHtml' : 'atl.placed.leadHtml')).replace(/&lt;b&gt;/g, '<b class="atl-num">').replace(/&lt;\/b&gt;/g, '</b>')
     main.innerHTML = '<div class="atl-wrap-narrow atl-ord-col">' +
-      '<span class="atl-ord-ring atl-cv">' + ic('clock') + '</span>' +
-      '<h1 class="atl-t1">' + esc(T('atl.placed.h1')) + '</h1>' +
+      '<span class="atl-ord-ring atl-cv">' + ic(cod ? 'check' : 'clock') + '</span>' +
+      '<h1 class="atl-t1">' + esc(T(cod ? 'atl.placed.codH1' : 'atl.placed.h1')) + '</h1>' +
       '<p class="atl-lead">' + fill(lead, { order: esc(num(o.id)), amount: esc(som(o.total_price)) }) + '</p>' +
       track(o) +
       '<div class="atl-btns"><button type="button" class="atl-btn atl-btn-g" data-act="track" data-tma-main>' + esc(T('atl.placed.track')) + '</button>' +
@@ -586,13 +592,14 @@
 
     const paySub = p2p
       ? som(o.total_price) + ' · ' + (o.payment_status === 'paid' ? T('atl.od.payPaid') : o.payment_status === 'failed' ? T('atl.od.payNotFound') : T('atl.od.payChecking'))
-      : som(o.total_price) + ' · ' + T('co.codHint')
+      : som(o.total_price) + ' · ' + (o.payment_status === 'paid' ? T('atl.od.payPaid') : T('atl.od.codPay') + ', ' + T('co.codHint').toLowerCase())
     const row = (icon, b, i, href) => (href ? '<a class="atl-row" href="' + href + '" target="_blank" rel="noopener">' : '<div class="atl-row">') +
       '<span class="atl-row-ico">' + ic(icon, 's') + '</span><span class="atl-row-tx"><b>' + esc(b) + '</b>' + (i ? '<i>' + esc(i) + '</i>' : '') + '</span>' +
       (href ? ic('chev', 's') + '</a>' : '</div>')
     const rows = '<div class="atl-lst">' +
-      (o.address ? row('pin', o.address, [o.customer_name, o.customer_phone, o.comment].filter(Boolean).join(' · ')) : '') +
-      row('cash', p2p ? T('atl.co.p2p') : T('co.cod'), paySub) +
+      (o.address ? row('pin', o.address, [o.recipient_name || o.customer_name, o.recipient_phone || o.customer_phone, o.comment].filter(Boolean).join(' · ')) : '') +
+      (o.is_gift ? row('gift', T('atl.od.gift'), o.gift_note || '') : '') +
+      row('cash', p2p ? T('atl.co.p2p') : T('atl.co.cod'), paySub) +
       row('tg', T('atl.od.question'), 'Telegram: @looom_design_bot', BOT) + '</div>'
     const beforeProduction = o.status === 'new' || o.status === 'confirmed'
     const cancelBtn = beforeProduction ? '<a class="atl-btn atl-btn-w" href="' + BOT + '" target="_blank" rel="noopener">' + esc(T('atl.od.cancelWrite')) + '</a>' : ''

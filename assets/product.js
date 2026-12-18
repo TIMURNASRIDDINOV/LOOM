@@ -21,8 +21,8 @@
                next to Savatga (W104).
    Telegram: the add button carries data-tma-main (shell.js puts it on
    the MainButton); once the size is in the cart the MainButton goes
-   to the cart. TODO(favourites): the heart from the canvas comes with
-   the account favourites backend; no heart here until then.
+   to the cart. Favourites heart (LOOM-388, assets/fav.js) sits on
+   the picture's top-right corner.
    Unknown slug → the 404 block.
 ================================================================ */
 'use strict';
@@ -381,6 +381,7 @@
         (n > 1 ? '<span class="pd-dots" aria-hidden="true">' + pics.map(function (a, i) { return '<i' + (i === S.gi ? ' class="on"' : '') + '></i>'; }).join('') + '</span>' +
           '<span class="pd-count atl-only-d atl-num" aria-hidden="true">' + (S.gi + 1) + ' / ' + n + '</span>' : '') +
         '<button type="button" class="atl-ib pd-zbtn" data-act="zoom" aria-label="' + esc(t('atl.prod.zoom', 'To‘liq ekranda ko‘rish')) + '">' + ic('expand') + '</button>' +
+        (window.LOOM_FAV ? window.LOOM_FAV.heart('product', S.p.id, nameOf(S.p)) : '') +
       '</div>';
     var tr = document.getElementById('pd-track');
     tr.scrollLeft = S.gi * tr.clientWidth;
