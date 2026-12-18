@@ -30,7 +30,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/atelye.css?v=11" />
+  <link rel="stylesheet" href="assets/atelye.css?v=12" />
   <style>
     /* Catalog only (canvas L201–L205 phone, W102a/W102 desktop). Shared
        components and the big product card (.atl-pgrid-r) are in assets/atelye.css. */
@@ -85,6 +85,14 @@
     .ct-all { min-height: 44px; padding: 0 4px; display: inline-flex; align-items: center; gap: 4px; font: 600 14.5px var(--f); color: var(--ink); text-decoration: none; }
     .ct-all svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     .ct-all:hover span { text-decoration: underline; text-underline-offset: 3px; }
+    /* garment page (W102): coming-soon garments; no notify button (no backend) */
+    .ct-soonl { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+    .ct-soonc { display: flex; min-height: 112px; border-radius: 14px; background: var(--surface); box-shadow: 0 0 0 1px var(--ln); overflow: hidden; }
+    .ct-soonc-i { position: relative; width: 112px; flex: none; background: var(--canvas); }
+    .ct-soonc-i img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 10px; opacity: .55; filter: grayscale(1); }
+    .ct-soonc-t { flex: 1; min-width: 0; padding: 14px 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+    .ct-soonc-b { padding: 2px 8px; border-radius: 6px; background: var(--surface2); font: 600 12px var(--f); }
+    .ct-soonc-t b { font: 700 15.5px/1.25 var(--f); }
     .ct-crumbs ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; font-size: 14px; color: var(--mut); }
     .ct-crumbs a { color: inherit; }
     .ct-crumbs [aria-current] { color: var(--ink); font-weight: 600; }
@@ -138,15 +146,19 @@
       .ct-band-b a { height: 48px; padding: 0 20px; border-radius: 8px; display: inline-flex; align-items: center; font: 700 15px var(--f); text-decoration: none; }
       .ct-band-p { background: #fff; color: #14171a; }
       .ct-band-g { color: #fff; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .8); }
-      .ct-trust { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--ln); }
-      .ct-trust li { display: flex; align-items: center; gap: 14px; padding: 22px 24px; }
-      .ct-trust li + li { box-shadow: inset 1px 0 0 var(--ln); }
-      .ct-trust li > span:last-child { display: flex; flex-direction: column; font-size: 14px; color: var(--mut); }
-      .ct-trust b { font: 700 15.5px var(--f); color: var(--ink); }
-      .ct-trust a { color: inherit; }
-      .ct-tr-ic { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--surface2); display: grid; place-items: center; }
-      .ct-tr-ic svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
+      /* garment list (W102): section tabs, wide blank card */
+      .ct-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: -8px; }
+      .ct-tabs a { height: 40px; padding: 0 14px; border-radius: 20px; background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--ln); display: inline-flex; align-items: center; font: 600 14.5px var(--f); text-decoration: none; }
+      .ct-tabs a:hover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 50%, transparent); }
+      .ct-tabs a[aria-current="true"] { background: var(--ink); color: var(--surface); box-shadow: none; }
+      .ct-soonl { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+      .atl-blank-wide { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 880px; }
+      .atl-blank-wide .atl-blank-img { aspect-ratio: auto; min-height: 320px; }
+      .atl-blank-wide .atl-blank-tx { padding: 22px 24px; }
+      .atl-blank-wide .atl-blank-hd { flex-direction: column; gap: 6px; }
+      .atl-blank-wide .atl-blank-hd a { font-size: 21px; }
+      .atl-blank-wide .atl-blank-hd b { font-size: 20px; }
       /* garment list (W102): the create card becomes a dark banner */
       .ct-make { position: relative; padding: 32px 36px; border-radius: 14px; background: #14171a; color: #fff; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); align-items: center; gap: 16px 40px; }
       .ct-make-h { flex-direction: column; gap: 16px; }
@@ -256,7 +268,7 @@
       </section>
       <ul class="ct-trust" aria-label="Доставка и оплата" data-i18n-attr="aria-label:atl.cat.trustAria">
         <li><span class="ct-tr-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z"/></svg></span><span><b data-i18n="atl.cat.trustDel">Доставка 30 000 сум</b><span data-i18n="atl.cat.trustDelSub">По Ташкенту 2–4 рабочих дня</span></span></li>
-        <li><span class="ct-tr-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 6h18v12H3zM3 10h18M7 15h4"/></svg></span><span><b data-i18n="atl.prod.prepay">Предоплата</b><span data-i18n="atl.prod.prepaySub">Перевод на карту LOOM, с чеком</span></span></li>
+        <li><span class="ct-tr-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 6h18v12H3zM3 10h18M7 15h4"/></svg></span><span><b data-i18n="atl.cat.trustPay">Картой или при получении</b><span data-i18n="atl.cat.trustPaySub">Заранее на карту LOOM или курьеру при получении</span></span></li>
         <li><span class="ct-tr-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M21 4L3 11l6 2 2 6 3-4 4 3z"/></svg></span><span><b data-i18n="atl.cat.trustHelp">Вопросы — в Telegram</b><a href="https://t.me/looom_design_bot" rel="noopener">@looom_design_bot</a></span></li>
       </ul>
     </div>
@@ -280,16 +292,16 @@
   </footer>
 
   <script src="assets/config.js?v=11"></script>
-  <script src="assets/i18n.js?v=76"></script>
+  <script src="assets/i18n.js?v=77"></script>
   <script src="assets/auth.js?v=7"></script>
   <script src="assets/sheet-drag.js?v=1"></script>
   <script src="assets/tma.js?v=7"></script>
-  <script src="assets/shell.js?v=8"></script>
+  <script src="assets/shell.js?v=9"></script>
   <script src="assets/toast.js?v=2"></script>
   <script src="assets/fav.js?v=2"></script>
   <script src="assets/cart.js?v=14"></script>
   <script defer src="assets/track.js?v=6"></script>
   <script defer src="assets/analytics.js?v=5"></script>
-  <script src="products-catalog.js?v=19"></script>
+  <script src="products-catalog.js?v=20"></script>
 </body>
 </html>

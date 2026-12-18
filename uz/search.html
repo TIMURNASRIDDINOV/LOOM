@@ -32,7 +32,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/assets/atelye.css?v=11" />
+  <link rel="stylesheet" href="/assets/atelye.css?v=12" />
   <style>
     /* Search only (canvas L206–L208 phone, W103/W103b desktop). The card
        grid is the shared .atl-pgrid-r from assets/atelye.css. */
@@ -64,8 +64,16 @@
     .sr-none .atl-btn-p { height: 52px; padding: 0 22px; border-radius: 16px; font-size: 16px; font-weight: 800; }
     .sr-none .atl-btn:not(.atl-btn-p) { box-shadow: none; color: var(--mut); }
     /* none: the heading is the message; it shows on the phone too */
-    .sr[data-st="none"] .sr-h1 { order: 2; text-align: center; padding-top: 32px; }
+    .sr[data-st="none"] .sr-h1 { order: 2; text-align: center; }
     .sr[data-st="none"] .sr-none { order: 3; }
+    .sr-none-img { order: 1; align-self: center; width: auto; max-width: 200px; max-height: 150px; margin-top: 32px; }
+    .sr-none-b { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    /* W103 results: the last tile asks for your own design */
+    .sr-own { position: relative; min-height: 100%; aspect-ratio: auto; border-radius: 14px; background: #ffe3df; color: #14171a; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 10px; padding: 16px; text-decoration: none; }
+    .sr-own img { position: absolute; inset: 0 0 30% 0; width: 100%; height: 70%; object-fit: contain; padding: 12px; }
+    .sr-own b { position: relative; font: 800 17px/1.2 var(--f); }
+    .sr-own span { position: relative; height: 40px; padding: 0 16px; border-radius: var(--r-btn); background: var(--cta); color: #fff; display: inline-flex; align-items: center; font: 700 14.5px var(--f); }
+    .sr-own:hover span { background: var(--cta-press); }
     .sr[data-st="none"] .sr-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
     @media (max-width: 899.98px) {
@@ -82,10 +90,19 @@
       .sr-h1 { font-size: 40px; font-weight: 800; font-stretch: 112%; line-height: 1.05; }
       .sr-status { font-size: 15.5px; margin-top: -16px; }
       .sr-form { max-width: 720px; }
+      /* the header holds the search form on desktop (LOOM-394, W103) */
+      html:not(.tma) .atl-hdr ~ main .sr-form { display: none; }
       .sr-chip { background: var(--surface); box-shadow: inset 0 0 0 1px var(--ln); }
       .sr-chip:hover { box-shadow: inset 0 0 0 1px var(--ink); background: var(--surface); }
       .sr[data-st="none"] .sr-h1 { order: 0; text-align: left; padding-top: 0; font-size: 36px; }
-      .sr[data-st="none"] .sr-none { order: 0; flex-direction: row; gap: 8px; }
+      /* W103b: picture left, text right */
+      .sr[data-st="none"] { display: grid; grid-template-columns: 240px minmax(0, 1fr); column-gap: 40px; row-gap: 12px; align-items: start; }
+      .sr[data-st="none"] > * { grid-column: 2; }
+      .sr[data-st="none"] .sr-none-img { grid-column: 1; grid-row: 1 / span 3; max-width: 240px; max-height: 180px; margin: 0; }
+      .sr[data-st="none"] .sr-none { order: 0; align-items: flex-start; text-align: left; gap: 16px; }
+      .sr-none-sub { color: var(--mut); font-size: 16px; }
+      .sr-none-b { flex-direction: row; gap: 8px; }
+      .sr-none-pop { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--mut); font-size: 14.5px; }
       .sr-none .atl-btn-p { height: 48px; border-radius: var(--r-btn); font-size: 15px; font-weight: 700; }
       .sr-none .atl-btn:not(.atl-btn-p) { box-shadow: inset 0 0 0 1px var(--ln); color: var(--ink); }
     }
@@ -141,10 +158,16 @@
     <!-- L207 / W103: results -->
     <div class="atl-pgrid atl-pgrid-r" id="sr-hits" aria-labelledby="sr-h1" hidden></div>
 
-    <!-- L208 / W103b: nothing found; the heading above says so -->
+    <!-- L208 / W103b: nothing found; the heading above says so. The
+         picture sits before the heading (CSS order). -->
+    <img class="sr-none-img" id="sr-none-img" src="/images/catalog/search-none.webp" width="440" height="313" alt="" hidden>
     <div class="sr-none" id="sr-none" hidden>
-      <a class="atl-btn atl-btn-p" href="/configurator.html" data-i18n="atl.sr.make">O‘zim yarataman</a>
-      <button type="button" class="atl-btn" data-sr-clear data-i18n="atl.sr.other">Boshqa so‘z bilan qidirish</button>
+      <p class="sr-none-sub atl-only-d" data-i18n="atl.sr.noneSub">Bunday mahsulot hozircha yo‘q. Uni o‘zingiz yaratishingiz mumkin.</p>
+      <div class="sr-none-b">
+        <a class="atl-btn atl-btn-p" href="/configurator.html" data-i18n="atl.sr.make">O‘zim yarataman</a>
+        <button type="button" class="atl-btn" data-sr-clear data-i18n="atl.sr.other">Boshqa so‘z bilan qidirish</button>
+      </div>
+      <div class="sr-none-pop atl-only-d"><span data-i18n="atl.sr.popular">Ko‘p qidiriladi</span><ul class="sr-chips" id="sr-none-pop"></ul></div>
     </div>
   </main>
 
@@ -164,16 +187,16 @@
   </footer>
 
   <script src="/assets/config.js?v=11"></script>
-  <script src="/assets/i18n.js?v=76"></script>
+  <script src="/assets/i18n.js?v=77"></script>
   <script src="/assets/auth.js?v=7"></script>
   <script src="/assets/sheet-drag.js?v=1"></script>
   <script src="/assets/tma.js?v=7"></script>
-  <script src="/assets/shell.js?v=8"></script>
+  <script src="/assets/shell.js?v=9"></script>
   <script src="/assets/toast.js?v=2"></script>
   <script src="/assets/fav.js?v=2"></script>
   <script src="/assets/cart.js?v=14"></script>
   <script defer src="/assets/track.js?v=6"></script>
   <script defer src="/assets/analytics.js?v=5"></script>
-  <script src="/assets/search.js?v=2"></script>
+  <script src="/assets/search.js?v=3"></script>
 </body>
 </html>

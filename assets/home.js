@@ -4,16 +4,19 @@
    1. Intro loader: wordmark, bar and 000–100 counter, then the red
       curtain wipes into the page. index.html's head script decides
       whether it plays (html.atl-intro); a tap skips it.
-   2. First-visit onboarding: three skippable cards, language picked
-      on the first. Shown once; a visitor who already chose a language
-      is not on a first visit. ?welcome (or ?welcome=2|3) shows it on
-      demand. Never inside Telegram (it has its own first-visit flow).
+   2. First visit (canvas L102): one sheet, "Yaratishni boshlash" or
+      "Avval do‘konni ko‘raman". Shown once; a visitor who already chose
+      a language is not on a first visit (the language lives in the
+      menu and the footer). ?welcome shows it on demand. Never inside
+      Telegram (it has its own first-visit flow).
    3. Seasonal banner: the next holiday by Tashkent date, countdown.
    4. Juftlik to'plamlari: vertical auto carousel.
    5. Scroll fallback for the header/banner scroll animations
       (index.html CSS) where scroll-driven animations are missing.
    6. Tavsiya qilamiz: garments (GET /api/products) and designer
       prints (GET /api/artworks), up to 30 cards, last row veiled.
+   7. Dizaynsiz kiyimlar (desktop, W101): the blank garments with
+      live price, colours and sizes.
    Desktop, signed in: unpaid-order strip under the header.
 ================================================================ */
 'use strict';
@@ -81,126 +84,76 @@
     if (!hold) setTimeout(finish, desk ? D : D + 120);
   }
 
-  /* ── 2. Onboarding ───────────────────────────────────────────── */
+  /* ── 2. First visit: one sheet (canvas L102) ─────────────────── */
+  /* Phone: a bottom sheet that follows the finger (LOOM_SHEET, Vaul
+     curve, same pattern as the cart drawer in assets/cart.js); desktop:
+     a centred card (CSS keyframe). Esc, the backdrop, a drag down or
+     "Avval do‘konni ko‘raman" close it; "Yaratishni boshlash" goes to
+     the configurator. Either way it does not come back. */
   var ONB_KEY = 'loom_onb';
-  var TEE = '<img src="images/home/hero-tee-v1.webp" alt="" width="1200" height="1200">';
-  var ART = [
-    '<span class="atl-onb-g">' + TEE + '</span>',
-    '<span class="atl-onb-g">' + TEE + '<img class="atl-hero-pr" src="images/home/hero-print-suzani-v1.png" alt="" width="800" height="800"></span>',
-    '<span class="atl-onb-g"><img class="atl-onb-pay" src="images/home/onb-pay-v1.webp" alt="" width="600" height="600"></span>'
-  ];
-
   function wantsOnboarding() {
     if (d.classList.contains('tma')) return false;
     if (q.has('welcome')) return true;
     try { return !localStorage.getItem(ONB_KEY) && !localStorage.getItem('loom_lang'); }
     catch (e) { return false; }
   }
+  function isDesk() { return window.matchMedia && matchMedia('(min-width: 900px)').matches; }
 
   function onboarding() {
-    var box = $('atl-onb');
+    var box = $('hm-wel'), dim = $('hm-wel-dim');
     if (!box || !wantsOnboarding()) return;
-    var card = Math.min(3, Math.max(1, parseInt(q.get('welcome'), 10) || 1));
-    var opener = document.activeElement;
-
-    function close() {
-      try { localStorage.setItem(ONB_KEY, '1'); } catch (e) {}
-      box.hidden = true;
-      d.style.overflow = '';
-      d.classList.remove('atl-onb-open');
-      setInert(false);
-      document.removeEventListener('keydown', onKey);
-      if (opener && opener.focus) opener.focus();
-    }
-    function btn(cls, href, key, fb, attr) {
-      return (href ? '<a class="atl-btn ' + cls + '" href="' + href + '"' : '<button type="button" class="atl-btn ' + cls + '"') +
-        ' ' + (attr || '') + '>' + esc(t(key, fb)) + (href ? '</a>' : '</button>');
-    }
-    /* desktop: one dialog, the three cards side by side */
-    function renderDesk(focus) {
-      box.classList.add('atl-onb-d');
-      $('atl-onb-art').hidden = true;
-      $('atl-onb-dots').hidden = true;
-      $('atl-onb-skip').hidden = true;
-      $('atl-onb-l').hidden = true;
-      $('atl-onb-h').textContent = t('atl.onb.title', 'LOOM qanday ishlaydi');
-      var cur = I() ? I().getLang() : 'ru';
-      [].forEach.call($('atl-onb-lang').children, function (b) {
-        b.setAttribute('aria-pressed', String(b.getAttribute('data-lang') === cur));
-      });
-      var top = box.querySelector('.atl-onb-top');
-      if (!top.querySelector('[data-onb-x]')) {
-        top.insertAdjacentHTML('beforeend', '<button type="button" class="atl-ib" data-onb-close data-onb-x>' +
-          '<svg class="atl-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>');
-      }
-      top.querySelector('[data-onb-x]').setAttribute('aria-label', t('atl.close', 'Yopish'));
-      var cards = $('atl-onb-cards');
-      if (!cards) {
-        cards = document.createElement('div');
-        cards.id = 'atl-onb-cards';
-        cards.className = 'atl-onb-cards';
-        $('atl-onb-l').parentNode.insertBefore(cards, $('atl-onb-btns'));
-      }
-      cards.innerHTML = ART.map(function (a, i) {
-        return '<div class="atl-onb-card"><span class="atl-cv">' + a + '</span>' +
-          '<b class="atl-t3">' + esc(t('atl.onb.t' + (i + 1), '')) + '</b><p>' + esc(t('atl.onb.l' + (i + 1), '')) + '</p></div>';
-      }).join('');
-      $('atl-onb-btns').innerHTML = btn('', '', 'atl.skip', 'O‘tkazib yuborish', 'data-onb-close') +
-        btn('atl-btn-p', 'configurator.html', 'atl.nav.create', 'Dizayn yaratish', 'data-onb-done');
-      if (focus) $('atl-onb-h').focus();
-    }
-    function render(focus) {
-      if (desk) return renderDesk(focus);
-      $('atl-onb-art').innerHTML = ART[card - 1];
-      $('atl-onb-h').textContent = t('atl.onb.t' + card, '');
-      $('atl-onb-l').textContent = t('atl.onb.l' + card, '');
-      var dots = $('atl-onb-dots');
-      dots.setAttribute('aria-label', card + ' / 3');
-      [].forEach.call(dots.children, function (i, k) { i.classList.toggle('atl-on', k === card - 1); });
-      $('atl-onb-lang').hidden = card !== 1;
-      $('atl-onb-skip').hidden = card === 1;
-      var cur = I() ? I().getLang() : 'ru';
-      [].forEach.call($('atl-onb-lang').children, function (b) {
-        b.setAttribute('aria-pressed', String(b.getAttribute('data-lang') === cur));
-      });
-      $('atl-onb-btns').innerHTML = card < 3
-        ? btn('atl-btn-g', '', 'atl.next', 'Keyingi', 'data-onb-next') +
-          (card === 1 ? btn('', '', 'atl.skip', 'O‘tkazib yuborish', 'data-onb-close') : '')
-        : btn('atl-btn-p', 'configurator.html', 'atl.nav.create', 'Dizayn yaratish', 'data-onb-done') +
-          btn('', 'catalog.html', 'atl.home.toCatalog', 'Katalogni ko‘rish', 'data-onb-done');
-      if (focus) $('atl-onb-h').focus();
-    }
-    /* the page behind the dialog is out of reach for focus and readers */
+    var opener = document.activeElement, timer = 0;
+    function seen() { try { localStorage.setItem(ONB_KEY, '1'); } catch (e) {} }
     function setInert(on) {
       [].forEach.call(document.body.children, function (el) {
-        if (el !== box && el.tagName !== 'SCRIPT' && el.id !== 'loom-consent') el.inert = on;
+        if (el !== box && el !== dim && el.tagName !== 'SCRIPT' && el.id !== 'loom-consent') el.inert = on;
       });
     }
+    function close() {
+      if (box.hidden || timer) return;
+      seen();
+      document.removeEventListener('keydown', onKey);
+      function done() {
+        timer = 0;
+        box.hidden = dim.hidden = true;
+        box.style.transform = dim.style.opacity = '';
+        d.classList.remove('atl-onb-open');
+        setInert(false);
+        if (opener && opener.focus && document.contains(opener)) opener.focus({ preventScroll: true });
+      }
+      if (isDesk() || reduce) return done();
+      box.style.transform = 'translateY(105%)';
+      dim.style.opacity = '0';
+      timer = setTimeout(done, 320);
+    }
     function onKey(e) {
-      if (e.key === 'Escape') return close();
+      if (e.key === 'Escape') { e.preventDefault(); return close(); }
       if (e.key !== 'Tab') return;
-      var f = [].filter.call(box.querySelectorAll('a[href],button,[tabindex="0"]'), function (x) { return x.offsetParent; });
-      if (!f.length) return;
-      if (e.shiftKey && (document.activeElement === f[0] || !box.contains(document.activeElement))) { e.preventDefault(); f[f.length - 1].focus(); }
+      var f = [].filter.call(box.querySelectorAll('a[href],button'), function (x) { return x.offsetParent; });
+      if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
       else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
     }
-
     box.addEventListener('click', function (e) {
-      var b = e.target.closest('button,a');
-      if (!b) return;
-      if (b.hasAttribute('data-lang')) { if (I()) I().setLang(b.getAttribute('data-lang')); return; }
-      if (b.hasAttribute('data-onb-next')) { card++; render(true); return; }
-      if (b.hasAttribute('data-onb-close')) return close();
-      if (b.hasAttribute('data-onb-done')) { try { localStorage.setItem(ONB_KEY, '1'); } catch (x) {} }
+      if (e.target.closest('[data-wel-close]')) close();
+      else if (e.target.closest('[data-wel-go]')) seen();
     });
-    window.addEventListener('loom:langchange', function () { if (!box.hidden) render(false); });
-    document.addEventListener('keydown', onKey);
-    render(false);
-    box.hidden = false;
-    d.style.overflow = 'hidden';
+    dim.addEventListener('click', close);
+    if (window.LOOM_SHEET) window.LOOM_SHEET.attach(box, { onClose: close, backdrop: dim, enabled: function () { return !isDesk(); } });
+
+    box.hidden = dim.hidden = false;
     d.classList.add('atl-onb-open');
     setInert(true);
-    $('atl-onb-h').focus();
+    document.addEventListener('keydown', onKey);
+    if (!isDesk() && !reduce) {
+      /* slide up from below: a CSS transition, so a drag can catch it */
+      box.style.transition = dim.style.transition = 'none';
+      box.style.transform = 'translateY(100%)';
+      dim.style.opacity = '0';
+      void box.offsetHeight;
+      box.style.transition = dim.style.transition = '';
+    }
+    box.style.transform = dim.style.opacity = '';
+    $('hm-wel-h').focus({ preventScroll: true });
   }
   afterIntro.push(onboarding);
   intro();
@@ -384,6 +337,33 @@
     var n = box.children.length, cut = n <= cols ? n : n - (n % cols || cols);
     [].forEach.call(box.children, function (c, k) { c.inert = k >= cut; });
   }
+  /* ── 7. Dizaynsiz kiyimlar (desktop) ─────────────────────────── */
+  function blankCard(p) {
+    var L = I() ? I().getLang() : 'ru';
+    var cfg = (p.config && typeof p.config === 'object') ? p.config : {};
+    var cols = (cfg.colors || []).filter(function (c) { return c.available !== false; })
+      .map(function (c) { return c['name_' + L] || c.name_ru || ''; }).filter(Boolean);
+    var sz = cfg.sizes || [];
+    var meta = [cols.join(', '), sz.length ? sz[0] + (sz.length > 1 ? '–' + sz[sz.length - 1] : '') : ''].filter(Boolean).join(' · ');
+    var href = 'product.html?slug=' + encodeURIComponent(p.slug);
+    var TY = { 'tshirt-regular': 'atl.cat.tee', 'hoodie-regular': 'atl.cat.hoodie', 'sweatshirt': 'atl.cat.sweat' };
+    var nm = TY[p.slug] ? t(TY[p.slug], productName(p)) : productName(p);
+    var img = PHOTO[p.slug] || p.thumbnail_url || '';
+    return '<article class="atl-blank"><a class="atl-blank-img" href="' + href + '" tabindex="-1" aria-hidden="true">' +
+        (img ? '<img src="' + esc(img) + '" alt="" loading="lazy" decoding="async">' : '') + '</a>' +
+      '<div class="atl-blank-tx"><span class="atl-blank-hd"><a href="' + href + '">' + esc(nm) + '</a><b>' + esc(t('atl.land.from', '{price}').replace('{price}', money(p.price))) + '</b></span>' +
+        '<span class="atl-blank-meta">' + esc(meta) + '</span>' +
+        '<span class="atl-blank-b"><a class="atl-btn atl-btn-p" href="configurator.html?slug=' + encodeURIComponent(p.slug) + '">' + esc(t('atl.blank.add', 'Dizayn qo‘shish')) + '</a>' +
+        '<a class="atl-btn" href="' + href + '">' + esc(t('atl.blank.buy', 'Dizaynsiz olish')) + '</a></span></div></article>';
+  }
+  function renderBlanks() {
+    var box = $('home-blanks');
+    if (!box || !garments) return;
+    var list = garments.filter(function (p) { return (p.product_type || 'custom') === 'custom'; }).slice(0, 3);
+    if (list.length) box.innerHTML = list.map(blankCard).join('');
+  }
+  window.addEventListener('loom:langchange', renderBlanks);
+
   function loadRec() {
     var base = api();
     Promise.all([
@@ -396,6 +376,7 @@
       });
       works = ((res[1] && res[1].items) || []).filter(function (a) { return a.image_url; }).slice(0, 12);
       renderRec();
+      renderBlanks();
     }).catch(function () { /* the static cards from index.html stay */ });
   }
   window.addEventListener('loom:langchange', renderRec);

@@ -418,7 +418,32 @@ html.atl-side-open { overflow: hidden; }
 .atl-side-ft { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 12px 12px 16px; border-top: 1px solid var(--ln); }
 
 /* Desktop header (shown from 900 px) */
-.atl-hdr { display: none; }
+.atl-hdr, .atl-hdr-cats { display: none; }
+
+/* Blank garment card (canvas W101 "Dizaynsiz kiyimlar", W102 "Bo‘sh
+   futbolka"): picture, name + live price, colours and sizes from the
+   API, "Dizayn qo‘shish" (configurator) and "Dizaynsiz olish" (product
+   page). Used by index.html and catalog.html (LOOM-394). */
+.atl-blanks { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.atl-blank { border-radius: 14px; background: var(--surface); box-shadow: 0 0 0 1px var(--ln); overflow: hidden; display: flex; flex-direction: column; }
+.atl-blank-img { display: block; aspect-ratio: 5 / 4; background: var(--canvas); overflow: hidden; }
+.atl-blank-img img { width: 100%; height: 100%; object-fit: contain; padding: 16px; display: block; transition: transform 220ms cubic-bezier(.2, 0, 0, 1); }
+.atl-blank:hover .atl-blank-img img { transform: scale(1.03); }
+.atl-blank-tx { padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 14px; flex: 1; }
+.atl-blank-hd { display: flex; align-items: baseline; gap: 12px; }
+.atl-blank-hd a { flex: 1; min-width: 0; font: 700 19px/1.2 var(--f); color: var(--ink); text-decoration: none; }
+.atl-blank-hd a:hover { text-decoration: underline; }
+.atl-blank-hd b { font: 700 16px var(--f); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.atl-blank-meta { color: var(--mut); font-size: 14px; }
+.atl-blank-meta:empty { display: none; }
+.atl-blank-b { display: flex; gap: 8px; margin-top: auto; }
+.atl-blank-b .atl-btn { flex: 1 1 0; height: 44px; padding: 0 10px; }
+.atl-blank-b .atl-btn:not(.atl-btn-p) { background: var(--surface); font-weight: 600; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 50%, transparent); }
+.atl-blank-b .atl-btn:not(.atl-btn-p):hover { background: var(--surface2); }
+@media (prefers-reduced-motion: reduce) {
+  .atl-blank-img img { transition: none; }
+  .atl-blank:hover .atl-blank-img img { transform: none; }
+}
 
 /* Floating cart + back to top (phone; canvas `fab`). No bottom tab bar. */
 .atl-fab-cart { position: fixed; z-index: 30; right: 16px; bottom: calc(24px + var(--atl-sb)); width: 60px; height: 60px; border-radius: 30px; background: var(--ink); color: var(--page); box-shadow: 0 8px 22px rgba(17, 20, 24, .28); display: grid; place-items: center; transition: transform 140ms cubic-bezier(.22, 1, .36, 1); }
@@ -461,6 +486,36 @@ html.atl-onb-open .atl-fab { display: none; }
   .atl-hdr nav a[aria-current="page"]:hover { background: none; }
   .atl-hdr-r { display: flex; gap: 8px; align-items: center; flex: none; }
   .atl-hdr-r .atl-btn-p { padding: 0 16px; }
+  /* LOOM-394 (canvas W101): inline search; the nav gives it the room */
+  .atl-hdr-s { gap: 24px; }
+  .atl-hdr-s nav { flex: none; gap: 2px; }
+  .atl-hdr-q { flex: 1 1 240px; min-width: 0; margin: 0; }
+  .atl-hdr-q .atl-inp { height: 44px; padding: 0 14px; gap: 10px; color: var(--mut); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 50%, transparent); }
+  .atl-hdr-q .atl-inp:focus-within { box-shadow: inset 0 0 0 2px var(--ink); }
+  .atl-hdr-q input { font: 400 15px var(--f); color: var(--ink); }
+  .atl-hdr-q input::placeholder { color: var(--mut); opacity: 1; }
+  .atl-hdr-q input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+  .atl-hdr-s .atl-hdr-r { gap: 4px; }
+  .atl-hdr-s .atl-hdr-r .atl-btn-p { height: 44px; margin-left: 4px; padding: 0 16px 0 12px; gap: 6px; }
+  /* category pills under the bar (not sticky) */
+  .atl-hdr-cats { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px max(40px, calc((100% - 1184px) / 2)); background: var(--surface); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 8%, transparent), 0 1px 0 var(--ln); }
+  .atl-hdr-cats a { height: 48px; padding: 0 16px 0 4px; border-radius: 24px; background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--ln); display: inline-flex; align-items: center; gap: 10px; font: 600 14.5px var(--f); text-decoration: none; transition: box-shadow var(--t-fast) var(--ease); }
+  .atl-hdr-cats a:hover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 50%, transparent); }
+  .atl-hdr-cats a[aria-current="page"] { background: var(--ink); color: var(--surface); box-shadow: none; }
+  .atl-hdr-cat-i { width: 40px; height: 40px; flex: none; border-radius: 50%; background: #e9ecef; overflow: hidden; display: grid; place-items: center; }
+  .atl-hdr-cat-i img { width: 36px; height: 36px; object-fit: contain; }
+  .atl-hdr-cats-sep { width: 1px; height: 28px; margin: 0 6px; background: var(--ln); }
+  .atl-hdr-soon { height: 48px; padding: 0 16px; border-radius: 24px; box-shadow: 0 0 0 1px var(--ln); display: inline-flex; align-items: center; gap: 10px; font: 600 14.5px var(--f); color: var(--mut); }
+  .atl-hdr-soon b { padding: 2px 8px; border-radius: 6px; background: var(--surface2); color: var(--ink); font: 600 12px var(--f); }
+  /* Delivery / payment / help strip (catalog.html and index.html) */
+  .ct-trust { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--ln); }
+  .ct-trust li { display: flex; align-items: center; gap: 14px; padding: 22px 24px; }
+  .ct-trust li + li { box-shadow: inset 1px 0 0 var(--ln); }
+  .ct-trust li > span:last-child { display: flex; flex-direction: column; font-size: 14px; color: var(--mut); }
+  .ct-trust b { font: 700 15.5px var(--f); color: var(--ink); }
+  .ct-trust a { color: inherit; }
+  .ct-tr-ic { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--surface2); display: grid; place-items: center; }
+  .ct-tr-ic svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .atl-hdr-btn, .atl-hdr-cart { width: auto; min-width: 44px; padding: 0 10px; display: inline-flex; gap: 6px; font: 600 14px var(--f); white-space: nowrap; }
   .atl-hdr-cart .atl-bdg { position: static; min-width: 20px; height: 20px; border-radius: 10px; background: var(--ink); color: var(--surface); line-height: 20px; font-size: 11.5px; }
   .atl-hdr-av { width: 30px; height: 30px; border-radius: 50%; background: var(--ink); color: var(--surface); display: grid; place-items: center; font: 700 12px var(--f); }
@@ -505,12 +560,15 @@ html.atl-onb-open .atl-fab { display: none; }
   .atl-hdr-r { gap: 2px; }
   .atl-hdr-cart > [data-i18n] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .atl-hdr-btn, .atl-hdr-cart { padding: 0 6px; }
+  .atl-hdr-s { gap: 12px; }
+  .atl-hdr-q { flex-basis: 120px; }
+  .atl-hdr-cats { padding: 10px 20px; }
   .atl-foot-d { grid-template-columns: 1.2fr 1fr 1fr 1fr; gap: 24px; }
 }
 
 /* Telegram Mini App: Telegram draws the header and the MainButton;
    no footer, no phone bar, no bottom nav. */
-html.tma .atl-mbar, html.tma .atl-fab, html.tma .atl-side, html.tma .atl-foot, html.tma .atl-hdr { display: none; }
+html.tma .atl-mbar, html.tma .atl-fab, html.tma .atl-side, html.tma .atl-foot, html.tma .atl-hdr, html.tma .atl-hdr-cats { display: none; }
 html.tma .atl-has-bnav { padding-bottom: var(--atl-sb); }
 html.tma-main [data-tma-main] { display: none !important; }
 

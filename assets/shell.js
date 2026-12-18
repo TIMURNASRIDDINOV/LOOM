@@ -28,8 +28,9 @@
    Draws: skip link, phone header (redesign 2026-12, canvas L101: one
    grey pill with the wordmark or Back, a Qidirish link (the input
    itself on search.html) and the hamburger; sub pages put their title under it), the phone side menu,
-   desktop header (logo, Katalog, Market, Dizaynerlar, Lab, Yordam,
-   search, language, theme, cart, profile, Dizayn yaratish), the phone floating
+   desktop header (logo, Do‘kon, Katalog, Market, search form,
+   favourites, cart, profile, Yaratish; a row of category pills under
+   it; LOOM-394), the phone floating
    cart + back-to-top buttons (no bottom tab bar any more), the footer
    and an offline strip at the top of <main> while the browser reports
    no connection.
@@ -104,6 +105,7 @@
     basket: 'M3.5 9.5h17l-1.5 8.6a2 2 0 01-2 1.65H7a2 2 0 01-2-1.65zM8 9.5L11 4.5M16 9.5L13 4.5M10 13v3.5M14 13v3.5',
     store: 'M4 9l1.5-5h13L20 9M4 9h16v11H4zM10 20v-5h4v5',
     people: 'M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 20a6.5 6.5 0 0113 0M16 4.5a3.5 3.5 0 010 6.5M18 14a6 6 0 013.5 6',
+    pen: 'M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3',
     spark: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z'
   };
   function ic(n, small) {
@@ -192,6 +194,7 @@
     ['cart.html', 'bag', 'atl.nav.cart', 'Savat'],
     ['order.html', 'box', 'atl.orders.title', 'Buyurtmalarim'],
     ['account.html#favourites', 'heart', 'atl.nav.favs', 'Sevimlilar'],
+    ['account.html#designs', 'pen', 'atl.cat.ownMine', 'Mening dizaynlarim'],
     ['market.html', 'store', 'atl.nav.market', 'Market'],
     ['designers.html', 'people', 'atl.nav.designers', 'Dizaynerlar'],
     ['lab.html', 'spark', 'atl.nav.lab', 'LOOM Lab'],
@@ -218,31 +221,62 @@
       '</div>' +
     '</div>';
 
+  /* Desktop header (canvas W101/W102): wordmark, Do‘kon / Katalog /
+     Market, an inline search (GET form to search.html), favourites,
+     cart, profile and the red Yaratish. Under it, a row of round
+     category pills (live garments) and a "Tez orada" pill for the
+     garments that are off sale on purpose. The row scrolls away; only
+     the 72 px bar is sticky (pages keep their sticky offsets).
+     Dizaynerlar, LOOM Lab and Yordam moved to the footer columns.
+     The configurator keeps the one-row header its CSS (cfg-atelye.css)
+     knows: no search, no pills, language and theme still there. */
+  var isCfg = page === 'configurator';
   var HDR = [
-    ['catalog', 'catalog.html', 'atl.nav.catalog', 'Katalog', ''],
-    ['market', 'market.html', 'atl.nav.market', 'Market', ''],
-    ['designers', 'designers.html', 'atl.nav.designers', 'Dizaynerlar', ''],
-    ['lab', 'lab.html', 'atl.nav.lab', 'LOOM Lab', ' class="atl-hdr-wide"'],
-    ['help', 'help.html', 'atl.nav.help', 'Yordam', '']
+    ['home', 'index.html', 'atl.nav.shop', 'Do‘kon'],
+    ['catalog', 'catalog.html', 'atl.nav.catalog', 'Katalog'],
+    ['market', 'market.html', 'atl.nav.market', 'Market']
   ];
+  var hdrQ =
+    '<form class="atl-hdr-q" role="search" action="' + (isSearch ? esc(location.pathname) : 'search.html') + '" method="get">' +
+      '<label class="atl-inp">' + ic('search', 1) +
+        '<span class="atl-sr">' + tx('atl.nav.search', 'Qidirish') + '</span>' +
+        '<input type="search" name="q" enterkeyhint="search" autocomplete="off" value="' + esc(q0) + '"' +
+        ' placeholder="' + esc(t('atl.hdr.qph', 'Futbolka, xudi yoki dizayn…')) + '" data-i18n-attr="placeholder:atl.hdr.qph"></label>' +
+    '</form>';
   var hdr =
-    '<header class="atl-hdr">' +
+    '<header class="atl-hdr' + (isCfg ? '' : ' atl-hdr-s') + '">' +
       '<a class="atl-wm" href="index.html" ' + lbl('atl.nav.homeAria', 'LOOM bosh sahifa') + '>' + wm + '</a>' +
       '<nav ' + lbl('atl.nav.main', 'Asosiy') + '>' +
         HDR.map(function (h) {
-          return '<a href="' + h[1] + '"' + h[4] + cur(active === h[0]) + '>' + tx(h[2], h[3]) + '</a>';
+          return '<a href="' + h[1] + '"' + cur(active === h[0]) + '>' + tx(h[2], h[3]) + '</a>';
         }).join('') +
       '</nav>' +
+      (isCfg ? '' : hdrQ) +
       '<div class="atl-hdr-r">' +
-        (isSearch ? '' : '<a class="atl-ib" href="search.html" ' + lbl('atl.nav.search', 'Qidirish') + '>' + ic('search') + '</a>') +
-        '<div class="atl-hdr-pop" data-atl-pop="lang"></div>' +
-        themeIb +
+        (isCfg ? '<div class="atl-hdr-pop" data-atl-pop="lang"></div>' + themeIb
+          : '<a class="atl-ib" href="account.html#favourites" ' + lbl('atl.nav.favs', 'Sevimlilar') + '>' + ic('heart') + '</a>') +
         '<a class="atl-ib atl-hdr-cart" href="cart.html" data-atl-cart-link ' + lbl('atl.nav.cart', 'Savat') + '>' + ic('bag') +
           tx('atl.nav.cart', 'Savat') + '<span class="atl-bdg" data-atl-cart hidden>0</span></a>' +
         '<div class="atl-hdr-pop" data-atl-pop="me"></div>' +
-        '<a class="atl-btn atl-btn-p" href="configurator.html">' + tx('atl.nav.create', 'Dizayn yaratish') + '</a>' +
+        '<a class="atl-btn atl-btn-p" href="configurator.html">' + ic('plus', 1) + tx('atl.nav.tabCreate', 'Yaratish') + '</a>' +
       '</div>' +
     '</header>';
+  /* category pills: the garments on sale (tools/check-static-prices.mjs
+     keeps that list honest on the catalog) and what is coming */
+  var CATS = [
+    ['tee', 'images/home/hero-tee-v1.webp', 'atl.cat.tee', 'Futbolka'],
+    ['hoodie', 'images/garments/hoodie-front-v1.webp', 'atl.cat.hoodie', 'Xudi'],
+    ['sweat', 'images/garments/sweatshirt-front-v1.webp', 'atl.cat.sweat', 'Svitshot']
+  ];
+  var catNow = page === 'catalog' ? (/[?&]type=([a-z]+)/.exec(location.search) || [])[1] : '';
+  var cats = isCfg ? '' :
+    '<nav class="atl-hdr-cats" ' + lbl('atl.hdr.catsAria', 'Kiyim turlari') + '>' +
+      CATS.map(function (c) {
+        return '<a href="catalog.html?type=' + c[0] + '"' + cur(catNow === c[0]) + '><span class="atl-hdr-cat-i"><img src="' + c[1] + '" alt="" width="36" height="36" decoding="async"></span>' + tx(c[2], c[3]) + '</a>';
+      }).join('') +
+      '<span class="atl-hdr-cats-sep" aria-hidden="true"></span>' +
+      '<span class="atl-hdr-soon"><b>' + tx('atl.cat.soon', 'Tez orada') + '</b>' + tx('atl.hdr.soonList', 'Polo, kepka, sport shim') + '</span>' +
+    '</nav>';
 
   /* Floating cart + back to top (canvas `fab`), replacing the bottom
      tab bar. The badge keeps the old #cartCount id for cart.js. */
@@ -259,22 +293,24 @@
       return '<a href="' + l[0] + '">' + tx(l[1], l[2]) + '</a>';
     }).join('') + '</div>';
   }
-  /* Desktop footer (mockup 2026-11-15): brand + hours, three link
-     columns, base row with the landing pages and the language. */
+  /* Desktop footer (canvas W101): brand + hours, Do‘kon / Yordam /
+     Aloqa columns, base row with the landing pages, language and
+     theme. Every link of the old footer and header is still here. */
   var footD =
     '<div class="atl-foot-d atl-only-d">' +
       '<div class="atl-foot-col atl-foot-brand">' +
         '<a class="atl-wm" href="index.html" ' + lbl('atl.nav.homeAria', 'LOOM bosh sahifa') + '>' + wm + '</a>' +
         '<p>' + tx('atl.home.lead', '') + '</p>' +
         '<p>' + tx('atl.foot.address', 'Toshkent, O‘zbekiston') + '<br>' +
-          '<a href="https://t.me/looom_design_bot" rel="noopener">' + tx('atl.foot.contact', 'Telegram: @looom_design_bot') + '</a><br>' +
           '<span data-atl-hours>' + esc(t('atl.workHours', 'Ish vaqti: {hours}').replace('{hours}', t('atl.hours', '9:00–21:00'))) + '</span></p>' +
       '</div>' +
-      fcol('atl.foot.shop', 'Xarid', [['catalog.html', 'atl.nav.catalog', 'Katalog'], ['market.html', 'atl.nav.market', 'Market'],
-        ['configurator.html', 'atl.nav.create', 'Dizayn yaratish'], ['lab.html', 'atl.nav.lab', 'LOOM Lab']]) +
+      fcol('atl.nav.shop', 'Do‘kon', [['catalog.html', 'atl.nav.catalog', 'Katalog'], ['configurator.html', 'atl.nav.create', 'Dizayn yaratish'],
+        ['market.html', 'atl.nav.market', 'Market'], ['designers.html', 'atl.nav.designers', 'Dizaynerlar'], ['lab.html', 'atl.nav.lab', 'LOOM Lab']]) +
       fcol('atl.nav.help', 'Yordam', [['help.html', 'atl.foot.faq', 'Savollar va javoblar'], ['order.html', 'atl.placed.track', 'Buyurtmani kuzatish'],
-        ['privacy.html', 'atl.foot.legal', 'Maxfiylik va shartlar']]) +
-      fcol('atl.foot.forDesigners', 'Dizaynerlarga', [['designers.html', 'atl.nav.designers', 'Dizaynerlar'], ['account.html#designer', 'atl.foot.becomeDesigner', 'Dizayner bo‘lish']]) +
+        ['privacy.html', 'atl.foot.legal', 'Maxfiylik va shartlar'], ['account.html#designer', 'atl.foot.becomeDesigner', 'Dizayner bo‘lish']]) +
+      '<div class="atl-foot-col"><h2>' + tx('atl.foot.contactH', 'Aloqa') + '</h2>' +
+        '<a href="https://t.me/looom_design_bot" rel="noopener">Telegram</a>' +
+        '<a href="https://www.instagram.com/loom_uz" rel="noopener">Instagram</a></div>' +
       '<div class="atl-foot-base">' +
         '<span>© 2026 LOOM</span>' +
         '<span class="atl-foot-land">' +
@@ -284,6 +320,7 @@
           '<a href="merch-dlya-kompanii">' + tx('atl.land.merch.name', 'Мерч для компании') + '</a>' +
         '</span>' +
         '<label class="atl-foot-langl"><span>' + tx('atl.nav.language', 'Til') + ':</span>' + langSelect('atl-lang-footd') + '</label>' +
+        themeIb +
       '</div>' +
     '</div>';
 
@@ -321,7 +358,7 @@
     if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1');
   }
   var top = document.createElement('div');
-  top.innerHTML = skip + mbar + hdr + side;
+  top.innerHTML = skip + mbar + hdr + cats + side;
   var end = document.createElement('div');
   /* data-no-footer="phone": the footer shows on desktop only (404) */
   var noFoot = body.hasAttribute('data-no-footer') && body.getAttribute('data-no-footer') !== 'phone';
