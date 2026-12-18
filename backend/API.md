@@ -23,6 +23,16 @@ All request/response bodies are `application/json` unless noted. Admin endpoints
 | GET | `/api/me/orders` | User's orders (Bearer or `user_token` cookie) |
 | GET | `/api/me/orders/:id` | One of the user's orders (Bearer or `user_token` cookie): `{ order, items[], status_log[] }`. `order` is the row as in the list; `items[]` are its line items (`product_name`, `design_json`, `unit_price`, `quantity`, mockup and print keys); `status_log[]` is `{ old_status, new_status, changed_at, note }` oldest first, epoch ms. An order is logged only when an admin changes its status, so a new order can have an empty log: use `order.created_at` for the `new` step. `401` signed out; `404` when the order does not exist or belongs to someone else (the two are not told apart). |
 
+### Favourites (LOOM-388, migration 0034)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/me/favourites` | `{ items[] }` newest first, at most 200. A product item: `{ type: 'product', id, slug, name_ru, name_uz, name_en, price, thumbnail_url, created_at }`; an artwork item: `{ type: 'artwork', id, title, markup, image_url, image_key, created_at }`. Off-sale products and unapproved artworks are left out. |
+| PUT | `/api/me/favourites/:type/:id` | Save; `:type` is `product` or `artwork`. Saving twice is a no-op. `400 invalid_item` bad type or id, `404 invalid_item` no such active product / approved artwork, `409 favourites_full` at 200, `429` over 60 writes a minute. |
+| DELETE | `/api/me/favourites/:type/:id` | Remove; removing twice is a no-op. |
+
+All three need a signed-in account (Bearer or `user_token` cookie): `401` signed out, `401 login_required` for a guest-checkout account.
+
 ### Uploads
 
 | Method | Path | Description |

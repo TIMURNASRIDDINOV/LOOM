@@ -112,19 +112,20 @@
       thumbs + '</a>';
   }
 
+  function fw(h, type, id, nm) { return window.LOOM_FAV ? window.LOOM_FAV.wrap(h, type, id, nm) : h; }
   function garmentCard(p) {
     var art = artOf(p);
-    return '<a class="atl-pc" href="product.html?slug=' + encodeURIComponent(p.slug) + '">' +
+    return fw('<a class="atl-pc" href="product.html?slug=' + encodeURIComponent(p.slug) + '">' +
       '<span class="atl-cv atl-gtile">' + (art ? '<img src="' + esc(art) + '" alt="" loading="lazy" decoding="async">' : '') + '</span>' +
       '<span class="atl-pc-nm">' + esc(name(p)) + '</span>' +
-      '<span class="atl-pc-pr">' + esc(price(p.price)) + '</span></a>';
+      '<span class="atl-pc-pr">' + esc(price(p.price)) + '</span></a>', 'product', p.id, name(p));
   }
   /* a designer print on garment p: garment price + the designer's markup */
   function workCard(a, p) {
-    return '<a class="atl-pc" href="configurator.html?slug=' + encodeURIComponent(p.slug) + '" data-art="' + esc(a.id) + '">' +
+    return fw('<a class="atl-pc" href="configurator.html?slug=' + encodeURIComponent(p.slug) + '" data-art="' + esc(a.id) + '">' +
       '<span class="atl-cv atl-gtile"><img src="' + esc(a.image_url) + '" alt="" loading="lazy" decoding="async"></span>' +
       '<span class="atl-pc-nm">' + esc(a.title) + '</span>' +
-      '<span class="atl-pc-pr">' + esc(price(Number(p.price) + Number(a.markup || 0))) + '</span></a>';
+      '<span class="atl-pc-pr">' + esc(price(Number(p.price) + Number(a.markup || 0))) + '</span></a>', 'artwork', a.id, a.title);
   }
 
   function renderHome() {
