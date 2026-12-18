@@ -925,6 +925,12 @@
     'atl.acc.delWarn': { uz: "Bu amalni bekor qilib bo‘lmaydi. Tasdiqlash uchun yana bosing.", ru: "Это действие нельзя отменить. Нажмите ещё раз, чтобы подтвердить.", en: "This cannot be undone. Tap again to confirm." },
     'atl.acc.delConfirm': { uz: "Ha, butunlay o‘chirilsin", ru: "Да, удалить навсегда", en: "Yes, delete it for good" },
     'atl.acc.delScheduled': { uz: "O‘chirish rejalashtirildi. {orders} yetkazilgach akkaunt o‘chiriladi, sizga Telegramda xabar keladi. Ungacha fikringizni o‘zgartirsangiz bo‘ladi.", ru: "Удаление запланировано. Аккаунт удалим после доставки {orders} и напишем вам в Telegram. До этого можно передумать.", en: "Deletion is scheduled. We delete the account once {orders} is delivered and tell you in Telegram. Until then you can change your mind." },
+    'atl.acc.size': { uz: "Mening o‘lchamim", ru: "Мой размер", en: "My size" },
+    'atl.acc.sizeNone': { uz: "Ko‘rsatilmagan", ru: "Не указан", en: "Not set" },
+    'atl.acc.sizeHint': { uz: "Faqat shu qurilmada saqlanadi. Buyurtmada o‘lchamni baribir o‘zingiz tanlaysiz.", ru: "Хранится только на этом устройстве. Размер в заказе вы всё равно выбираете сами.", en: "Kept on this device only. You still pick the size for each order." },
+    'atl.acc.support': { uz: "Telegramda yordam", ru: "Поддержка в Telegram", en: "Support on Telegram" },
+    'atl.acc.designsSub': { uz: "Buyurtma qilgan kiyimlaringiz. Bosing — buyurtma ochiladi.", ru: "Вещи из ваших заказов. Нажмите, чтобы открыть заказ.", en: "Garments from your orders. Tap one to open its order." },
+    'atl.acc.designsNone': { uz: "Bu yerda buyurtmalaringizdagi dizaynlar chiqadi.", ru: "Здесь появятся дизайны из ваших заказов.", en: "Designs from your orders will show up here." },
     'atl.acc.delUndo': { uz: "O‘chirishni bekor qilish", ru: "Отменить удаление", en: "Cancel deletion" },
     // Market, designers, Lab
     'atl.mkt.lead': { uz: "Mustaqil dizaynerlarning ishlari. Printni tanlang — u konstruktorda ochiladi, muallif har sotuvdan ulush oladi.", ru: "Работы независимых дизайнеров. Выберите принт — он откроется в конструкторе, а автор получит долю с каждой продажи.", en: "Work by independent designers. Pick a print — it opens in the designer, and the author earns a share of every sale." },
