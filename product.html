@@ -17,91 +17,171 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/atelye.css?v=7" />
+  <link rel="stylesheet" href="assets/atelye.css?v=11" />
   <style>
-    /* Product page only. Phone: garment on top, one action bar at the
-       bottom. Desktop: panel left, garment right (atl-two-left). */
-    .pd-stage { border-radius: var(--r-panel); aspect-ratio: 1 / 1.05; display: grid; place-items: center; padding: 8%; order: -1; overflow: hidden; }
-    .pd-g { position: relative; isolation: isolate; width: 100%; height: 100%; display: grid; place-items: center; }
-    .pd-g img { width: 100%; height: 100%; object-fit: contain; }
-    /* One track that cannot grow past the stage: without it a 1200px picture
-       sets the track height and the garment is cut off at the bottom. */
-    .pd-stage, .pd-g { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+    /* Product page only (redesign PR 5: canvas L301–L308 phone, W104
+       desktop). Phone: gallery on top, info, the action bar at the
+       bottom. Desktop: thumbs + picture left, info and buttons right. */
+    .pd-sr { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; opacity: 0; }
+    .pd-layout { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+    /* gallery */
+    .pd-gal { min-width: 0; }
+    .pd-frame { position: relative; border-radius: var(--r-panel); overflow: hidden; aspect-ratio: 1 / 1.05; }
+    .pd-track { display: flex; height: 100%; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; cursor: zoom-in; touch-action: pan-x pan-y; }
+    .pd-track::-webkit-scrollbar { display: none; }
+    .pd-slide { flex: 0 0 100%; height: 100%; scroll-snap-align: center; scroll-snap-stop: always; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); padding: 8%; }
+    .pd-g { position: relative; isolation: isolate; width: 100%; height: 100%; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; }
+    .pd-g img { width: 100%; height: 100%; object-fit: contain; -webkit-user-drag: none; user-select: none; }
     /* Tint: the colour, cut to the art's shape, under the white art
        multiplied on top (the configurator's flat editor does the same). */
     .pd-tint { position: absolute; inset: 0; z-index: -1; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
     .pd-g.is-tint img { mix-blend-mode: multiply; }
-    /* Dark colours (product.js DARK): extra copies of the photo on top,
-       multiplied, deepen the folds; the whole group is cut to the art. */
     .pd-g.is-dark { -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
     .pd-fold { position: absolute; inset: 0; pointer-events: none; }
+    .pd-dots { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; gap: 5px; padding: 5px 7px; border-radius: 10px; background: color-mix(in srgb, var(--surface) 85%, transparent); pointer-events: none; }
+    .pd-dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--mut); opacity: .45; transition: width 200ms var(--ease), opacity 200ms var(--ease); }
+    .pd-dots i.on { width: 16px; background: var(--ink); opacity: 1; }
+    .pd-zbtn { position: absolute; right: 10px; bottom: 10px; border-radius: 22px; background: var(--surface); box-shadow: var(--e1); }
+    .pd-zbtn:hover { background: var(--surface); }
+    .pd-frame .atl-fav { top: 10px; right: 10px; }
+    .pd-frame .atl-fav > span { width: 44px; height: 44px; box-shadow: var(--e1); }
+    .pd-frame .atl-fav svg { width: 22px; height: 22px; }
+    /* info */
     .pd-info { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
     .pd-head { display: flex; flex-direction: column; gap: 6px; }
     .pd-head .atl-tag { align-self: flex-start; }
-    .pd-info .atl-hd h2 { font: 700 13px var(--f); color: var(--mut); }
-    .pd-short { display: none; }
+    .pd-price { font: 700 20px var(--f); }
+    .pd-desc { font-size: 15px; line-height: 1.45; }
+    .pd-fs { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+    .pd-fs > legend { padding: 0; margin-bottom: 8px; width: 100%; }
+    .pd-lbl { font: 700 14px var(--f); }
+    .pd-lbl span { font-weight: 500; color: var(--mut); }
+    .pd-lbl.is-err { color: var(--alert); }
+    .pd-lbl-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .pd-guide { gap: 6px; text-decoration: none; color: var(--mut); }
+    .pd-guide:hover { color: var(--ink); text-decoration: underline; }
+    .pd-sws { display: flex; gap: 10px; flex-wrap: wrap; }
+    .pd-sw { position: relative; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
+    .pd-sw i { width: 36px; height: 36px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--ln); display: block; }
+    .pd-sw:has(:checked) { box-shadow: inset 0 0 0 2px var(--ink); }
+    .pd-sw:has(:focus-visible), .pd-sz:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+    .pd-szs { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 6px; }
+    .pd-sz { position: relative; min-width: 0; height: 44px; padding: 0 4px; border-radius: var(--r-btn); box-shadow: inset 0 0 0 1px var(--ln); background: var(--surface); display: grid; place-items: center; font: 700 15px var(--f); font-variant-numeric: tabular-nums; cursor: pointer; transition: background var(--t-fast) var(--ease); }
+    .pd-sz:has(:checked) { background: var(--ink); color: var(--surface); box-shadow: none; }
+    .pd-szs.is-need .pd-sz { box-shadow: inset 0 0 0 1.5px var(--alert); }
+    /* error shake: one short side-to-side, replayed on every press */
+    .pd-szs.is-shake { animation: pd-shake 420ms cubic-bezier(.36, .07, .19, .97); }
+    @keyframes pd-shake { 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
+    .pd-need { margin: 0; min-height: 0; font-size: 13px; font-weight: 600; color: var(--alert); display: flex; gap: 6px; align-items: center; }
+    .pd-need:empty { display: none; }
+    /* "Dizayn qo‘shasizmi?" */
+    .pd-dz h2 { font: 800 19px var(--f); margin-bottom: 10px; }
+    .pd-dz-g { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .pd-dz-g a { min-height: 96px; padding: 14px 12px; border-radius: var(--r-panel); display: flex; flex-direction: column; justify-content: space-between; gap: 8px; text-decoration: none; color: var(--ink); background: var(--surface); box-shadow: inset 0 0 0 1px var(--ln); }
+    .pd-dz-g b { font: 700 15px/1.15 var(--f); }
+    .pd-dz-i { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--surface2); }
+    .pd-dz-a { background: color-mix(in srgb, var(--cta) 8%, var(--surface)) !important; box-shadow: none !important; }
+    .pd-dz-a .pd-dz-i { background: var(--cta); color: var(--on-cta); }
+    .pd-dz-g a:active { transform: scale(.98); }
+    .pd-trust .atl-row:last-child { border-bottom: 0; }
+    /* stepper: − n + after the add */
+    .pd-step { display: inline-flex; align-items: center; justify-content: space-between; height: 52px; min-width: 168px; border-radius: var(--r-btn); background: var(--ink); color: var(--surface); animation: pd-pop 200ms var(--ease); }
+    .pd-step button { width: 52px; height: 52px; display: grid; place-items: center; font: 500 24px var(--f); color: inherit; border-radius: var(--r-btn); }
+    .pd-step button:disabled { opacity: .4; }
+    .pd-step button:focus-visible { outline: 2px solid var(--cta); outline-offset: -4px; }
+    .pd-step-n { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+    .pd-step-n b { font: 700 18px var(--f); }
+    .pd-step-n small { font-size: 11px; opacity: .75; }
+    @keyframes pd-pop { from { transform: scale(.96); opacity: .6; } }
+    /* phone bar */
+    .pd-bar .atl-abar-pr b { font-size: 20px; }
+    .pd-bar .pd-cta { height: 52px; min-width: 150px; font-size: 16px; }
+    .pd-bar .pd-step { flex: none; }
+    html.tma-main .pd-bar .pd-cta { display: none; }
+    /* LOOM_TOAST sits above the action bar, not over the stepper */
+    @media (max-width: 600px) { body.atl-abar-on .lt { bottom: calc(92px + env(safe-area-inset-bottom, 0px)); } }
+    /* size chart sheet: Vaul curve on the phone (LOOM_SHEET drag) */
+    #pd-sizes { transition: transform 500ms cubic-bezier(.32, .72, 0, 1); }
+    #pd-dim { transition: opacity 500ms cubic-bezier(.32, .72, 0, 1); }
     .pd-tbl-wrap { overflow-x: auto; margin: 0 -16px; padding: 0 16px; }
     .pd-tbl { border-collapse: collapse; width: 100%; font-size: 13.5px; font-variant-numeric: tabular-nums; }
-    .pd-tbl th, .pd-tbl td { text-align: left; padding: 9px 10px 9px 0; border-bottom: 1px solid var(--ln); white-space: nowrap; }
+    .pd-tbl th, .pd-tbl td { text-align: left; padding: 9px 10px 9px 6px; border-bottom: 1px solid var(--ln); white-space: nowrap; }
     .pd-tbl th { font-weight: 700; color: var(--mut); font-size: 12.5px; }
+    .pd-tbl tr.is-on td { background: color-mix(in srgb, var(--cta) 9%, transparent); font-weight: 700; }
     .pd-notes { display: flex; flex-direction: column; gap: 6px; padding-left: 18px; color: var(--mut); font-size: 14px; }
-    /* product.js switches to the short labels when the long ones leave
-       the price no room (narrow phones, long Russian labels) */
-    .pd-bar-short .pd-long { display: none; }
-    .pd-bar-short .pd-short { display: inline; }
-    @media (min-width: 900px) {
-      .pd-stage { order: 0; max-height: calc(100vh - 140px); }
-      .pd-tbl-wrap { margin: 0; padding: 0; }
-    }
     .pd-404 { font: 800 34px var(--f); font-stretch: 125%; }
     .pd-nf-btns { width: 100%; max-width: 420px; }
-    html.tma-main .atl-abar .pd-main { display: none; }
-    /* Desktop (LOOM-333): full-bleed panel left in the order-list style
-       (rows Rang / O‘lcham, then the actions), garment canvas right. */
+    /* viewer */
+    html.pd-lock, html.pd-lock body { overflow: hidden; }
+    .pd-vw { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; padding: var(--atl-st) 0 var(--atl-sb); animation: pd-fade 180ms var(--ease); transition: opacity 200ms var(--ease); }
+    .pd-vw[hidden] { display: none; }
+    .pd-vw.is-out { opacity: 0; }
+    .pd-vw-bg { position: absolute; inset: 0; z-index: -1; background: var(--surface); }
+    .pd-vw-hd { height: 64px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; }
+    .pd-vw-hd .atl-ib { border-radius: 22px; background: var(--surface2); }
+    .pd-vw-n { font: 700 16px var(--f); }
+    .pd-vw-sp { width: 44px; }
+    .pd-vw-st { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; cursor: zoom-in; user-select: none; }
+    .pd-vw-st.is-zoomed { cursor: grab; }
+    .pd-vw-tr { display: flex; height: 100%; will-change: transform; }
+    .pd-vw-s { flex: 0 0 100%; height: 100%; overflow: hidden; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); padding: 4%; }
+    .pd-vw-z { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); will-change: transform; transform-origin: center; }
+    .pd-vw-th { flex: none; display: flex; justify-content: center; gap: 8px; padding: 12px 16px 24px; }
+    .pd-vw-th:empty { padding: 20px 0; }
+    .pd-vw-th button { width: 56px; height: 56px; padding: 4px; border-radius: var(--r-panel); overflow: hidden; box-shadow: inset 0 0 0 1px var(--ln); display: grid; }
+    .pd-vw-th button[aria-current="true"] { box-shadow: inset 0 0 0 2px var(--ink); }
+    .pd-vw .is-anim { transition: transform 320ms cubic-bezier(.22, 1, .36, 1), opacity 320ms cubic-bezier(.22, 1, .36, 1); }
+    @keyframes pd-fade { from { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) {
+      .pd-szs.is-shake, .pd-step, .pd-vw { animation: none; }
+      .pd-vw .is-anim, .pd-vw, #pd-sizes, #pd-dim, .pd-dots i { transition: none; }
+      .pd-dz-g a:active { transform: none; }
+    }
+    /* desktop (W104) */
     @media (min-width: 900px) {
-      body[data-page="product"] main.atl-wrap { max-width: none; padding: 0; }
-      #pd-root > .atl-empty { max-width: 1200px; margin: 0 auto; padding: 48px 40px; }
-      #pd-root > .atl-two-left { grid-template-columns: 440px minmax(0, 1fr); gap: 0; min-height: calc(100vh - 68px); align-items: stretch; }
-      .pd-info { position: static; background: var(--surface); box-shadow: 1px 0 0 var(--ln); padding: 28px 36px 40px; gap: 0; }
-      .pd-crumb { display: flex; gap: 8px; align-items: center; font-size: 13.5px; color: var(--mut); margin-bottom: 14px; min-width: 0; }
-      .pd-crumb a { min-height: 44px; display: inline-flex; align-items: center; }
-      .pd-crumb span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .pd-head { gap: 4px; padding-bottom: 22px; }
-      .pd-head .atl-t1 { font-size: 30px; }
-      .pd-head .atl-t2 { font: 600 16px var(--f); color: var(--mut); }
-      .pd-info > .atl-grp { gap: 12px; padding: 18px 0; box-shadow: 0 -1px 0 var(--ln); }
-      .pd-info > .pd-col-grp { flex-direction: row; justify-content: space-between; align-items: center; flex-wrap: wrap; }
-      .pd-info > .atl-grp + .atl-only-d { box-shadow: 0 -1px 0 var(--ln); padding-top: 22px; }
-      #pd-size-grp .atl-szs { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
-      #pd-size-grp .atl-sz { width: auto; height: 48px; }
-      .pd-info .atl-only-d .atl-btns { flex-direction: column; gap: 6px; }
-      .pd-info .atl-only-d .atl-btns > * { flex: none; width: 100%; }
-      .pd-info .atl-only-d .atl-btn:not(.atl-btn-p) { box-shadow: none; height: 44px; text-decoration: underline; text-underline-offset: 3px; }
-      .pd-info > .atl-lead { font-size: 14px; padding-top: 18px; }
-      .pd-info > .atl-lst { padding-top: 18px; gap: 6px; }
-      .pd-info > .atl-lst .atl-row { min-height: 0; padding: 0; border: 0; }
-      .pd-info > .atl-lst .atl-row-ico { display: none; }
-      .pd-info > .atl-lst .atl-row-tx { flex-direction: row; flex-wrap: wrap; gap: 0 6px; font-size: 13px; line-height: 1.5; color: var(--mut); }
-      .pd-info > .atl-lst .atl-row-tx b { font-size: 13px; font-weight: 600; color: var(--ink); }
-      .pd-info > .atl-lst .atl-row-tx i { font-size: 13px; }
-      .pd-stage { position: sticky; top: 68px; height: calc(100vh - 68px); max-height: none; aspect-ratio: auto; border-radius: initial; padding: 6%; }
-      #pd-root > .atl-two-left > .pd-info:first-child:has(.atl-skel) { padding-top: 40px; gap: 16px; }
-      #pd-sizes { width: min(640px, calc(100% - 48px)); }
-      .pd-toast-lnk { color: inherit; font-weight: 700; text-decoration: underline; min-height: 24px; display: inline-flex; align-items: center; }
+      body[data-page="product"] main.atl-wrap { max-width: 1264px; padding: 20px 40px 72px; gap: 20px; }
+      .pd-crumb ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px; color: var(--mut); }
+      .pd-crumb a { color: var(--mut); min-height: 44px; display: inline-flex; align-items: center; }
+      .pd-crumb [aria-current] { color: var(--ink); font-weight: 600; }
+      .pd-layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(360px, 1fr); gap: 48px; align-items: start; }
+      .pd-gal { display: flex; gap: 12px; position: sticky; top: 96px; }
+      .pd-thumbs { width: 84px; flex: none; display: flex; flex-direction: column; gap: 10px; }
+      .pd-thumbs button { width: 84px; height: 104px; padding: 8px; border-radius: 10px; overflow: hidden; display: grid; }
+      .pd-thumbs button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--ink); }
+      .pd-frame { flex: 1; min-width: 0; aspect-ratio: 4 / 5; max-height: calc(100vh - 140px); border-radius: 14px; }
+      .pd-dots { display: none; }
+      .pd-count { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 4px 12px; border-radius: 14px; background: rgba(20, 23, 26, .72); color: #fff; font: 600 13px var(--f); pointer-events: none; }
+      .pd-zbtn { top: 14px; right: 14px; bottom: auto; }
+      .pd-info { gap: 22px; }
+      .pd-head .atl-t1 { font-size: 36px; }
+      .pd-price { font-size: 30px; font-weight: 800; }
+      .pd-szs { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+      .pd-sz { min-width: 0; height: 48px; padding: 0; }
+      .pd-buy { display: flex; flex-direction: column; gap: 8px; }
+      .pd-buy-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .pd-buy-1 { grid-template-columns: minmax(0, 1fr); }
+      .pd-buy-row > * { height: 52px; gap: 8px; }
+      .pd-buy-row .pd-step { min-width: 0; }
+      .pd-go { align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center; font: 600 14.5px var(--f); text-decoration: underline; text-underline-offset: 3px; }
+      .pd-trust { border-radius: 14px; box-shadow: inset 0 0 0 1px var(--ln); padding: 0 18px; }
+      .pd-about { display: flex; flex-direction: column; gap: 8px; font-size: 14.5px; line-height: 1.5; }
+      .pd-tbl-wrap { margin: 0; padding: 0; }
+      #pd-sizes { width: min(640px, calc(100% - 48px)); transition: none; }
+      .pd-vw-st { cursor: zoom-in; }
     }
   </style>
 </head>
 <body data-page="product" data-title="Katalog" data-back="catalog.html" data-no-nav>
   <main class="atl-wrap" id="main">
     <div id="pd-root" aria-live="polite" aria-busy="true">
-      <div class="atl-two atl-two-left">
+      <div class="pd-layout">
+        <span class="atl-skel pd-frame"></span>
         <div class="pd-info">
           <span class="atl-skel" style="height:34px;width:70%"></span>
           <span class="atl-skel" style="height:22px;width:40%"></span>
           <span class="atl-skel" style="height:44px;width:100%"></span>
           <span class="atl-skel" style="height:44px;width:100%"></span>
         </div>
-        <span class="atl-skel pd-stage"></span>
       </div>
     </div>
   </main>
@@ -109,7 +189,7 @@
   <div class="atl-dim" id="pd-dim" hidden></div>
   <div class="atl-sheet" id="pd-sizes" role="dialog" aria-modal="true" aria-labelledby="pd-sizes-h" hidden>
     <div class="atl-sheet-grab"></div>
-    <h2 class="atl-sheet-h"><span id="pd-sizes-h" data-i18n="atl.prod.sizeTable">O‘lchamlar jadvali</span>
+    <h2 class="atl-sheet-h"><span id="pd-sizes-h" data-i18n="atl.prod.sizeTable">O‘lcham jadvali</span>
       <button type="button" class="atl-ib" data-close aria-label="Yopish" data-i18n-attr="aria-label:atl.close">
         <svg class="atl-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
@@ -137,15 +217,16 @@
   </div>
 
   <script src="assets/config.js?v=11"></script>
-  <script src="assets/i18n.js?v=68"></script>
+  <script src="assets/i18n.js?v=76"></script>
   <script src="assets/auth.js?v=7"></script>
   <script src="assets/sheet-drag.js?v=1"></script>
   <script src="assets/tma.js?v=7"></script>
-  <script src="assets/shell.js?v=6"></script>
+  <script src="assets/shell.js?v=8"></script>
   <script defer src="assets/track.js?v=6"></script>
   <script defer src="assets/analytics.js?v=5"></script>
-  <script src="assets/toast.js?v=1"></script>
-  <script src="assets/cart.js?v=13"></script>
-  <script src="assets/product.js?v=7"></script>
+  <script src="assets/toast.js?v=2"></script>
+  <script src="assets/fav.js?v=2"></script>
+  <script src="assets/cart.js?v=14"></script>
+  <script src="assets/product.js?v=9"></script>
 </body>
 </html>

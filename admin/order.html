@@ -110,6 +110,8 @@
             <div class="card-head"><h3 class="card-title">Клиент</h3></div>
             <div class="info-row"><span class="info-label">Имя</span><span class="info-value" id="order-customer"></span></div>
             <div class="info-row"><span class="info-label">Телефон</span><span class="info-value mono" id="order-phone"></span></div>
+            <div class="info-row" id="order-recipient-row" style="display:none"><span class="info-label">Получатель</span><span class="info-value" id="order-recipient"></span></div>
+            <div class="info-row" id="order-gift-row" style="display:none"><span class="info-label">Подарок</span><span class="info-value" id="order-gift"></span></div>
             <div class="info-row"><span class="info-label">Комментарий</span><span class="info-value" id="order-comment"></span></div>
             <div class="info-row"><span class="info-label">Оплата</span><span class="info-value" id="order-payment"></span></div>
             <div class="info-row" id="order-delivery-row" style="display:none"><span class="info-label">Доставка</span><span class="info-value mono" id="order-delivery"></span></div>
@@ -163,12 +165,12 @@
 
         <!-- ── Right: the decisions, in the order they get made ────── -->
         <div>
-          <!-- Card-transfer orders only (PRD-216); filled by setupPayment() in order-detail.js. -->
+          <!-- Card transfer (PRD-216) and pay on arrival (LOOM-389); filled by setupPayment() in order-detail.js. -->
           <div class="card" id="payment-card" style="display:none">
             <div class="card-head">
               <div>
-                <h3 class="card-title">Оплата переводом</h3>
-                <p class="card-sub">Сверьте чек с поступлением на карту. Без подтверждённой оплаты заказ нельзя запустить в производство.</p>
+                <h3 class="card-title" id="payment-title">Оплата переводом</h3>
+                <p class="card-sub" id="payment-sub">Сверьте чек с поступлением на карту. Без подтверждённой оплаты заказ нельзя запустить в производство.</p>
               </div>
             </div>
             <div id="payment-body" aria-live="polite"></div>
@@ -231,6 +233,6 @@
   <script src="assets/layout.js?v=34"></script>
   <script>LOOM_LAYOUT.init('orders', { title: 'Заказ', crumbs: [{ label: 'Заказы', href: 'orders.html' }] })</script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="assets/order-detail.js?v=38"></script>
+  <script src="assets/order-detail.js?v=39"></script>
 </body>
 </html>

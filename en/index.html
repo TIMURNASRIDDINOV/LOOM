@@ -96,7 +96,7 @@
 
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/assets/atelye.css?v=7" />
+  <link rel="stylesheet" href="/assets/atelye.css?v=11" />
 
   <!-- Theme before first paint -->
   <script src="/assets/boot.js?v=11"></script>
@@ -237,9 +237,6 @@
 
     .hm-rec-h { padding: 22px 0 10px; font: 800 22px/1.15 var(--f); }
     .hm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 8px; }
-    .hm-grid .atl-gtile { aspect-ratio: 1; border-radius: 20px; }
-    .hm-grid .atl-pc-nm { font-weight: 500; font-size: 14px; }
-    .hm-grid .atl-pc-pr { font-weight: 800; font-size: 15.5px; margin-top: -6px; }
     .hm-more { position: relative; margin-top: -80px; padding-top: 12px; background: var(--page); }
     .hm-more::before { content: ""; position: absolute; left: -16px; right: -16px; bottom: 100%; height: 160px; pointer-events: none; -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); background: linear-gradient(to bottom, transparent 0, color-mix(in srgb, var(--page) 70%, transparent) 35%, color-mix(in srgb, var(--page) 92%, transparent) 70%, var(--page) 100%); -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 28%); mask-image: linear-gradient(to bottom, transparent 0, #000 28%); }
     .hm-more-btn { position: relative; height: 68px; border-radius: 34px 34px 34px 12px; background: var(--cta); color: var(--on-cta); display: flex; align-items: center; gap: 12px; padding: 0 8px 0 24px; font: 800 18px/1.15 var(--f); text-decoration: none; box-shadow: 0 10px 24px rgba(217, 53, 41, .32); transition: transform 140ms var(--hm-ease), background 140ms var(--hm-ease); }
@@ -397,8 +394,7 @@
       <a class="atl-sr" href="/configurator.html" data-tma-main tabindex="-1" aria-hidden="true" data-i18n="atl.nav.create">Create a design</a>
 
       <nav class="hm-chips" aria-label="Quick links" data-i18n-attr="aria-label:atl.home.chipsAria">
-        <!-- TODO(redesign favourites PR): favourites page; catalog until then. -->
-        <a href="/en/catalog"><svg viewBox="0 0 256 256" width="20" height="20" fill="#fc5044" aria-hidden="true"><path d="M240,102c0,70-103.79,126.66-108.21,129a8,8,0,0,1-7.58,0C119.79,228.66,16,172,16,102A62.07,62.07,0,0,1,78,40c20.65,0,38.73,8.88,50,23.89C139.27,48.88,157.35,40,178,40A62.07,62.07,0,0,1,240,102Z"/></svg><span data-i18n="atl.home.chipFav">favourites</span></a>
+        <a href="/account.html#favourites"><svg viewBox="0 0 256 256" width="20" height="20" fill="#fc5044" aria-hidden="true"><path d="M240,102c0,70-103.79,126.66-108.21,129a8,8,0,0,1-7.58,0C119.79,228.66,16,172,16,102A62.07,62.07,0,0,1,78,40c20.65,0,38.73,8.88,50,23.89C139.27,48.88,157.35,40,178,40A62.07,62.07,0,0,1,240,102Z"/></svg><span data-i18n="atl.home.chipFav">favourites</span></a>
         <!-- TODO(redesign catalog filters PR): sale filter; catalog until then. -->
         <a href="/en/catalog"><svg viewBox="0 0 256 256" width="20" height="20" fill="#f97316" aria-hidden="true"><path d="M243.31,136,144,36.69A15.86,15.86,0,0,0,132.69,32H40a8,8,0,0,0-8,8v92.69A15.86,15.86,0,0,0,36.69,144L136,243.31a16,16,0,0,0,22.63,0l84.68-84.68a16,16,0,0,0,0-22.63ZM84,96A12,12,0,1,1,96,84,12,12,0,0,1,84,96Z"/></svg><span data-i18n="atl.home.chipSale">sale</span></a>
         <!-- newest designer prints live in the market -->
@@ -411,7 +407,7 @@
         <h2 class="hm-rec-h" id="hm-rec-h" data-i18n="atl.home.rec">Recommended</h2>
         <!-- Static cards = the live garments, for crawlers without JS.
              assets/home.js replaces them; tools/check-static-prices.mjs checks them. -->
-        <div class="hm-grid" id="home-rec">
+        <div class="hm-grid atl-pgrid-r" id="home-rec">
           <a class="atl-pc" href="/product.html?slug=tshirt-regular"><span class="atl-cv atl-gtile"><img src="/images/home/hero-tee-v1.webp" width="1200" height="1200" alt="" loading="lazy" decoding="async"></span><span class="atl-pc-nm" data-i18n="seo.prod.tshirt-regular">Oversized T-Shirt</span><span class="atl-pc-pr">220&nbsp;000 <span data-i18n="cfg.currency">UZS</span></span></a>
           <a class="atl-pc" href="/product.html?slug=hoodie-regular"><span class="atl-cv atl-gtile"><img src="/images/garments/hoodie-front-v1.webp" width="1200" height="1200" alt="" loading="lazy" decoding="async"></span><span class="atl-pc-nm" data-i18n="seo.prod.hoodie-regular">Classic Hoodie</span><span class="atl-pc-pr">250&nbsp;000 <span data-i18n="cfg.currency">UZS</span></span></a>
           <a class="atl-pc" href="/product.html?slug=sweatshirt"><span class="atl-cv atl-gtile"><img src="/images/garments/sweatshirt-front-v1.webp" width="1200" height="1200" alt="" loading="lazy" decoding="async"></span><span class="atl-pc-nm" data-i18n="seo.prod.sweatshirt">Sweatshirt</span><span class="atl-pc-pr">240&nbsp;000 <span data-i18n="cfg.currency">UZS</span></span></a>
@@ -458,12 +454,15 @@
   </div>
 
   <script src="/assets/config.js?v=11"></script>
-  <script src="/assets/i18n.js?v=68"></script>
+  <script src="/assets/i18n.js?v=76"></script>
   <script src="/assets/auth.js?v=7"></script>
   <script src="/assets/sheet-drag.js?v=1"></script>
   <script src="/assets/tma.js?v=7"></script>
-  <script src="/assets/shell.js?v=6"></script>
-  <script src="/assets/home.js?v=7"></script>
+  <script src="/assets/shell.js?v=8"></script>
+  <script src="/assets/toast.js?v=2"></script>
+  <script src="/assets/fav.js?v=2"></script>
+  <script src="/assets/cart.js?v=14"></script>
+  <script src="/assets/home.js?v=8"></script>
   <script src="/assets/track.js?v=6"></script>
   <script src="/assets/analytics.js?v=5"></script>
 </body>
