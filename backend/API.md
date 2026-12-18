@@ -72,19 +72,32 @@ share frozen at `markup × qty × (100 − commission) / 100`. Migration 0018.
 
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | `/api/payments/methods` | `{ cod, p2p, payme, click, uzum }` — which methods a new order may use. `cod` is always `false` (closed, PRD-216). `p2p` (card transfer) is `true` only when the Worker secrets `P2P_CARD_NUMBER` (16 digits) and `P2P_CARD_HOLDER` are set; without them checkout is closed. |
+| GET | `/api/payments/methods` | `{ cod, p2p, payme, click, uzum }` — which methods a new order may use. `cod` (pay on arrival, LOOM-389) is always `true`. `p2p` (card transfer) is `true` only when the Worker secrets `P2P_CARD_NUMBER` (16 digits) and `P2P_CARD_HOLDER` are set; without them checkout is closed. |
 | POST | `/api/payments/{payme,click,uzum}/webhook` | Provider callbacks; flip `orders.payment_status`. |
+
+#### Pay on arrival (`cod`, LOOM-389, migration 0035)
+
+Same value as the old cash orders. Totals and the 30 000 delivery come from the
+server as for `p2p`. No pay window (`payDeadline: null`), no card, no receipt:
+`/receipt` and `/paid` answer 409 `order_not_payable`. Staff call the customer
+and set `confirmed`; `producing` / `shipped` / `delivered` answer 409
+`order_not_confirmed` from `new` or `cancelled`. When the courier has the money,
+`POST /api/admin/orders/:id/payment {action: "cash_received"}` (orders.approve)
+sets `payment_status: paid` — only for `cod` orders that are `shipped` or
+`delivered`, else 409 `cash_not_allowed`; a repeat answers `{ already: true }`.
+The staff Telegram message names the payment method, recipient and gift note.
 
 #### Prepayment by card transfer (`p2p`, PRD-216, migration 0030)
 
-Every new order is paid in full before production. `POST /api/cart/checkout`
-needs `paymentMethod: "p2p"`; `cod`, an unknown or missing method and an
-unconfigured provider answer 400 `payment_method_unavailable` and write no
-order. Delivery is a flat 30 000 so'm priced by the server
+A card-transfer order is paid in full before production. `POST /api/cart/checkout`
+needs `paymentMethod: "p2p"` or `"cod"` (pay on arrival, below); an unknown or
+missing method and an unconfigured provider answer 400
+`payment_method_unavailable` and write no order. Delivery is a flat 30 000 so'm priced by the server
 (`DELIVERY_FEE_UZS`, `lib/pricing.ts`); nothing the client sends changes it.
 
 - `GET /api/cart` and every cart response: `{ items, total, delivery, payable, priceChanged }`. `total` is the items subtotal, `payable = total + delivery`.
 - Checkout response adds `deliveryFee` and `payDeadline` (epoch ms, 30 minutes after creation). `totalPrice` is the amount to transfer (items + delivery). `paymentUrl` is `null`: the site's order page is the payment screen.
+- Optional checkout fields (both methods, migration 0035): `recipientName` (≤ 120), `recipientPhone` (≤ 32) — blank means the buyer receives it; `isGift` (only literal `true` counts) and `giftNote` (≤ 300, kept only on a gift). Stored as `recipient_name`, `recipient_phone`, `is_gift`, `gift_note`.
 - `orders.total_price` includes `orders.delivery_fee`. Designer shares are still computed from item prices only.
 
 | Method | Path | Description |
@@ -115,7 +128,7 @@ notifications too.
 |--------|------|-------------|
 | POST | `/api/admin/orders/:id/payment` | `{ action: "confirm" }` → `payment_status: paid`, `paid_at`, order `confirmed` (log note `payment_confirmed`), customer told. `{ action: "reject", reason: "not_found" \| "amount_mismatch" }` → `failed`, the receipt is removed, a fresh 30-minute window, customer told why. Only an order with `payment_status: pending` is changed; repeating the action that already happened answers 200 `{ ok, already: true }`; anything else 409 `payment_not_pending`. 400 `reject_reason_required`. |
 | GET | `/api/admin/orders/:id` | Adds `payment: { receiptUrl, checkedBy, canCheck }`; `receiptUrl` is an `/api/admin/media/...` path. |
-| PATCH | `/api/admin/orders/:id/status` | For a `p2p` order, `confirmed`, `producing`, `shipped` and `delivered` answer 409 `payment_not_confirmed` until the payment is `paid`. Old `cod` orders are exempt. |
+| PATCH | `/api/admin/orders/:id/status` | For a `p2p` order, `confirmed`, `producing`, `shipped` and `delivered` answer 409 `payment_not_confirmed` until the payment is `paid`. `cod` orders are exempt from that, but need `confirmed` before `producing`/`shipped`/`delivered` (409 `order_not_confirmed`). |
 
 ---
 
