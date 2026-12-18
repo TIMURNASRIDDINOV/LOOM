@@ -12,7 +12,7 @@
 
    Public API: window.LOOM_CART = { load, sync, add, remove, removeLater,
    setQty, uploadModel, open, state, updateBadge, openDrawer(from,
-   {added}), drawerOn, more(box, opts), deliveryFee }
+   {added}), drawerOn, more(box, opts), deliveryFee, reorder(orderId) }
 
    state = { items, total (items only), delivery, payable (items +
    delivery), failed (true when the last load could not reach the
@@ -125,6 +125,30 @@
     }
     sync(await res.json());
     return state;
+  }
+  /* Order again (LOOM-396): each line of an own order goes back into the
+     cart through POST /api/cart with the same product, design and files.
+     The server checks every line again (on sale, files owned), so a line
+     it refuses is skipped and counted; the rest are added. */
+  async function reorder(orderId) {
+    var res = await fetch(api() + '/api/me/orders/' + encodeURIComponent(orderId), { headers: authHeaders(false), credentials: 'include' });
+    if (!res.ok) { toast(t('atl.reorder.none', 'Mahsulotlarni savatga qo‘shib bo‘lmadi'), 'error'); return; }
+    var items = ((await res.json()) || {}).items || [];
+    var failed = 0;
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      try {
+        await add({ productId: it.product_id, designJson: it.design_json, quantity: it.quantity || 1,
+          logoKey: it.logo_key, frontPrintKey: it.front_print_key, backPrintKey: it.back_print_key,
+          frontMockupKey: it.front_mockup_key, backMockupKey: it.back_mockup_key,
+          backLogoKey: it.back_logo_key, modelKey: it.model_key });
+      } catch (e) { failed++; }
+    }
+    if (failed === items.length) { toast(t('atl.reorder.none', 'Mahsulotlarni savatga qo‘shib bo‘lmadi'), 'error'); return; }
+    if (failed) toast(t('atl.reorder.some', '{n} ta mahsulot endi sotuvda yo‘q yoki uning fayli topilmadi').replace('{n}', failed), 'warning');
+    var go = { label: t('atl.nav.cart', 'Savat'), run: open };
+    if (window.LOOM_TOAST) window.LOOM_TOAST(t('atl.reorder.done', 'Savatga qayta qo‘shildi'), 'success', 4000, go);
+    else toast(t('atl.reorder.done', 'Savatga qayta qo‘shildi'), 'success');
   }
   async function remove(id) {
     try {
@@ -589,7 +613,7 @@
     productName: productName,
     load: load, sync: sync, add: add, remove: remove, removeLater: removeLater, setQty: setQty, uploadModel: uploadModel,
     open: open, updateBadge: updateBadge, toast: toast, openDrawer: openDrawer, closeDrawer: closeDrawer, drawerOn: drawerOn,
-    more: more, deliveryFee: deliveryFee,
+    more: more, deliveryFee: deliveryFee, reorder: reorder,
     thumbInto: thumbInto, summarize: summarize,
     get state() { return state; },
   };

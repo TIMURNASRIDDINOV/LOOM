@@ -17,7 +17,7 @@
       prints (GET /api/artworks), up to 30 cards, last row veiled.
    7. Dizaynsiz kiyimlar (desktop, W101): the blank garments with
       live price, colours and sizes.
-   Desktop, signed in: unpaid-order strip under the header.
+   Desktop, signed in: unpaid-order strip under the header. Phone: open-order pill next to the floating cart.
 ================================================================ */
 'use strict';
 (function () {
@@ -407,16 +407,53 @@
     var hd = document.querySelector('.atl-hdr');
     if (hd) hd.parentNode.insertBefore(el, hd.nextSibling);
   }
+  /* Phone (canvas L101/L507, LOOM-396): the newest open order as a small
+     dark pill next to the floating cart, "status · date", to its page. */
+  var openOrder = null;
+  var UZ_MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
+  function day(ms) {
+    var dt = new Date(Number(ms)), lg = I() ? I().getLang() : 'uz';
+    if (lg === 'uz') return dt.getDate() + '-' + UZ_MONTHS[dt.getMonth()];
+    return dt.toLocaleDateString(lg === 'ru' ? 'ru-RU' : 'en-GB', { day: 'numeric', month: 'long' });
+  }
+  function ordStatus(o) {
+    if (o.status === 'shipped') return t('atl.st.shipped', 'Yo‘lda');
+    if (o.status === 'producing') return t('atl.st.production', 'Ishlab chiqarishda');
+    if (o.payment_method === 'p2p' && o.status === 'new') {
+      if (o.payment_status === 'pending') return t('atl.st.review', 'To‘lov tekshirilmoqda');
+      if (o.payment_status !== 'paid') return t('atl.st.awaiting', 'To‘lov kutilmoqda');
+    }
+    return t('atl.ordbar.new', 'Qabul qilindi');
+  }
+  function paintBar() {
+    var old = $('home-ordbar');
+    if (old) old.remove();
+    if (!openOrder) return;
+    var el = document.createElement('a');
+    el.id = 'home-ordbar';
+    el.className = 'atl-ordbar';
+    el.href = 'order.html?id=' + encodeURIComponent(openOrder.id);
+    var line = ordStatus(openOrder) + ' · ' + day(openOrder.created_at);
+    el.setAttribute('aria-label', t('atl.trk.title', 'Buyurtma holati') + ' #' + openOrder.id + ': ' + line);
+    el.innerHTML = '<span class="atl-ordbar-i"><svg class="atl-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10"/></svg></span>' +
+      '<span>' + esc(line) + '</span><svg class="atl-ic atl-ic-s" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
+    document.body.appendChild(el);
+  }
   function loadUnpaid() {
     var tok = window.LOOM_AUTH && window.LOOM_AUTH.getToken && window.LOOM_AUTH.getToken();
     var cached = false;
     try { cached = !!sessionStorage.getItem('loom_user'); } catch (e) { /* private mode */ }
-    if (!desk || d.classList.contains('tma') || (!tok && !cached)) return;
+    if (d.classList.contains('tma') || (!tok && !cached)) return;
     fetch(api() + '/api/me/orders', { credentials: 'include', headers: tok ? { Authorization: 'Bearer ' + tok } : {} })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) {
-        var now = Date.now();
-        unpaid = ((j && j.orders) || []).filter(function (o) {
+        var now = Date.now(), list = (j && j.orders) || [];
+        if (!desk) {
+          openOrder = list.filter(function (o) { return o.status !== 'delivered' && o.status !== 'cancelled'; })
+            .sort(function (a, b) { return b.created_at - a.created_at; })[0] || null;
+          return paintBar();
+        }
+        unpaid = list.filter(function (o) {
           return o.payment_method === 'p2p' && o.status === 'new' &&
             (o.payment_status === 'unpaid' || o.payment_status === 'failed') && o.pay_deadline > now;
         }).sort(function (a, b) { return a.pay_deadline - b.pay_deadline; })[0] || null;
@@ -424,7 +461,7 @@
       })
       .catch(function () { /* no strip */ });
   }
-  window.addEventListener('loom:langchange', paintStrip);
+  window.addEventListener('loom:langchange', function () { paintStrip(); paintBar(); });
 
   season();
   pairs();

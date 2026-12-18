@@ -4,7 +4,8 @@
    Flow: payment methods are fetched at once (no auth needed) → auth
    gate (no user = login.html?next=checkout.html) → cart → contact
    prefill, address (saved address or the map picker, plain field
-   when the map cannot load), optional recipient + gift, payment
+   when the map cannot load), who receives it (me / someone else +
+   gift, LOOM-396), payment
    choice → validate → POST /api/cart/checkout with paymentMethod
    'p2p' → order.html?id=<id> (the payment screen), or 'cod' →
    order.html?id=<id>&placed=1 (what happens next).
@@ -70,6 +71,7 @@
   var user = null;
   var methods = { p2p: false, cod: false };
   var method = null;          // 'p2p' | 'cod' — the customer's choice
+  var rcp = 'me';             // 'me' | 'other' — who receives the parcel
   var methodsFailed = false;
   var placing = false;
 
@@ -238,23 +240,38 @@
     $('co-pay').innerHTML =
       (isOn('p2p') ? opt('pay', 'p2p', t('atl.co.p2p', 'Kartaga o‘tkazma'), t('atl.co.p2pSub', 'LOOM kartasiga, buyurtmadan oldin to‘liq summa'), m === 'p2p') : '') +
       (isOn('cod') ? opt('pay', 'cod', t('atl.co.cod', 'Qabul qilganda to‘lov'), t('atl.co.codSub', 'Kuryerga naqd yoki karta orqali'), m === 'cod') : '');
-    paintExtras();
+    renderRcp();
     var cod = m === 'cod';
     $('co-pay-hint').textContent = cod
       ? t('atl.co.payHintCod', 'Chop etishdan oldin qo‘ng‘iroq qilib, buyurtmani tasdiqlaymiz. To‘lov — kuryerga, qabul qilganda.')
       : t('atl.co.payHint', 'Karta raqami va aniq summa keyingi sahifada chiqadi.');
-    $('co-bar-sub').textContent = cod ? t('atl.onArrival', 'qabul qilganda to‘lov') : t('atl.prepaid', 'oldindan to‘lov');
     if (!placing) paintLabels();
   }
-  /* recipient + gift: only a Worker that knows 'cod' (LOOM-389) stores them */
-  function paintExtras() {
+  /* Who receives it (canvas W108 / L503 / L505). "Me" is the contact
+     fields; "someone else" adds recipient + gift. Only a Worker that knows
+     'cod' (LOOM-389) stores a recipient, so an older one gets the plain
+     contact block. */
+  function renderRcp() {
     var on = 'cod' in methods;
-    ['co-rec', 'co-gift'].forEach(function (id) {
-      var box = $(id + '-on');
-      box.closest('label').hidden = !on;
-      if (!on && box.checked) { box.checked = false; $(id).hidden = true; }
-    });
+    if (!on) rcp = 'me';
+    var box = $('co-rcp');
+    box.hidden = !on;
+    $('co-who-lg').querySelector('span').textContent = on ? t('atl.co.who', 'Kim qabul qiladi?') : t('atl.co.contact', 'Aloqa ma’lumotlari');
+    var d = nine($('co-phone').value);
+    var me = [$('co-name').value.trim(), d ? '+998 ' + fmtPhone(d) : ''].filter(Boolean).join(' · ');
+    if (on) {
+      box.innerHTML =
+        opt('rcp', 'me', t('atl.co.me', 'O‘zim'), me, rcp === 'me') +
+        opt('rcp', 'other', t('atl.co.other', 'Boshqa odamga'), t('atl.co.otherSub', 'Sovg‘a bo‘lsa — ism va telefon'), rcp === 'other');
+    }
+    $('co-rec').hidden = rcp !== 'other';
   }
+  function chooseRcp(v) {
+    rcp = v === 'other' ? 'other' : 'me';
+    if (rcp === 'me') { fieldErr('co-rec-name-err', null, $('co-rec-name')); recPhoneErr(null); }
+    renderRcp();
+  }
+  function giftOn() { return $('co-gift-on').getAttribute('aria-checked') === 'true'; }
   function recPhoneErr(msg) {
     fieldErr('co-rec-phone-err', msg, $('co-rec-phone'));
     $('co-rec-phone-box').classList.toggle('atl-inp-err', !!msg);
@@ -264,12 +281,16 @@
     method = v;
     renderPay();
   }
-  /* the button says what happens next: card → payment page, cod → order placed */
+  /* canvas: "Buyurtma berish · <total>" for both methods; the total is
+     the server cart's payable (items + delivery) */
+  function payable() {
+    var s = window.LOOM_CART.state, delivery = s.delivery || 0;
+    return typeof s.payable === 'number' ? s.payable : (s.total || 0) + delivery;
+  }
   function paintLabels() {
-    var key = method === 'cod' ? 'atl.co.place' : 'atl.co.toPay';
-    var text = method === 'cod' ? t('atl.co.place', 'Buyurtma berish') : t('atl.co.toPay', 'To‘lovga o‘tish');
+    var text = t('atl.co.place', 'Buyurtma berish') + (window.LOOM_CART.state.items.length ? ' · ' + som(payable()) : '');
     Array.prototype.forEach.call(document.querySelectorAll('[data-co-label]'), function (label) {
-      label.setAttribute('data-i18n', key);
+      label.removeAttribute('data-i18n');
       label.textContent = text;
     });
   }
@@ -291,15 +312,10 @@
       img.addEventListener('load', function () { var svg = img.previousElementSibling; if (svg) svg.remove(); }, { once: true });
       C.thumbInto(img, it);
     });
-    var delivery = s.delivery || 0;
-    var payable = typeof s.payable === 'number' ? s.payable : (s.total || 0) + delivery;
     $('co-sub').textContent = som(s.total || 0);
-    $('co-deliv').textContent = som(delivery);
-    $('co-total').textContent = som(payable);
-    $('co-bar-total').textContent = som(payable);
-    $('co-delivery-lg').textContent = t('atl.co.delivery', 'Yetkazib berish · {amount}').replace('{amount}', som(delivery));
-    var sr = document.querySelector('[data-co-sr]');
-    if (sr) sr.textContent = ' · ' + som(payable);
+    $('co-deliv').textContent = som(s.delivery || 0);
+    $('co-total').textContent = som(payable());
+    if (!placing) paintLabels();
   }
 
   /* ── messages ───────────────────────────────────────────────── */
@@ -344,8 +360,8 @@
     if (name.length < 2) ok = false;
     fieldErr('co-phone-err', phoneValid() ? null : t('co.needPhone', 'To‘g‘ri raqam kiriting'), $('co-phone-box'));
     if (!phoneValid()) ok = false;
-    // Recipient (LOOM-390): both fields once "someone else receives it" is ticked.
-    var rec = $('co-rec-on').checked;
+    // Recipient (LOOM-390/396): both fields once "someone else" is chosen.
+    var rec = rcp === 'other';
     var recName = $('co-rec-name').value.trim();
     fieldErr('co-rec-name-err', !rec || recName.length >= 2 ? null : t('atl.co.needRecName', 'Qabul qiluvchining ismini kiriting'), $('co-rec-name'));
     recPhoneErr(!rec || phoneValid('co-rec-phone') ? null : t('co.needPhone', 'To‘g‘ri raqam kiriting'));
@@ -430,11 +446,11 @@
         paymentMethod: pickMethod(),
         platform: 'web',
       };
-      if ($('co-rec-on').checked) {
+      if (rcp === 'other') {
         payload.recipientName = $('co-rec-name').value.trim();
         payload.recipientPhone = '+998' + nine($('co-rec-phone').value);
       }
-      if ($('co-gift-on').checked) {
+      if (rcp === 'other' && giftOn()) {
         payload.isGift = true;
         var note = $('co-gift-note').value.trim();
         if (note) payload.giftNote = note;
@@ -531,7 +547,8 @@
     // 3. contact
     $('co-name').value = (user.name || [user.first_name, user.last_name].filter(Boolean).join(' ') || '').trim();
     if (user.phone) $('co-phone').value = fmtPhone(user.phone);
-    $('co-phone').addEventListener('input', function () { applyPhoneMask(this); paintVerified(); });
+    $('co-phone').addEventListener('input', function () { applyPhoneMask(this); paintVerified(); renderRcp(); });
+    $('co-name').addEventListener('input', renderRcp);
     paintVerified();
 
     // 4. payment, summary, submit: usable before the map arrives
@@ -539,13 +556,12 @@
     renderSummary();
     paintGate();
     wireRadios($('co-pay'), 'pay', choosePay);
-    // Recipient / gift: the checkbox shows its fields and moves focus into them.
-    [['co-rec-on', 'co-rec', 'co-rec-name'], ['co-gift-on', 'co-gift', 'co-gift-note']].forEach(function (x) {
-      $(x[0]).addEventListener('change', function () {
-        $(x[1]).hidden = !this.checked;
-        if (this.checked) $(x[2]).focus();
-        else if (x[0] === 'co-rec-on') { fieldErr('co-rec-name-err', null, $('co-rec-name')); recPhoneErr(null); }
-      });
+    wireRadios($('co-rcp'), 'rcp', chooseRcp);
+    // Gift switch: shows the note field.
+    $('co-gift-on').addEventListener('click', function () {
+      var on = !giftOn();
+      this.setAttribute('aria-checked', String(on));
+      $('co-gift').hidden = !on;
     });
     $('co-rec-phone').addEventListener('input', function () { applyPhoneMask(this); });
     $('co-form').addEventListener('submit', function (e) { e.preventDefault(); place(); });

@@ -445,6 +445,17 @@ html.atl-side-open { overflow: hidden; }
   .atl-blank:hover .atl-blank-img img { transform: none; }
 }
 
+/* Order rows with an action (LOOM-396, canvas W110): the number is a
+   link stretched over the row, the desktop button sits above it. */
+.atl-ord-r { position: relative; }
+.atl-ord-r:active { background: var(--surface2); }
+.atl-ord-a { color: inherit; text-decoration: none; }
+.atl-ord-a::after { content: ""; position: absolute; inset: 0; }
+.atl-ord-a:focus-visible { outline: none; }
+.atl-ord-a:focus-visible::after { outline: 2px solid var(--ink); outline-offset: -2px; border-radius: 8px; }
+.atl-ord-r .atl-btn { position: relative; z-index: 1; flex: none; height: 40px; padding: 0 16px; }
+@media (min-width: 900px) { .atl-ord-r > .atl-ic { display: none; } }
+
 /* Floating cart + back to top (phone; canvas `fab`). No bottom tab bar. */
 .atl-fab-cart { position: fixed; z-index: 30; right: 16px; bottom: calc(24px + var(--atl-sb)); width: 60px; height: 60px; border-radius: 30px; background: var(--ink); color: var(--page); box-shadow: 0 8px 22px rgba(17, 20, 24, .28); display: grid; place-items: center; transition: transform 140ms cubic-bezier(.22, 1, .36, 1); }
 .atl-fab-cart .atl-ic { width: 26px; height: 26px; stroke-width: 1.75; }
