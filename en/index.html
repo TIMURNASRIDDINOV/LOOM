@@ -234,6 +234,16 @@
 
     .hm-rec-h { padding: 22px 0 10px; font: 800 22px/1.15 var(--f); }
     .hm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 8px; }
+    /* Ready designs: a swipe row on phones, three across on desktop */
+    .hm-rd-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+    .hm-rd-h a { min-height: 44px; display: inline-flex; align-items: center; font: 600 14.5px var(--f); color: var(--ink); text-underline-offset: 3px; }
+    .hm-rd-row { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -16px; padding: 0 16px 4px; scroll-padding: 0 16px; scrollbar-width: none; }
+    .hm-rd-row::-webkit-scrollbar { display: none; }
+    .hm-rd-row .atl-pc { flex: none; width: 64%; scroll-snap-align: start; }
+    .hm-rd-row .atl-gtile { aspect-ratio: 1; border-radius: 20px; padding: 2%; }
+    .hm-rd-row .atl-pc-nm { font-weight: 700; }
+    .hm-rd-sub { margin-top: -6px; font: 400 13.5px/1.3 var(--f); color: var(--mut); }
+    .hm-rd-row .atl-pc-pr { font-weight: 800; font-size: 15.5px; }
     .hm-more { position: relative; margin-top: -80px; padding-top: 12px; background: var(--page); }
     .hm-more::before { content: ""; position: absolute; left: -16px; right: -16px; bottom: 100%; height: 160px; pointer-events: none; -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); background: linear-gradient(to bottom, transparent 0, color-mix(in srgb, var(--page) 70%, transparent) 35%, color-mix(in srgb, var(--page) 92%, transparent) 70%, var(--page) 100%); -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 28%); mask-image: linear-gradient(to bottom, transparent 0, #000 28%); }
     .hm-more-btn { position: relative; height: 68px; border-radius: 34px 34px 34px 12px; background: var(--cta); color: var(--on-cta); display: flex; align-items: center; gap: 12px; padding: 0 8px 0 24px; font: 800 18px/1.15 var(--f); text-decoration: none; box-shadow: 0 10px 24px rgba(217, 53, 41, .32); transition: transform 140ms var(--hm-ease), background 140ms var(--hm-ease); }
@@ -337,6 +347,9 @@
       .hm-trust { margin-top: 56px; }
       .hm-rec-h { padding: 24px 0 16px; font-size: 30px; letter-spacing: -.01em; }
       .hm-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 32px 24px; }
+      .hm-rd { margin-top: 32px; }
+      .hm-rd-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin: 0; padding: 0; overflow: visible; }
+      .hm-rd-row .atl-pc { width: auto; }
       .hm-more::before { left: 0; right: 0; }
       .hm-more-btn { width: min(100%, 440px); margin: 0 auto; }
     }
@@ -430,6 +443,18 @@
         </div>
       </section>
 
+      <!-- Ready designs: fighter prints already on the oversize tee. A tap hands
+           the print to the configurator (loom_pending_art, as assets/market.js)
+           for size and colour. assets/home.js sets the live price. -->
+      <section class="hm-rd" aria-labelledby="hm-rd-h">
+        <div class="hm-rd-h"><h2 class="hm-rec-h" id="hm-rd-h" data-i18n="atl.cat.ready">Ready designs</h2><a href="/market.html" data-i18n="atl.cat.readyAll">All designs</a></div>
+        <div class="hm-rd-row" id="home-ready">
+          <a class="atl-pc" href="/configurator.html?slug=tshirt-regular" data-art="15"><span class="atl-cv atl-gtile"><img src="/images/home/ready-khabib-v1.webp" width="1200" height="1200" alt="" loading="lazy" decoding="async"></span><span class="atl-pc-nm">KHABIB</span><span class="hm-rd-sub" data-i18n="seo.prod.tshirt-regular">Oversized T-Shirt</span><span class="atl-pc-pr" data-slug="tshirt-regular" data-from="220000">from 220&nbsp;000 UZS</span></a>
+          <a class="atl-pc" href="/configurator.html?slug=tshirt-regular" data-art="14"><span class="atl-cv atl-gtile"><img src="/images/home/ready-makhachev-v1.webp" width="1200" height="1200" alt="" loading="lazy" decoding="async"></span><span class="atl-pc-nm">ISLAM MAKHACHEV</span><span class="hm-rd-sub" data-i18n="seo.prod.tshirt-regular">Oversized T-Shirt</span><span class="atl-pc-pr" data-slug="tshirt-regular" data-from="220000">from 220&nbsp;000 UZS</span></a>
+          <a class="atl-pc" href="/configurator.html?slug=tshirt-regular" data-art="18"><span class="atl-cv atl-gtile"><img src="/images/home/ready-mcgregor-v1.webp" width="1200" height="1200" alt="" loading="lazy" decoding="async"></span><span class="atl-pc-nm">McGregor</span><span class="hm-rd-sub" data-i18n="seo.prod.tshirt-regular">Oversized T-Shirt</span><span class="atl-pc-pr" data-slug="tshirt-regular" data-from="220000">from 220&nbsp;000 UZS</span></a>
+        </div>
+      </section>
+
       <section class="hm-rec" aria-labelledby="hm-rec-h">
         <h2 class="hm-rec-h" id="hm-rec-h" data-i18n="atl.home.rec">Recommended</h2>
         <!-- Static cards = the live garments, for crawlers without JS.
@@ -500,7 +525,7 @@
   <script src="/assets/toast.js?v=2"></script>
   <script src="/assets/fav.js?v=3"></script>
   <script src="/assets/cart.js?v=16"></script>
-  <script src="/assets/home.js?v=10"></script>
+  <script src="/assets/home.js?v=11"></script>
   <script src="/assets/track.js?v=6"></script>
   <script src="/assets/analytics.js?v=5"></script>
 </body>

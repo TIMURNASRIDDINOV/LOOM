@@ -337,6 +337,39 @@
     var n = box.children.length, cut = n <= cols ? n : n - (n % cols || cols);
     [].forEach.call(box.children, function (c, k) { c.inert = k >= cut; });
   }
+  /* ── 6b. Tayyor dizaynlar ────────────────────────────────────── */
+  /* Static cards in index.html (print mockups on the tee, by artwork id).
+     Live data sets name and price (tee + designer markup) and drops a print
+     the API no longer lists. A tap hands the print to the configurator the
+     same way as assets/market.js tryOn. */
+  var ready = {};
+  function renderReady(all) {
+    var box = $('home-ready');
+    var tee = garments && garments.filter(function (p) { return p.slug === 'tshirt-regular'; })[0];
+    if (!box || !tee) return;
+    all.forEach(function (a) { ready[a.id] = a; });
+    [].forEach.call(box.querySelectorAll('[data-art]'), function (el) {
+      var a = ready[el.getAttribute('data-art')];
+      if (!a) { el.remove(); return; }
+      el.querySelector('.atl-pc-nm').textContent = a.title;
+      el.querySelector('.atl-pc-pr').textContent = money(Number(tee.price) + Number(a.markup || 0));
+    });
+    if (!box.children.length) box.parentNode.hidden = true;
+  }
+  var readyBox = $('home-ready');
+  if (readyBox) readyBox.addEventListener('click', function (e) {
+    var el = e.target.closest && e.target.closest('[data-art]');
+    var a = el && ready[el.getAttribute('data-art')];
+    if (!a) return; /* live data not here yet: the configurator opens blank */
+    try {
+      sessionStorage.setItem('loom_pending_art', JSON.stringify({
+        id: a.id, title: a.title, image_url: a.image_url, image_key: a.image_key,
+        markup: a.markup || 0, author: a.author || null
+      }));
+    } catch (err) { /* private mode: the configurator just opens empty */ }
+  });
+  window.addEventListener('loom:langchange', function () { if (garments) renderReady(Object.keys(ready).map(function (k) { return ready[k]; })); });
+
   /* ── 7. Dizaynsiz kiyimlar (desktop) ─────────────────────────── */
   function blankCard(p) {
     var L = I() ? I().getLang() : 'ru';
@@ -374,8 +407,10 @@
       garments = (res[0].products || []).filter(function (p) {
         return p.active !== false && (p.product_type || 'custom') !== 'ready';
       });
-      works = ((res[1] && res[1].items) || []).filter(function (a) { return a.image_url; }).slice(0, 12);
+      var all = ((res[1] && res[1].items) || []).filter(function (a) { return a.image_url; });
+      works = all.slice(0, 12);
       renderRec();
+      if (res[1]) renderReady(all);
       renderBlanks();
     }).catch(function () { /* the static cards from index.html stay */ });
   }
