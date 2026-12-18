@@ -1772,6 +1772,7 @@ function refreshPriceLabels() {
   if (atl) atl.textContent = numFmt + " " + CT("cfg.currency", "сум");
   const atd = document.getElementById("atd-price"); // PRD-218: Jami in the desktop order list
   if (atd) atd.textContent = numFmt + " " + CT("cfg.currency", "сум");
+  cfmSync(); // Jami on the third step
   tmaSync(); // LOOM-297: the price on Telegram's MainButton
 }
 
@@ -5107,6 +5108,7 @@ function bindAtelye() {
     atlRailHtml() +
     `<div class="atl-col" id="atl-col" data-ov role="group" data-i18n-attr="aria-label:cfg.colorChoice" aria-label="${_esc(CT("cfg.colorChoice", "Выбор цвета"))}"></div>` +
     atlStripHtml() + atlSelHtml() + atlSheetHtml() + atlKbHtml());
+  bindCfm(studio); // the canvas flow on the phone
   // LOOM-308: Ko'proq opens the step 3 sheet, which the phone flow builds
   // only when cfgPhone runs (it is off while this mode is on).
   if (!document.getElementById("p3-sheet")) {
@@ -5134,6 +5136,7 @@ function bindAtelye() {
     atlSyncCaption();
     atlSyncSurface();
     atlSyncStrip();
+    cfmSync();
   };
   mq.addEventListener("change", apply);
   apply();
@@ -5294,6 +5297,7 @@ function atlSyncColors() {
   document.querySelectorAll("#atl-col .atl-sw, #atl-sh .atl-sw, #atd-colors .atl-sw").forEach((b) => {
     b.setAttribute("aria-pressed", String(String(b.dataset.hex).toUpperCase() === hex));
   });
+  cfmSync();
 }
 
 /** The side button names the face it goes to; the stack follows "any element?". */
@@ -5396,9 +5400,9 @@ function _atlSelSafe() {
   };
   return {
     l: edge("atl-col", "right", 0) + 4,
-    t: edge("atl-top", "bottom", 0) + 4,
+    t: Math.max(edge("atl-top", "bottom", 0), edge("cfm-top", "bottom", 0)) + 4,
     r: edge("atl-rail", "left", window.innerWidth) - 4,
-    b: Math.min(edge("atl-strip", "top", Infinity), edge("atl-bar", "top", window.innerHeight)) - 4,
+    b: Math.min(edge("atl-strip", "top", Infinity), edge("atl-bar", "top", window.innerHeight), edge("cfm-card", "top", Infinity)) - 4,
   };
 }
 
@@ -5642,6 +5646,7 @@ function atlAskSize(run) {
 function atlStripMode() {
   if (_atlMsg) return "msg"; // LOOM-312
   if (_atlD()) return ""; // PRD-218: sizes are in the order list, tools under the print
+  if (cfmOn()) return ""; // the canvas flow: sizes on the wheel, the card holds the tools
   if (_atlNeed) return "sizes";
   if (elementsOf("front").length + elementsOf("back").length === 0) return "sizes";
   if (!flatMode) return _preview3DReady ? "cam" : "";
@@ -5689,6 +5694,7 @@ function atlSyncStrip() {
   tag.classList.toggle("note", !!selectedSize);
   if (tag.textContent !== text) tag.textContent = text;
   atdSync(); // PRD-218: the desktop order list follows the same changes
+  cfmSync();
 }
 
 /** The product's sizes from #size-selector, in its order; pressed, disabled and labels mirrored. */
@@ -6010,6 +6016,486 @@ function _atlHasPrev() {
   return sameSite && history.length > 1;
 }
 
+// ── LOOM-400: the canvas flow on the phone (canvas Main, M02–M05, L401–L404) ──
+// Below 901px the Atelye shell runs as three steps under one header (Orqaga /
+// ✕, the step title, a four-part progress bar, Savat with its count):
+// "Rang va o'lcham" (size wheel, colours) → "Dizayn" (Rasm, Matn) →
+// "3D ko'rish" (the 2D fades into the 3D, Miqdor wheel, Jami), then Savat.
+// One card holds the step's two cells and one button drives it: "Keyingisi",
+// "Avval rasm yoki matn qo'shing" (disabled), "Savatga qo'shish", "Savatga
+// o'tish". Hozir sotib olish is not on the phone (founder 2026-12-19). The
+// rail, colour stack, strip and action bar give way to it (cfg-atelye.css,
+// html.cfm); the 2D editor, the corner buttons, the text bar and the sheets
+// stay. Every control runs the function the rail ran. Inside Telegram the
+// MainButton is this button (tmaSync).
+const CFM_STAGES = [
+  ["cfm.stColor", "Цвет и размер"],
+  ["cfg.stepDesign", "Дизайн"],
+  ["cfm.st3d", "3D-просмотр"],
+  ["cfm.stCart", "Корзина"],
+];
+const CFM_ROW = 40, CFM_FOCUS = 104, CFM_WH = 248; // the wheel: row height, focus row top, box height
+const _CFM_IC = {
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  bag: '<path d="M5 8h14l-1 12H6zM9 8V7a3 3 0 016 0v1"/>',
+  bagAdd: '<path d="M5 8h14l-1 12H6zM9 8V7a3 3 0 016 0v1M12 11v6M9 14h6"/>',
+  check: '<path d="M4 12l5 5L20 6"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M3 18l6-5 4 3 3-2 5 4"/>',
+  text: '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',
+  turn: '<ellipse cx="12" cy="12" rx="10" ry="4"/><path d="M18 8.5l3 .5-1 3"/>',
+};
+const _cfmSvg = (k, w, sw) => `<svg viewBox="0 0 24 24" width="${w}" height="${w}" fill="none" stroke="currentColor" stroke-width="${sw || 2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${_CFM_IC[k]}</svg>`;
+let _cfm = null; // { step, seen3d, qty, busy, wheel } once built
+
+/** The canvas flow applies now (phone Atelye layout). */
+function cfmOn() { return !!_cfm && _atl() && !_atlD(); }
+
+function cfmHtml() {
+  const span = (k, fb) => `<span data-i18n="${k}">${CT(k, fb)}</span>`;
+  return '<div class="cfm-top" id="cfm-top" data-ov>' +
+      `<button type="button" class="cfm-back" id="cfm-back">${_cfmSvg("close", 20, 2.4)}</button>` +
+      `<nav class="cfm-prog" data-i18n-attr="aria-label:cfm.progress" aria-label="${_esc(CT("cfm.progress", "Шаги"))}">` +
+        `<span class="cfm-title" aria-live="polite"><i class="cfm-ok" aria-hidden="true">${_cfmSvg("check", 10, 3.6)}</i><span id="cfm-title"></span></span>` +
+        '<span class="cfm-segs">' + CFM_STAGES.map((_, i) => `<button type="button" class="cfm-seg" data-i="${i}"><i><b></b></i></button>`).join("") + "</span>" +
+      "</nav>" +
+      `<button type="button" class="cfm-cart" id="cfm-cart">${_cfmSvg("bag", 22, 1.9)}<b class="cfm-n" id="cfm-n" aria-hidden="true" hidden></b></button>` +
+    "</div>" +
+    `<span class="cfm-360" id="cfm-360" data-ov hidden>${_cfmSvg("turn", 16)}${span("cfm.turn", "Покрутите на 360°")}</span>` +
+    '<section class="cfm-card" id="cfm-card" data-ov><div class="cfm-strip" id="cfm-strip">' +
+      '<div class="cfm-pane" data-p="0">' +
+        `<button type="button" class="cfm-cell" id="cfm-size" aria-haspopup="listbox" aria-expanded="false">${span("cfg.size", "Размер")}<b class="cfm-v" id="cfm-size-v"></b></button>` +
+        `<div class="cfm-cell cfm-cols" id="cfm-cols" role="radiogroup"></div>` +
+      "</div>" +
+      '<div class="cfm-pane" data-p="1">' +
+        `<button type="button" class="cfm-cell cfm-add" id="cfm-img" aria-pressed="false"><b>${_cfmSvg("image", 18, 1.9)}${span("cfg.railImage", "Картинка")}</b><span class="cfm-h"></span></button>` +
+        `<button type="button" class="cfm-cell cfm-add" id="cfm-txt" aria-pressed="false"><b>${_cfmSvg("text", 18, 1.9)}${span("cfg.addText", "Текст")}</b><span class="cfm-h"></span></button>` +
+      "</div>" +
+      '<div class="cfm-pane" data-p="2">' +
+        `<button type="button" class="cfm-cell" id="cfm-qty" aria-haspopup="listbox" aria-expanded="false">${span("cfm.qty", "Количество")}<b class="cfm-v" id="cfm-qty-v">1</b></button>` +
+        `<div class="cfm-cell">${span("cfg.total", "Итого")}<b class="cfm-sum" id="cfm-total"></b></div>` +
+      "</div>" +
+    "</div></section>" +
+    '<button type="button" class="cfm-cta" id="cfm-cta" data-ov><i class="cfm-shine" aria-hidden="true"></i>' +
+      `<span class="cfm-ic cfm-ic-bag">${_cfmSvg("bagAdd", 22)}</span><span class="cfm-ic cfm-ic-ok">${_cfmSvg("check", 20, 2.6)}</span>` +
+      `<span id="cfm-cta-t"></span><span class="cfm-ic cfm-ic-go">${_cfmSvg("arrow", 20, 2.4)}</span></button>` +
+    '<div class="cfm-shade" id="cfm-shade" aria-hidden="true" hidden></div>' +
+    '<div class="cfm-wheel" id="cfm-wheel" role="listbox" tabindex="0" hidden><i class="cfm-wf" aria-hidden="true"></i><div class="cfm-rows"></div><i class="cfm-wg" aria-hidden="true"></i></div>' +
+    '<div class="cfm-flash" id="cfm-flash" aria-hidden="true" hidden></div>';
+}
+
+function bindCfm(studio) {
+  if (!atelyeEnabled() || _cfm) return;
+  _cfm = { step: 0, seen3d: false, qty: 1, busy: false, wheel: null, t3: 0 };
+  studio.insertAdjacentHTML("beforeend", cfmHtml());
+  const $ = (id) => document.getElementById(id);
+  $("cfm-back").addEventListener("click", cfmBack);
+  $("cfm-cart").addEventListener("click", () => window.LOOM_CART && window.LOOM_CART.open());
+  $("cfm-top").addEventListener("click", (e) => {
+    const b = e.target.closest(".cfm-seg");
+    if (b && !b.disabled) cfmGo(+b.dataset.i);
+  });
+  $("cfm-size").addEventListener("click", () => cfmWheelOpen("size"));
+  $("cfm-qty").addEventListener("click", () => cfmWheelOpen("qty"));
+  $("cfm-cols").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (b && !b.disabled) selectShirtColor(b.dataset.hex, null);
+  });
+  $("cfm-img").addEventListener("click", () => cfmAdd("image"));
+  $("cfm-txt").addEventListener("click", () => cfmAdd("text"));
+  $("cfm-cta").addEventListener("click", () => cfmCta());
+  $("cfm-shade").addEventListener("click", cfmWheelClose);
+  bindCfmWheel($("cfm-wheel"));
+  window.addEventListener("loom:cart", cfmSyncCart);
+  window.addEventListener("loom:langchange", () => { cfmBuildColors(); cfmSync(); });
+  // Back from the cart page (bfcache): the step and the count are as left.
+  window.addEventListener("pageshow", (e) => { if (e.persisted) { cfmSyncCart(); cfmSync(); } });
+  cfmBuildColors();
+  cfmSyncCart();
+  cfmHub(studio);
+}
+
+/** The step's colours: the first five of the product, as the colour stack had. */
+function cfmBuildColors() {
+  const box = document.getElementById("cfm-cols");
+  if (!box) return;
+  const list = SHIRT_COLORS.slice(0, ATL_MAX_COLORS);
+  box.setAttribute("aria-label", CT("cfg.colorChoice", "Выбор цвета"));
+  box.style.setProperty("--n", list.length);
+  box.innerHTML = list.map((def) =>
+    `<button type="button" role="radio" class="cfm-sw" data-hex="${_esc(def.hex)}" aria-label="${_esc(colorLabel(def))}"${def.available === false ? " disabled" : ""}><i style="background:${_esc(def.hex)}"></i></button>`).join("");
+  cfmSync();
+}
+
+function _cfmHas(type) {
+  return ["front", "back"].some((v) => elementsOf(v).some((e) => e.type === type));
+}
+function _cfmReady(step) {
+  if (step === 1) return _blankOnly || _cfmHas("image") || _cfmHas("text");
+  return true;
+}
+function _cfmMoney(n) { return new Intl.NumberFormat("ru-RU").format(n) + " " + CT("cfg.currency", "сум"); }
+
+/** The button's label and look for the current step. */
+function cfmCtaState() {
+  const s = _cfm.step;
+  if (s === 3) return { label: CT("cfm.toCart", "Перейти в корзину"), kind: "done", on: true };
+  if (s === 2) return { label: CT("cfg.addToBag", "Добавить в корзину"), kind: "cart", on: !_cfm.busy };
+  if (!_cfmReady(s)) return { label: CT("cfm.needDesign", "Сначала добавьте картинку или текст"), kind: "off", on: false };
+  return { label: CT("cfm.next", "Далее"), kind: "next", on: true };
+}
+
+function cfmSync() {
+  if (!_cfm) return;
+  const root = document.documentElement;
+  const on = cfmOn();
+  root.classList.toggle("cfm", on);
+  if (!on) return;
+  const s = _cfm.step;
+  const cur = s === 3 ? 4 : s === 2 ? (_cfm.seen3d ? 3 : 2) : s;
+  const title = document.getElementById("cfm-title");
+  root.classList.toggle("cfm-done", cur === 4);
+  title.textContent = cur === 4 ? CT("cart.added", "Добавлено в корзину") : CT(CFM_STAGES[cur][0], CFM_STAGES[cur][1]);
+  document.querySelectorAll(".cfm-seg").forEach((b, i) => {
+    const done = i < cur, now = i === cur;
+    b.dataset.st = done ? "done" : now ? "now" : "todo";
+    b.disabled = !(done && i <= 2);
+    b.setAttribute("aria-label", CT(CFM_STAGES[i][0], CFM_STAGES[i][1]) +
+      (done ? " — " + CT("cfm.stDone", "выполнено") : now ? " — " + CT("cfm.stNow", "текущий шаг") : ""));
+  });
+  const back = document.getElementById("cfm-back");
+  const leave = s === 0;
+  if (back.dataset.leave !== String(leave)) {
+    back.dataset.leave = String(leave);
+    back.innerHTML = leave ? _cfmSvg("close", 20, 2.4) : _cfmSvg("back", 20, 2.4);
+  }
+  back.setAttribute("aria-label", leave ? CT("cfm.toShop", "Вернуться в магазин") : CT("cfg.back", "Назад"));
+  document.getElementById("cfm-strip").style.transform = `translateX(${-248 * Math.min(2, s)}px)`;
+  document.querySelectorAll(".cfm-pane").forEach((p) => {
+    const mine = +p.dataset.p === Math.min(2, s);
+    p.inert = !mine;
+    p.setAttribute("aria-hidden", String(!mine));
+  });
+  document.getElementById("cfm-card").setAttribute("aria-label", CT(CFM_STAGES[Math.min(2, s)][0], CFM_STAGES[Math.min(2, s)][1]));
+  document.getElementById("cfm-360").hidden = s < 2;
+  // Step 1: size (none until chosen) and colour.
+  document.getElementById("cfm-size-v").textContent = selectedSize || "—";
+  document.getElementById("cfm-size").setAttribute("aria-label", CT("cfg.size", "Размер") + ": " + (selectedSize || CT("cfg.noSize", "размер не выбран")));
+  const hex = String(designState.shirtColor || "").toUpperCase();
+  document.querySelectorAll("#cfm-cols .cfm-sw").forEach((b) => b.setAttribute("aria-checked", String(String(b.dataset.hex).toUpperCase() === hex)));
+  // Step 2: what is on the garment.
+  [["cfm-img", "image", "cfm.imgHint", "PNG, JPG"], ["cfm-txt", "text", "cfm.textHint", "Свой текст"]].forEach(([id, type, k, fb]) => {
+    const b = document.getElementById(id);
+    const has = _cfmHas(type);
+    b.setAttribute("aria-pressed", String(has));
+    b.disabled = _blankOnly;
+    b.querySelector(".cfm-h").textContent = has ? CT("cfm.added", "✓ Добавлено") : CT(k, fb);
+  });
+  // Step 3: quantity and total.
+  document.getElementById("cfm-qty-v").textContent = String(_cfm.qty);
+  document.getElementById("cfm-qty").setAttribute("aria-label", CT("cfm.qty", "Количество") + ": " + _cfm.qty);
+  document.getElementById("cfm-total").textContent = _cfmMoney(currentUnitPrice() * _cfm.qty);
+  // The button.
+  const st = cfmCtaState();
+  const cta = document.getElementById("cfm-cta");
+  cta.dataset.kind = st.kind;
+  cta.disabled = !st.on;
+  cta.classList.toggle("busy", _cfm.busy);
+  document.getElementById("cfm-cta-t").textContent = st.label;
+  tmaSync();
+}
+
+function cfmSyncCart() {
+  const n = (((window.LOOM_CART && window.LOOM_CART.state) || {}).items || []).reduce((a, i) => a + (i.quantity || 1), 0);
+  const b = document.getElementById("cfm-n");
+  if (!b) return;
+  b.hidden = !n;
+  b.textContent = n > 9 ? "9+" : String(n);
+  document.getElementById("cfm-cart").setAttribute("aria-label", n ? CT("cfm.cartN", "Корзина: {n} шт.").replace("{n}", n) : CT("cfm.stCart", "Корзина"));
+}
+
+/** Go to a step: 2 shows the 3D (the 2D fades out), 0 and 1 the 2D editor. */
+function cfmGo(step) {
+  if (!_cfm || step === _cfm.step) return;
+  cfmWheelClose(true);
+  const root = document.documentElement;
+  _cfm.step = step;
+  clearTimeout(_cfm.t3);
+  if (step === 2) {
+    trackStep("cfg_preview_3d");
+    selectElement(null);
+    if (flatMode) {
+      root.classList.add("cfm-to3d"); // the 2D fades and shrinks a little
+      setTimeout(() => {
+        if (_cfm.step < 2) return root.classList.remove("cfm-to3d");
+        setFlatMode(false);
+        root.classList.remove("cfm-to3d");
+      }, 260);
+    }
+    if (!_cfm.seen3d) _cfm.t3 = setTimeout(() => { _cfm.seen3d = true; cfmSync(); }, 1400);
+  } else if (step < 2) {
+    _cfm.seen3d = false;
+    if (!flatMode) setFlatMode(true);
+  }
+  cfmSync();
+}
+
+function cfmBack() {
+  if (!_cfm) return;
+  if (_cfm.step === 0) return atlBack();
+  cfmGo(_cfm.step - 1);
+}
+
+/** The one button. Returns the add-to-cart promise on step 3. */
+function cfmCta() {
+  const s = _cfm.step;
+  if (_cfm.busy) return;
+  if (s === 0) {
+    if (!selectedSize) return cfmWheelOpen("size"); // no size by default: the wheel asks
+    return cfmGo(1);
+  }
+  if (s === 1) { if (_cfmReady(1)) cfmGo(2); return; }
+  if (s === 3) return window.LOOM_CART && window.LOOM_CART.open();
+  return cfmAddToCart();
+}
+
+async function cfmAddToCart() {
+  if (!selectedSize) { cfmGo(0); return cfmWheelOpen("size"); }
+  trackStep("cfg_cart");
+  _cfm.busy = true;
+  cfmSync();
+  let added = false;
+  try {
+    added = await addToCart({ quantity: _cfm.qty, onAdded: () => { added = true; } });
+  } finally {
+    _cfm.busy = false;
+    cfmSync();
+  }
+  if (added) cfmAdded();
+  return added;
+}
+
+/** "Savatga qo'shish" landed: the screen flashes and the cart opens. */
+function cfmAdded() {
+  const flash = document.getElementById("cfm-flash");
+  const calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  flash.hidden = false;
+  flash.classList.remove("go");
+  void flash.offsetWidth;
+  flash.classList.add("go");
+  setTimeout(() => {
+    _cfm.step = 3;
+    _cfm.seen3d = true;
+    cfmSync();
+    const cart = document.getElementById("cfm-cart");
+    cart.classList.remove("bump");
+    void cart.offsetWidth;
+    cart.classList.add("bump");
+  }, calm ? 0 : 170);
+  setTimeout(() => { flash.hidden = true; if (window.LOOM_CART) window.LOOM_CART.open(); }, calm ? 200 : 480);
+}
+
+/** Rasm / Matn: add one, or bring the one there to the front for editing. */
+function cfmAdd(type) {
+  if (_blankOnly) return;
+  if (!flatMode) setFlatMode(true);
+  const hit = ["front", "back"].map((v) => [v, elementsOf(v).find((e) => e.type === type)]).find((p) => p[1]);
+  if (hit) {
+    if (designState.activeView !== hit[0]) setActiveView(hit[0]);
+    selectElement(hit[1].id);
+    if (type === "text") atlTextOpen();
+    return;
+  }
+  if (type === "text") { addTextElement(); return; }
+  _pendingLogoIsNew = true; // as the rail's Rasm: always a new layer
+  const fi = document.getElementById("logo-file-input");
+  if (fi) { fi.value = ""; fi.click(); }
+}
+
+// The wheel (canvas M02): a 112 × 248 drum over the cell, the focus row in the
+// middle. While a finger is down the rows follow it 1:1; on release they snap
+// to the nearest row. Tap a row, scroll, or use the arrow keys; Enter, Esc or
+// a tap outside closes it and keeps the row in focus.
+function _cfmWheelList(key) {
+  if (key === "qty") return Array.from({ length: 20 }, (_, i) => String(i + 1));
+  return [...document.querySelectorAll("#size-selector .size-btn")]
+    .filter((b) => !b.disabled && b.getAttribute("aria-disabled") !== "true").map((b) => b.dataset.size);
+}
+
+function cfmWheelOpen(key) {
+  const list = _cfmWheelList(key);
+  if (!list.length) return;
+  const w = document.getElementById("cfm-wheel");
+  const cell = document.getElementById(key === "qty" ? "cfm-qty" : "cfm-size");
+  clearTimeout(_cfm.wt);
+  const cur = key === "qty" ? String(_cfm.qty) : selectedSize;
+  let idx = list.indexOf(cur);
+  if (idx < 0) idx = Math.max(0, list.indexOf("M")); // no size yet: the drum starts on M
+  _cfm.wheel = { key, list, idx, off: 0, drag: null, acc: 0, cell };
+  const cr = cell.getBoundingClientRect(), card = document.getElementById("cfm-card").getBoundingClientRect();
+  w.style.left = Math.round(cr.left + cr.width / 2 - 56) + "px";
+  w.style.top = Math.round(card.bottom - 9 - CFM_WH) + "px";
+  w.setAttribute("aria-label", CT(key === "qty" ? "cfm.qty" : "cfg.size", key === "qty" ? "Количество" : "Размер") + " — " + CT("cfm.wheelHint", "прокрутите, нажмите снаружи, чтобы выбрать"));
+  w.querySelector(".cfm-rows").innerHTML = [-4, -3, -2, -1, 0, 1, 2, 3, 4].map((k) => `<div role="option" class="cfm-row" data-k="${k}"></div>`).join("");
+  w.hidden = false;
+  document.getElementById("cfm-shade").hidden = false;
+  w.classList.remove("out");
+  cell.setAttribute("aria-expanded", "true");
+  cell.classList.add("open");
+  cfmWheelDraw();
+  w.focus({ preventScroll: true });
+}
+
+function cfmWheelDraw() {
+  const W = _cfm.wheel;
+  if (!W) return;
+  const n = W.list.length, mod = (v) => ((v % n) + n) % n;
+  const w = document.getElementById("cfm-wheel");
+  w.classList.toggle("drag", !!(W.drag && W.drag.moved));
+  w.querySelectorAll(".cfm-row").forEach((r) => {
+    const k = +r.dataset.k;
+    const dist = Math.min(5, Math.abs(k * CFM_ROW - W.off) / CFM_ROW);
+    const top = CFM_FOCUS - k * CFM_ROW + W.off;
+    const fs = dist < 0.5 ? 21 : Math.max(13, 17 - dist * 1.1);
+    r.textContent = W.list[mod(W.idx + k)];
+    r.dataset.i = mod(W.idx + k);
+    r.setAttribute("aria-selected", String(k === 0));
+    r.style.transform = `translateY(${top.toFixed(1)}px) scale(${(fs / 21).toFixed(3)})`;
+    r.style.fontWeight = dist < 0.5 ? 800 : 500;
+    r.style.opacity = Math.max(0.15, 1 - dist * 0.2).toFixed(2);
+  });
+}
+
+function cfmWheelStep(d) {
+  const W = _cfm.wheel;
+  if (!W) return;
+  W.idx = ((W.idx + d) % W.list.length + W.list.length) % W.list.length;
+  W.off = 0;
+  cfmWheelDraw();
+}
+
+/** Close and keep the row in focus (now = no animation). */
+function cfmWheelClose(now) {
+  const W = _cfm && _cfm.wheel;
+  if (!W) return;
+  _cfm.wheel = null;
+  const v = W.list[W.idx];
+  W.cell.setAttribute("aria-expanded", "false");
+  W.cell.classList.remove("open");
+  if (W.key === "qty") _cfm.qty = +v;
+  else if (v !== selectedSize) atlPickSize(v);
+  const w = document.getElementById("cfm-wheel"), shade = document.getElementById("cfm-shade");
+  shade.hidden = true;
+  const calm = now === true || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  if (calm) w.hidden = true;
+  else {
+    w.classList.add("out");
+    _cfm.wt = setTimeout(() => { w.hidden = true; w.classList.remove("out"); }, 250);
+  }
+  if (now !== true) W.cell.focus({ preventScroll: true });
+  cfmSync();
+}
+
+function bindCfmWheel(w) {
+  w.addEventListener("pointerdown", (e) => {
+    const W = _cfm.wheel;
+    if (!W) return;
+    W.drag = { id: e.pointerId, y0: e.clientY, y: e.clientY, moved: false };
+    W.moved = false;
+  });
+  w.addEventListener("pointermove", (e) => {
+    const W = _cfm.wheel, d = W && W.drag;
+    if (!d || d.id !== e.pointerId) return;
+    if (!d.moved) {
+      if (Math.abs(e.clientY - d.y0) < 5) return;
+      d.moved = true;
+      try { w.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+    W.off += e.clientY - d.y;
+    d.y = e.clientY;
+    const n = W.list.length;
+    while (W.off >= CFM_ROW / 2) { W.idx = (W.idx + 1) % n; W.off -= CFM_ROW; }
+    while (W.off <= -CFM_ROW / 2) { W.idx = (W.idx - 1 + n) % n; W.off += CFM_ROW; }
+    cfmWheelDraw();
+  });
+  const up = (e) => {
+    const W = _cfm.wheel, d = W && W.drag;
+    if (!d || d.id !== e.pointerId) return;
+    W.drag = null;
+    W.moved = d.moved;
+    if (!d.moved) return;
+    W.off = 0; // snap to the row in focus
+    cfmWheelDraw();
+  };
+  w.addEventListener("pointerup", up);
+  w.addEventListener("pointercancel", up);
+  w.addEventListener("click", (e) => {
+    const W = _cfm.wheel, r = e.target.closest(".cfm-row");
+    if (!W || !r || W.moved) return;
+    W.idx = +r.dataset.i;
+    W.off = 0;
+    cfmWheelDraw();
+  });
+  w.addEventListener("wheel", (e) => {
+    const W = _cfm.wheel;
+    if (!W) return;
+    e.preventDefault();
+    W.acc += e.deltaY;
+    if (Math.abs(W.acc) >= 40) { cfmWheelStep(W.acc > 0 ? -1 : 1); W.acc = 0; }
+  }, { passive: false });
+  w.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowUp") { e.preventDefault(); cfmWheelStep(1); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); cfmWheelStep(-1); }
+    else if (e.key === "Enter" || e.key === "Escape" || e.key === "Tab") { e.preventDefault(); cfmWheelClose(); }
+  });
+}
+
+/** Telegram: MainButton is the flow's button. */
+function cfmTmaParams() {
+  const st = cfmCtaState();
+  return {
+    text: st.label,
+    color: st.kind === "off" ? "#c3c7ce" : st.kind === "done" ? "#14171a" : "#D93529",
+    text_color: "#ffffff", is_active: st.on, is_visible: true,
+  };
+}
+
+// ── L401: "Nima yaratamiz?" (the site menu's "Dizayn yaratish" opens
+// configurator.html?hub). Blank garment closes it onto the editor (L402);
+// a ready template goes to the market; the pair set waits for the template
+// mode (LOOM-401); my designs is the account page (LOOM-397).
+function cfmHub(studio) {
+  const q = new URLSearchParams(location.search);
+  if (!q.has("hub") || q.has("slug") || q.has("item")) return;
+  try { if (sessionStorage.getItem(PENDING_ART_KEY)) return; } catch (e) { /* private mode */ }
+  const tile = (cls, k, fb, inner, attrs) =>
+    `<${attrs.href ? "a" : "button type=\"button\""} class="cfm-tile ${cls}" ${attrs.href ? `href="${attrs.href}"` : ""}${attrs.dis ? " disabled" : ""}${attrs.id ? ` id="${attrs.id}"` : ""}>` +
+      `<b data-i18n="${k}">${CT(k, fb)}</b>${attrs.sub || ""}${inner}</${attrs.href ? "a" : "button"}>`;
+  studio.insertAdjacentHTML("beforeend",
+    '<div class="cfm-hub" id="cfm-hub" role="dialog" aria-modal="true" aria-labelledby="cfm-hub-h">' +
+      `<button type="button" class="cfm-back" id="cfm-hub-x" data-i18n-attr="aria-label:cfm.toShop" aria-label="${_esc(CT("cfm.toShop", "Вернуться в магазин"))}">${_cfmSvg("close", 20, 2.4)}</button>` +
+      `<h1 id="cfm-hub-h" data-i18n="cfm.hubTitle">${CT("cfm.hubTitle", "Что создаём?")}</h1>` +
+      '<div class="cfm-tiles">' +
+        tile("t-blank", "cfm.hubBlank", "Дизайн на чистой одежде",
+          '<img alt="" src="images/garments/tee-back-v1.webp" class="i1"><img alt="" src="images/garments/hoodie-front-v1.webp" class="i2">', { id: "cfm-hub-blank" }) +
+        tile("t-tpl", "cfm.hubTpl", "Готовый шаблон", '<img alt="" src="images/garments/sweatshirt-front-v1.webp" class="i1">', { href: "market.html" }) +
+        tile("t-pair", "cfm.hubPair", "Парный комплект",
+          '<img alt="" src="images/garments/tee-back-v1.webp" class="i1"><img alt="" src="images/garments/sweatshirt-back-v1.webp" class="i2">',
+          { dis: true, sub: `<span class="cfm-soon" data-i18n="atl.soon">${CT("atl.soon", "Скоро")}</span>` }) +
+        tile("t-mine", "atl.cat.ownMine", "Мои дизайны", "", { href: "account.html#designs" }) +
+      "</div></div>");
+  document.documentElement.classList.add("cfm-hub-on");
+  const close = () => {
+    document.getElementById("cfm-hub").remove();
+    document.documentElement.classList.remove("cfm-hub-on");
+    try { const u = new URL(location.href); u.searchParams.delete("hub"); history.replaceState(null, "", u.toString()); } catch (e) { /* cosmetic */ }
+    document.getElementById("cfm-back").focus({ preventScroll: true });
+  };
+  document.getElementById("cfm-hub-blank").addEventListener("click", close);
+  document.getElementById("cfm-hub-x").addEventListener("click", atlBack);
+}
+
 // ── PRD-218: Atelye on desktop (LOOM_FLAGS.cfgAtelyeDesktop) ──
 // From 901px with the flag on, html.cfg-atelye-d (assets/cfg-atelye.css)
 // replaces today's panel with an order list on the left: Kiyim, Rang,
@@ -6061,7 +6547,9 @@ function atdBuild() {
           '<div class="atd-add" id="atd-add">' +
             `<button type="button" class="atd-btn" id="atd-add-image">${_ATL_SVG(_ATD_D.plus, 16)}${span("cfg.railImage", "Картинка")}</button>` +
             `<button type="button" class="atd-btn" id="atd-add-text">${_ATL_SVG(_ATD_D.plus, 16)}${span("cfg.addText", "Текст")}</button>` +
-          "</div>") +
+          "</div>" +
+          // LOOM-400 (canvas W105): ready prints are on the market for now (template mode: LOOM-401)
+          `<a class="atd-tpl" id="atd-tpl" href="market.html" data-i18n="cfg.fromTemplate">${CT("cfg.fromTemplate", "Или начните с готового шаблона")}</a>`) +
       "</div>" +
       '<div class="atd-foot" id="atd-foot">' +
         `<p class="atd-total">${span("cfg.total", "Итого")}<b id="atd-price"></b></p>` +
@@ -6272,6 +6760,7 @@ function atdSync() {
   set(uerr.lastElementChild, utext);
   uerr.hidden = !utext;
   $("atd-add").hidden = _blankOnly;
+  $("atd-tpl").hidden = _blankOnly;
 
   // Stage: Old / Orqa with their layer counts, the zoom, the hint.
   $("atd-side").hidden = _blankOnly;
@@ -6664,6 +7153,10 @@ function bindTmaButtons() {
     const atlBuy = () => { if (!_tmaBusy) tmaRun(W.SecondaryButton, buyNow); };
     W.MainButton.onClick(() => {
       if (!_tmaOn || _tmaBusy) return;
+      if (cfmOn()) { // the canvas flow: MainButton is its one button
+        if (_cfm.step === 2) tmaRun(W.MainButton, cfmCta); else cfmCta();
+        return;
+      }
       if (_atl()) { if (!atlAskSize(atlCart)) atlCart(); return; }
       if (!buyStep()) { document.getElementById("btn-step-next")?.click(); return; }
       tmaRun(W.MainButton, () => { trackStep("cfg_cart"); return addToCart(); });
@@ -6738,6 +7231,15 @@ function tmaSync() {
     root.style.setProperty("--tma-bottom", ((s.bottom || 0) + (c.bottom || 0)) + "px");
   }
   _tmaOn = true;
+  if (atl && cfmOn()) {
+    root.classList.add("tma-atl");
+    root.classList.remove("tma-atl-buy"); // no Hozir sotib olish on the phone
+    W.MainButton.setParams(cfmTmaParams());
+    if (hasSec) W.SecondaryButton.hide();
+    _tmaBack = null;
+    tmaBackSync();
+    return;
+  }
   if (atl) {
     root.classList.add("tma-atl");
     const price = document.getElementById("atl-price");
@@ -6785,7 +7287,9 @@ function tmaBackSync() {
 function atlTmaBack() {
   if (_atlKb) atlTextClose();
   else if (_atlSh) atlSheetClose();
+  else if (_cfm && _cfm.wheel) cfmWheelClose();
   else if (flatMode && selectedElement()) { selectElement(null); renderFlatEditor(); }
+  else if (cfmOn() && _cfm.step > 0) cfmGo(_cfm.step - 1);
   else if (_atlHasPrev()) history.back();
   else location.href = "/";
   tmaBackSync();
@@ -8316,7 +8820,7 @@ async function addToCart(opts) {
         backMockupKey: proofs.backMockupKey,
         modelKey: proofs.modelKey,
         unitPrice: currentUnitPrice(),
-        quantity: 1,
+        quantity: opts.quantity || 1, // the phone flow's Miqdor wheel
       });
     } catch (err) {
       if (err && err.status === 401) showToast(CT("cfg.toastLoginCart", "Войдите, чтобы добавить в корзину"), "error");
@@ -8340,10 +8844,11 @@ async function addToCart(opts) {
         history.replaceState(null, "", url.toString());
       } catch (e) { /* cosmetic */ }
       showToast(CT("cfg.toastCartUpdated", "Корзина обновлена"));
-    } else {
+    } else if (!opts.onAdded) { // the phone flow says it in its title and flashes
       showToast(CT("cfg.toastAddedCart", "Добавлено в корзину"));
     }
-    if (opts.openDrawer !== false) { if (!atdHandoff(had, btn)) window.LOOM_CART.open(); }
+    if (opts.onAdded) opts.onAdded(); // the phone flow flashes, then opens the cart itself
+    else if (opts.openDrawer !== false) { if (!atdHandoff(had, btn)) window.LOOM_CART.open(); }
     // buyNow leaves the page next: wait until the .glb is kept on the device
     // (not uploaded), for at most what is left of 8 s (G5 is 10 s on a
     // mid-range phone; 2 s stay for the checkout load).

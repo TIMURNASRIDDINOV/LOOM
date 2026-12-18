@@ -543,6 +543,231 @@
 }
 
 /* ═══════════════════════════════════════════════════════════════════
+   LOOM-400: the canvas flow on the phone (canvas Main, M02–M05, L401–L404)
+   html.cfm (configurator.js cfmSync, phone Atelye layout only): one header
+   (Orqaga / ✕, step title, four-part progress, Savat), the garment, one
+   card with the step's two cells, one button. The rail, colour stack,
+   strip sizes, tag and action bar give way to it; the strip still carries
+   upload messages, above the card. Layout and motion follow the canvas;
+   colour and type are the Atelye tokens above.
+   ═══════════════════════════════════════════════════════════════════ */
+.cfm-top, .cfm-360, .cfm-card, .cfm-cta, .cfm-shade, .cfm-wheel, .cfm-flash, .cfm-hub { display: none; }
+
+@media (max-width: 900px) {
+  html.cfg-atelye.cfm { --atl-bar: 180px; --ok: #16a34a; --ok-ink: #15803d; --off: #c3c7ce; }
+  html.cfg-atelye.cfm .atl-top, html.cfg-atelye.cfm .atl-bar, html.cfg-atelye.cfm .atl-rail,
+  html.cfg-atelye.cfm .atl-col, html.cfg-atelye.cfm .atl-tag,
+  html.cfg-atelye.cfm .flat-empty { display: none !important; }
+  html.cfg-atelye.cfm .flat-stagebox { padding-top: calc(var(--atl-st) + 64px); }
+  html.cfg-atelye.cfm #three-container { top: calc(var(--atl-st) + 64px); bottom: calc(var(--atl-sb) + 180px); }
+  html.cfg-atelye.cfm .flat-editor { transition: opacity 500ms ease, transform 600ms var(--ease-out); }
+  html.cfg-atelye.cfm-to3d .flat-editor { opacity: 0; transform: scale(.94); }
+  html.cfg-atelye.cfm #three-container { animation: cfm-in 700ms var(--ease-out); }
+
+  /* Header: Orqaga / ✕ (left), title and progress (middle), Savat (right). */
+  html.cfg-atelye.cfm .cfm-top {
+    position: fixed; z-index: 60; left: 12px; right: 12px; top: calc(var(--atl-st) + 12px);
+    display: flex; align-items: flex-start; justify-content: space-between; font-family: var(--f); color: var(--ink);
+  }
+  html.cfg-atelye .cfm-back, html.cfg-atelye .cfm-cart {
+    position: relative; flex: none; width: 44px; height: 44px; display: grid; place-items: center; padding: 0;
+    border: 0; border-radius: 12px; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  html.cfg-atelye .cfm-back { background: var(--ink); color: var(--surface); box-shadow: 0 2px 6px rgba(17, 20, 24, .2); }
+  html.cfg-atelye .cfm-cart { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--ln), 0 2px 6px rgba(17, 20, 24, .1); }
+  html.cfg-atelye .cfm-cart.bump { animation: cfm-cart 620ms var(--ease-out); }
+  html.cfg-atelye .cfm-n {
+    position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box;
+    display: flex; align-items: center; justify-content: center; border-radius: 10px; border: 2px solid var(--surface);
+    background: var(--cta); color: var(--on-cta); font: 800 12px/1 var(--f); font-variant-numeric: tabular-nums;
+    animation: cfm-pop 460ms var(--ease-out);
+  }
+  html.cfg-atelye .cfm-n[hidden] { display: none; }
+  html.cfg-atelye .cfm-prog { flex: 1; min-width: 0; padding-top: 3px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  html.cfg-atelye .cfm-title { height: 20px; display: flex; align-items: center; gap: 5px; font: 800 14px/1 var(--f); white-space: nowrap; }
+  html.cfg-atelye .cfm-ok { display: none; width: 16px; height: 16px; border-radius: 50%; background: var(--ok); color: #fff; place-items: center; animation: cfm-pop 460ms var(--ease-out); }
+  html.cfg-atelye.cfm-done .cfm-ok { display: inline-grid; }
+  html.cfg-atelye .cfm-segs { width: 100%; max-width: 190px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  html.cfg-atelye .cfm-seg { position: relative; height: 16px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+  html.cfg-atelye .cfm-seg:disabled { cursor: default; }
+  /* a taller hit area than the 16 px bar */
+  html.cfg-atelye .cfm-seg::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; bottom: -14px; }
+  html.cfg-atelye .cfm-seg i { position: absolute; left: 0; right: 0; top: 6px; height: 4px; border-radius: 2px; background: rgba(20, 23, 26, .13); overflow: hidden; }
+  html.cfg-atelye[data-theme="dark"] .cfm-seg i { background: rgba(255, 255, 255, .16); }
+  html.cfg-atelye .cfm-seg b {
+    display: block; height: 100%; width: 0; border-radius: 3px; background: var(--brand);
+    transition: width 560ms var(--ease-out), background-color 400ms ease;
+  }
+  html.cfg-atelye .cfm-seg[data-st="now"] b { width: 14%; }
+  html.cfg-atelye .cfm-seg[data-st="done"] b { width: 100%; background: var(--ok); }
+
+  html.cfg-atelye.cfm .cfm-360 {
+    position: fixed; z-index: 58; left: 50%; top: calc(var(--atl-st) + 70px); transform: translateX(-50%);
+    height: 36px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; box-sizing: border-box;
+    border-radius: 18px; background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--ln);
+    font: 600 13px/1 var(--f); white-space: nowrap; pointer-events: none; animation: cfm-fade 260ms ease;
+  }
+  html.cfg-atelye.cfm .cfm-360[hidden] { display: none; }
+
+  /* The card: three panes on a strip, the step's pane in view. */
+  html.cfg-atelye.cfm .cfm-card {
+    display: block; position: fixed; z-index: 58; left: 50%; bottom: calc(var(--atl-sb) + 88px);
+    width: 248px; height: 90px; margin-left: -124px; box-sizing: border-box; overflow: hidden;
+    border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 1px var(--ln), 0 4px 16px rgba(17, 20, 24, .1);
+    font-family: var(--f); color: var(--ink);
+  }
+  html.cfg-atelye .cfm-strip { display: flex; width: 744px; transition: transform 460ms var(--ease-out); }
+  html.cfg-atelye .cfm-pane { width: 248px; flex: none; box-sizing: border-box; padding: 7px 8px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  html.cfg-atelye .cfm-cell {
+    height: 74px; box-sizing: border-box; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    border: 1.5px solid transparent; border-radius: 12px; background: var(--surface2); color: var(--ink); font-family: var(--f);
+    -webkit-tap-highlight-color: transparent;
+  }
+  html.cfg-atelye button.cfm-cell { cursor: pointer; transition: transform 140ms var(--ease-out), border-color 140ms ease; }
+  html.cfg-atelye button.cfm-cell:active:not(:disabled) { transform: scale(.96); }
+  html.cfg-atelye .cfm-cell.open { border-color: var(--ink); }
+  html.cfg-atelye .cfm-cell > span { font: 400 12px/1.2 var(--f); color: var(--mut); }
+  html.cfg-atelye .cfm-v { font: 800 26px/1.1 var(--f); transition: opacity 140ms ease 130ms; }
+  html.cfg-atelye .cfm-cell.open .cfm-v { opacity: 0; transition: opacity 80ms ease; }
+  html.cfg-atelye .cfm-sum { font: 800 15px/1.2 var(--f); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  html.cfg-atelye .cfm-cols { flex-direction: row; gap: 8px; padding: 0 6px; }
+  html.cfg-atelye .cfm-sw {
+    flex: 0 1 50px; min-width: 0; aspect-ratio: 1; max-height: 50px; padding: 0; border: 0; border-radius: 10px;
+    background: transparent; cursor: pointer; position: relative;
+  }
+  html.cfg-atelye .cfm-sw i { position: absolute; inset: 0; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--off); }
+  html.cfg-atelye .cfm-sw[aria-checked="true"] i { box-shadow: inset 0 0 0 3px var(--ink), inset 0 0 0 5px var(--surface); }
+  html.cfg-atelye .cfm-sw:disabled { opacity: .35; cursor: not-allowed; }
+  html.cfg-atelye .cfm-add { gap: 3px; border-color: var(--surface2); }
+  html.cfg-atelye .cfm-add[aria-pressed="true"] { border-color: var(--ink); }
+  html.cfg-atelye .cfm-add > b { display: inline-flex; align-items: center; gap: 6px; font: 800 15px/1 var(--f); }
+  html.cfg-atelye .cfm-add .cfm-h { font: 600 12px/1.2 var(--f); color: var(--mut); }
+  html.cfg-atelye .cfm-add[aria-pressed="true"] .cfm-h { color: var(--ok-ink); }
+  html.cfg-atelye[data-theme="dark"] .cfm-add[aria-pressed="true"] .cfm-h { color: #4ade80; }
+  html.cfg-atelye .cfm-add:disabled { opacity: .45; cursor: not-allowed; }
+
+  /* The one button. */
+  html.cfg-atelye.cfm .cfm-cta {
+    position: fixed; z-index: 59; left: 16px; right: 16px; bottom: calc(var(--atl-sb) + 16px); height: 60px;
+    display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 12px; overflow: hidden;
+    border: 0; border-radius: 14px; background: var(--cta); color: var(--on-cta);
+    font: 800 18px/1.1 var(--f); cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+    box-shadow: 0 6px 18px rgba(217, 53, 41, .28);
+    transition: transform 140ms var(--ease-out), background-color 300ms ease, box-shadow 300ms ease;
+  }
+  html.cfg-atelye.cfm .cfm-cta:active:not(:disabled) { transform: scale(.96); }
+  html.cfg-atelye .cfm-cta[data-kind="off"] { background: var(--off); color: #fff; box-shadow: none; cursor: not-allowed; }
+  html.cfg-atelye .cfm-cta[data-kind="done"] { background: var(--ink); color: var(--surface); box-shadow: 0 6px 18px rgba(17, 20, 24, .22); }
+  html.cfg-atelye .cfm-cta[data-kind="cart"] { animation: cfm-breath 1.8s ease-in-out infinite; }
+  html.cfg-atelye .cfm-ic { display: none; flex: none; }
+  html.cfg-atelye .cfm-ic svg { display: block; }
+  html.cfg-atelye .cfm-cta[data-kind="cart"] .cfm-ic-bag,
+  html.cfg-atelye .cfm-cta[data-kind="done"] .cfm-ic-ok,
+  html.cfg-atelye .cfm-cta[data-kind="next"] .cfm-ic-go,
+  html.cfg-atelye .cfm-cta[data-kind="off"] .cfm-ic-go,
+  html.cfg-atelye .cfm-cta[data-kind="done"] .cfm-ic-go { display: block; }
+  html.cfg-atelye .cfm-cta[data-kind="next"] .cfm-ic-go { animation: cfm-nudge 1.3s ease-in-out infinite; }
+  html.cfg-atelye .cfm-cta[data-kind="cart"] .cfm-ic-bag svg { animation: cfm-wiggle 2.4s ease-in-out 400ms infinite; }
+  html.cfg-atelye .cfm-shine {
+    position: absolute; top: 0; bottom: 0; left: -120px; width: 80px; pointer-events: none; display: none;
+    background: linear-gradient(100deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, .42) 50%, rgba(255, 255, 255, 0) 100%);
+  }
+  html.cfg-atelye .cfm-cta[data-kind="next"] .cfm-shine,
+  html.cfg-atelye .cfm-cta[data-kind="cart"] .cfm-shine { display: block; animation: cfm-shine 3.2s ease-in-out 600ms infinite; }
+  html.cfg-atelye .cfm-cta.busy { cursor: progress; animation: none; }
+  html.cfg-atelye .cfm-cta.busy .cfm-ic-bag svg { animation: none; }
+  html.cfg-atelye .cfm-cta.busy .cfm-ic-bag { width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent; box-sizing: border-box; animation: atl-spin .8s linear infinite; }
+  html.cfg-atelye .cfm-cta.busy .cfm-ic-bag svg { display: none; }
+  html.cfg-atelye.cfm .cfm-back:focus-visible, html.cfg-atelye.cfm .cfm-cart:focus-visible,
+  html.cfg-atelye.cfm .cfm-seg:focus-visible, html.cfg-atelye.cfm .cfm-cell:focus-visible,
+  html.cfg-atelye.cfm .cfm-sw:focus-visible, html.cfg-atelye.cfm .cfm-cta:focus-visible,
+  html.cfg-atelye.cfm .cfm-wheel:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 2px var(--surface); }
+
+  /* Telegram: MainButton is the button, BackButton the back (LOOM-314). */
+  html.cfg-atelye.cfm.tma-atl .cfm-cta, html.cfg-atelye.cfm.tma-atl .cfm-back { display: none; }
+  html.cfg-atelye.cfm.tma-atl .cfm-top { justify-content: flex-end; }
+  html.cfg-atelye.cfm.tma-atl .cfm-prog { margin-left: 44px; }
+  html.cfg-atelye.cfm.tma-atl .cfm-card { bottom: calc(var(--atl-sb) + 16px); }
+  html.cfg-atelye.cfm.tma-atl { --atl-bar: 108px; }
+  html.cfg-atelye.cfm.tma-atl #three-container { bottom: calc(var(--atl-sb) + 108px); }
+
+  /* The wheel (M02): rises out of the cell, sinks back into it. */
+  html.cfg-atelye.cfm .cfm-shade { display: block; position: fixed; inset: 0; z-index: 63; background: rgba(17, 20, 24, .1); animation: cfm-fade 220ms ease; }
+  html.cfg-atelye.cfm .cfm-shade[hidden] { display: none; }
+  html.cfg-atelye.cfm .cfm-wheel {
+    display: block; position: fixed; z-index: 64; width: 112px; height: 248px; box-sizing: border-box; overflow: hidden;
+    border: 1.5px solid var(--ink); border-radius: 16px; background: var(--surface); color: var(--ink);
+    box-shadow: 0 14px 34px rgba(17, 20, 24, .2); touch-action: none; cursor: ns-resize; user-select: none; -webkit-user-select: none;
+    font-family: var(--f); transform-origin: 50% 50%; animation: cfm-rise 320ms var(--ease-out) both;
+  }
+  html.cfg-atelye.cfm .cfm-wheel.out { animation: cfm-sink 250ms cubic-bezier(.55, 0, .7, .2) both; pointer-events: none; }
+  html.cfg-atelye.cfm .cfm-wheel[hidden] { display: none; }
+  html.cfg-atelye .cfm-wf { position: absolute; left: 6px; right: 6px; top: 104px; height: 40px; border-radius: 10px; background: var(--surface2); }
+  html.cfg-atelye .cfm-wg { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, var(--surface) 0%, transparent 34%, transparent 66%, var(--surface) 100%); }
+  html.cfg-atelye .cfm-row {
+    position: absolute; left: 0; right: 0; top: 0; height: 40px; display: flex; align-items: center; justify-content: center;
+    font-size: 21px; font-variant-numeric: tabular-nums; will-change: transform;
+    transition: transform 240ms var(--ease-out), opacity 240ms ease;
+  }
+  html.cfg-atelye .cfm-wheel.drag .cfm-row { transition: none; }
+
+  /* "Savatga qo'shish": the screen flashes, then the cart opens. */
+  html.cfg-atelye.cfm .cfm-flash { display: block; position: fixed; inset: 0; z-index: 90; background: #fff; pointer-events: none; opacity: 0; }
+  html.cfg-atelye.cfm .cfm-flash.go { animation: cfm-blink 460ms ease both; }
+  html.cfg-atelye.cfm .cfm-flash[hidden] { display: none; }
+
+  /* L401: "Nima yaratamiz?" */
+  html.cfg-atelye .cfm-hub {
+    display: block; position: fixed; inset: 0; z-index: 80; overflow-y: auto; box-sizing: border-box;
+    padding: calc(var(--atl-st) + 12px) 16px calc(var(--atl-sb) + 16px); background: var(--surface); color: var(--ink); font-family: var(--f);
+  }
+  html.cfg-atelye.cfm-hub-on .cfm-top, html.cfg-atelye.cfm-hub-on .cfm-cta { visibility: hidden; }
+  html.cfg-atelye .cfm-hub h1 { margin: 12px 0 4px; font: 800 28px/1.05 var(--f); font-stretch: 112%; letter-spacing: -.01em; }
+  html.cfg-atelye .cfm-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 0; }
+  html.cfg-atelye .cfm-tile {
+    position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start;
+    box-sizing: border-box; height: 220px; padding: 14px; overflow: hidden; text-align: left;
+    border: 0; border-radius: 22px; color: var(--ink); text-decoration: none; font-family: var(--f); cursor: pointer;
+    transition: transform 140ms var(--ease-out); -webkit-tap-highlight-color: transparent;
+  }
+  html.cfg-atelye .cfm-tile:active:not(:disabled) { transform: scale(.97); }
+  html.cfg-atelye .cfm-tile:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  html.cfg-atelye .cfm-tile b { position: relative; z-index: 1; display: block; max-width: 60%; font: 800 18px/1.15 var(--f); }
+  html.cfg-atelye .cfm-tile img { position: absolute; filter: drop-shadow(0 8px 12px rgba(17, 20, 24, .22)); }
+  html.cfg-atelye .t-blank { grid-column: span 2; height: 190px; background: #14171a; color: #fff; }
+  html.cfg-atelye .t-blank .i1 { width: 130px; right: 74px; bottom: -50px; transform: rotate(-7deg); }
+  html.cfg-atelye .t-blank .i2 { width: 142px; right: -22px; bottom: -44px; transform: rotate(7deg); }
+  html.cfg-atelye .t-tpl { background: #ffe3df; }
+  html.cfg-atelye .t-tpl .i1 { width: 120px; right: -20px; bottom: -52px; transform: rotate(8deg); }
+  html.cfg-atelye .t-pair { background: #e8f1ff; cursor: not-allowed; }
+  html.cfg-atelye .t-pair .i1 { width: 84px; right: 44px; bottom: -44px; transform: rotate(-8deg); }
+  html.cfg-atelye .t-pair .i2 { width: 86px; right: -16px; bottom: -48px; transform: rotate(8deg); }
+  html.cfg-atelye .t-mine { grid-column: span 2; height: 120px; background: #eef6ef; }
+  html.cfg-atelye .cfm-soon { position: relative; z-index: 1; display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 6px; background: var(--ink); color: var(--surface); font: 700 12px/1.4 var(--f); }
+  html.cfg-atelye .cfm-hub .cfm-back { margin: 0; }
+}
+
+@keyframes cfm-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes cfm-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cfm-pop { 0% { transform: scale(.3); opacity: 0; } 60% { transform: scale(1.25); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes cfm-cart { 0% { transform: scale(1); } 30% { transform: scale(1.28) rotate(-10deg); } 55% { transform: scale(.92) rotate(6deg); } 80% { transform: scale(1.06); } 100% { transform: scale(1); } }
+@keyframes cfm-rise { 0% { opacity: .3; transform: translateY(96px) scaleY(.24); } 100% { opacity: 1; transform: none; } }
+@keyframes cfm-sink { 0% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(96px) scaleY(.24); } }
+@keyframes cfm-blink { 0% { opacity: 0; } 35% { opacity: 1; } 55% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes cfm-nudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(6px); } }
+@keyframes cfm-wiggle { 0%, 70%, 100% { transform: rotate(0); } 76% { transform: rotate(-14deg); } 84% { transform: rotate(12deg); } 92% { transform: rotate(-6deg); } }
+@keyframes cfm-breath { 0%, 100% { box-shadow: 0 6px 18px rgba(217, 53, 41, .28); } 50% { box-shadow: 0 8px 26px rgba(217, 53, 41, .46); } }
+@keyframes cfm-shine { 0% { transform: translateX(0); } 40%, 100% { transform: translateX(560px); } }
+
+@media (max-width: 900px) and (prefers-reduced-motion: reduce) {
+  html.cfg-atelye.cfm .cfm-top *, html.cfg-atelye.cfm .cfm-card *, html.cfg-atelye.cfm .cfm-cta,
+  html.cfg-atelye.cfm .cfm-cta *, html.cfg-atelye.cfm .cfm-wheel, html.cfg-atelye.cfm .cfm-wheel *,
+  html.cfg-atelye.cfm .cfm-360, html.cfg-atelye.cfm .cfm-shade, html.cfg-atelye.cfm .cfm-cart,
+  html.cfg-atelye.cfm .flat-editor, html.cfg-atelye.cfm #three-container, html.cfg-atelye .cfm-tile { transition: none !important; animation: none !important; }
+  html.cfg-atelye.cfm .cfm-flash.go { animation: cfm-blink 200ms linear both !important; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
    Atelye on desktop (PRD-218, LOOM_FLAGS.cfgAtelyeDesktop)
    Every rule sits under html.cfg-atelye-d (set by configurator.js only
    from 901px with the flag on), so the flag-off page and the phone never
@@ -691,6 +916,14 @@
   html.cfg-atelye-d .atd-prog i { display: block; width: 40%; height: 100%; border-radius: 2px; background: var(--ink); animation: atd-prog 1.1s ease-in-out infinite alternate; }
   html.cfg-atelye-d .atd-note { margin: 0; font: 400 13.5px/1.4 var(--f); color: var(--mut); }
   html.cfg-atelye-d .atd-add { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  /* LOOM-400 (canvas W105): the template link under Rasm / Matn */
+  html.cfg-atelye-d .atd-tpl {
+    align-self: flex-start; min-height: 32px; display: inline-flex; align-items: center;
+    color: var(--ink); font: 600 14px var(--f); text-decoration: underline; text-underline-offset: 3px;
+  }
+  html.cfg-atelye-d .atd-tpl:hover { color: var(--cta); }
+  html.cfg-atelye-d .atd-tpl:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 2px; }
+  html.cfg-atelye-d .atd-tpl[hidden] { display: none; }
   html.cfg-atelye-d .atd-btn {
     all: unset; box-sizing: border-box; height: 44px; padding: 0 12px;
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;

@@ -190,7 +190,7 @@
      site, language and theme at the foot. */
   var SIDE = [
     ['catalog.html', 'grid', 'atl.nav.catalog', 'Katalog'],
-    ['configurator.html', 'plus', 'atl.nav.create', 'Dizayn yaratish'],
+    ['configurator.html?hub', 'plus', 'atl.nav.create', 'Dizayn yaratish'], // LOOM-400: the L401 hub on the phone
     ['cart.html', 'bag', 'atl.nav.cart', 'Savat'],
     ['order.html', 'box', 'atl.orders.title', 'Buyurtmalarim'],
     ['account.html#favourites', 'heart', 'atl.nav.favs', 'Sevimlilar'],
@@ -200,7 +200,7 @@
     ['lab.html', 'spark', 'atl.nav.lab', 'LOOM Lab'],
     ['help.html', 'help', 'atl.nav.help', 'Yordam']
   ];
-  var SIDE_ACTIVE = { 'catalog.html': 'catalog', 'configurator.html': 'configurator', 'cart.html': 'cart', 'order.html': 'order',
+  var SIDE_ACTIVE = { 'catalog.html': 'catalog', 'configurator.html?hub': 'configurator', 'cart.html': 'cart', 'order.html': 'order',
     'market.html': 'market', 'designers.html': 'designers', 'lab.html': 'lab', 'help.html': 'help' };
   var side =
     '<div class="atl-side" id="atl-side" hidden>' +
