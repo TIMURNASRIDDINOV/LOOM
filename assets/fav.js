@@ -58,17 +58,24 @@
   var items = null;    // last list from the API
   var signedIn = null; // null until the first answer
   var loading = null;
+  var busy = {};       // 'product:12' → true while its PUT / DELETE runs
+  var gen = 0;         // only the newest GET may rebuild the set
 
   function load(fresh) {
     if (loading && !fresh) return loading;
+    var my = ++gen;
     loading = req('GET', '').then(function (r) {
       if (r.status === 401) { signedIn = false; return null; }
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.json().then(function (d) {
+        if (my !== gen) return items;
         signedIn = true;
         items = d.items || [];
-        set = {};
-        items.forEach(function (it) { set[it.type + ':' + it.id] = true; });
+        /* an item with a request in flight keeps the state the user chose */
+        var next = {};
+        items.forEach(function (it) { next[it.type + ':' + it.id] = true; });
+        Object.keys(busy).forEach(function (k) { if (set[k]) next[k] = true; else delete next[k]; });
+        set = next;
         paint();
         flushPending();
         return items;
@@ -81,7 +88,7 @@
     if (signedIn === null) load();
     var k = type + ':' + id;
     return '<button type="button" class="atl-fav" data-fav="' + esc(k) + '" aria-pressed="' + !!set[k] + '" aria-label="' +
-      esc(t('atl.fav.label', 'Sevimlilar: {name}').replace('{name}', name || '')) + '"><span>' + HEART + '</span></button>';
+      esc(t('atl.fav.label', 'Sevimlilar: {name}').split('{name}').join(name || '')) + '"><span>' + HEART + '</span></button>';
   }
   function wrap(html, type, id, name) {
     return '<div class="atl-fw">' + html + heart(type, id, name) + '</div>';
@@ -96,13 +103,30 @@
   function send(k, on) {
     var p = k.split(':');
     return req(on ? 'PUT' : 'DELETE', '/' + p[0] + '/' + p[1]).then(function (r) {
-      if (r.ok) {
-        window.dispatchEvent(new CustomEvent('loom:favchange', { detail: { key: k, on: on } }));
-        return;
-      }
+      if (r.ok) return;
       return r.json().catch(function () { return {}; }).then(function (d) {
         throw Object.assign(new Error(d.code || 'HTTP ' + r.status), { status: r.status, code: d.code });
       });
+    });
+  }
+  /* At most one request per item. Taps while it runs only change set[k];
+     when it ends, one more request follows if the wish changed. Only the
+     last request's failure flips the heart back and shows the toast. */
+  function sync(k) {
+    if (busy[k]) return;
+    var on = !!set[k];
+    busy[k] = true;
+    send(k, on).then(function () {
+      delete busy[k];
+      if (!!set[k] !== on) { sync(k); return; }
+      window.dispatchEvent(new CustomEvent('loom:favchange', { detail: { key: k, on: on } }));
+    }, function (e) {
+      delete busy[k];
+      if (!!set[k] !== on) { sync(k); return; }
+      set[k] = !on;
+      paint(k);
+      if (e.status === 401) { signedIn = false; askSignIn(k); return; }
+      toast(e.code === 'favourites_full' ? t('atl.fav.full', 'Sevimlilar to‘ldi: ko‘pi bilan 200 ta') : t('atl.fav.err', 'Sevimlilarni saqlab bo‘lmadi. Qayta urinib ko‘ring.'), 'error');
     });
   }
 
@@ -119,7 +143,7 @@
     if (!k || !/^(product|artwork):\d+$/.test(k) || set[k]) return;
     set[k] = true;
     paint(k);
-    send(k, true).catch(function () { set[k] = false; paint(k); });
+    sync(k);
   }
 
   function toggle(btn) {
@@ -135,12 +159,7 @@
       void btn.offsetWidth;
       btn.classList.add('is-pop');
     }
-    send(k, on).catch(function (e) {
-      set[k] = !on;
-      paint(k);
-      if (e.status === 401) { signedIn = false; askSignIn(k); return; }
-      toast(e.code === 'favourites_full' ? t('atl.fav.full', 'Sevimlilar to‘ldi: ko‘pi bilan 200 ta') : t('atl.fav.err', 'Sevimlilarni saqlab bo‘lmadi. Qayta urinib ko‘ring.'), 'error');
-    });
+    sync(k);
   }
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('.atl-fav');

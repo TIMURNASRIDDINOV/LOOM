@@ -101,6 +101,24 @@ try {
   await db.prepare('UPDATE products SET active = 0 WHERE id = ?').bind(product).run()
   assert.equal((await call('/api/me/favourites', { token: me })).items.length, 0)
   assert.equal((await db.prepare('SELECT COUNT(*) n FROM favourites').first()).n, 1)
+  await db.prepare('UPDATE products SET active = 1 WHERE id = ?').bind(product).run()
+
+  // 7. The cap holds at 200: the 200th add works, the 201st is refused, and
+  //    adding an item already in a full list still succeeds.
+  const full = await user('full@x.uz', 'x')
+  const fullId = (await db.prepare("SELECT id FROM users WHERE email = 'full@x.uz'").first()).id
+  await db.batch(Array.from({ length: 199 }, (_, i) =>
+    db.prepare("INSERT INTO favourites (user_id, item_type, item_id, created_at) VALUES (?, 'artwork', ?, ?)").bind(fullId, 100000 + i, now)))
+  await call(`/api/me/favourites/product/${product}`, { method: 'PUT', token: full })
+  assert.equal((await call(`/api/me/favourites/artwork/${approved}`, { method: 'PUT', token: full, status: 409 })).code, 'favourites_full')
+  await call(`/api/me/favourites/product/${product}`, { method: 'PUT', token: full })
+  assert.equal((await db.prepare('SELECT COUNT(*) n FROM favourites WHERE user_id = ?').bind(fullId).first()).n, 200)
+
+  // 8. Deleting the account clears its favourites.
+  await call(`/api/me/favourites/product/${product}`, { method: 'PUT', token: other })
+  const otherId = (await db.prepare("SELECT id FROM users WHERE email = 'other@x.uz'").first()).id
+  assert.equal((await call('/api/auth/account', { method: 'DELETE', token: other })).scheduled, false)
+  assert.equal((await db.prepare('SELECT COUNT(*) n FROM favourites WHERE user_id = ?').bind(otherId).first()).n, 0)
 
   console.log(`favourites: ${checks} route checks passed`)
 } finally {

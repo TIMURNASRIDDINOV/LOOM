@@ -97,15 +97,17 @@ router.put('/:type/:id', async (c) => {
   ).bind(t.id).first()
   if (!exists) return c.json(BAD, 404)
 
+  // Cap check and insert in one statement, so parallel adds cannot pass 200.
   const db = c.env.DB
-  const count = await db.prepare('SELECT COUNT(*) AS n FROM favourites WHERE user_id = ?').bind(userId).first<{ n: number }>()
-  if ((count?.n ?? 0) >= MAX_FAVOURITES) {
+  const ins = await db.prepare(
+    `INSERT OR IGNORE INTO favourites (user_id, item_type, item_id, created_at)
+     SELECT ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM favourites WHERE user_id = ?) < ?`,
+  ).bind(userId, t.type, t.id, Date.now(), userId, MAX_FAVOURITES).run()
+  if (!ins.meta.changes) {
     const already = await db.prepare('SELECT 1 FROM favourites WHERE user_id = ? AND item_type = ? AND item_id = ?')
       .bind(userId, t.type, t.id).first()
     if (!already) return c.json({ error: 'Favourites list is full', code: 'favourites_full' }, 409)
   }
-  await db.prepare('INSERT OR IGNORE INTO favourites (user_id, item_type, item_id, created_at) VALUES (?, ?, ?, ?)')
-    .bind(userId, t.type, t.id, Date.now()).run()
   return c.json({ ok: true, type: t.type, id: t.id, favourite: true })
 })
 

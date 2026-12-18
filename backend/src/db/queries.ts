@@ -2459,6 +2459,7 @@ export async function anonymizeUser(db: D1Database, userId: number): Promise<voi
     await db.batch([
       db.prepare('DELETE FROM user_identities WHERE user_id = ?').bind(userId),
       db.prepare('DELETE FROM cart_items WHERE user_id = ?').bind(userId),
+      db.prepare('DELETE FROM favourites WHERE user_id = ?').bind(userId),
       db.prepare("UPDATE artworks SET status = 'rejected', reject_note = 'Аккаунт удалён', updated_at = ? WHERE user_id = ? AND status != 'rejected'").bind(Date.now(), userId),
       db
         .prepare(
