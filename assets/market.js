@@ -54,6 +54,29 @@
 
   // ── Shared blocks ─────────────────────────────────────────────────────────
 
+  // A print is sold on the oversize tee, so a card shows it there: the tee
+  // photo with the print on the chest, composed here so any new print gets
+  // it. Chest box on the 1200 px tee (456x504 at 372, 222); the same
+  // markup is in assets/home.js, assets/search.js and products-catalog.js.
+  function teeArt(src) {
+    return '<span class="atl-cv atl-gtile" style="padding:4%"><span style="position:relative;display:block;width:100%;aspect-ratio:1;isolation:isolate">' +
+      '<img src="images/home/hero-tee-v1.webp" alt="" decoding="async" style="position:absolute;inset:0">' +
+      '<img src="' + esc(src) + '" alt="" loading="lazy" decoding="async" style="position:absolute;left:31%;top:18.5%;width:38%;height:42%;object-position:50% 0;mix-blend-mode:multiply"></span></span>'
+  }
+
+  // Card price = the tee + the designer's markup (what the configurator
+  // charges). Fetched once; without it the card shows the markup alone.
+  let teePrice = 0, teeReady = null
+  function loadTee() {
+    return teeReady || (teeReady = fetch(API() + '/api/products')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        const t = ((j && j.products) || []).filter((p) => p.slug === 'tshirt-regular')[0]
+        teePrice = t ? Number(t.price) || 0 : 0
+      })
+      .catch(() => {}))
+  }
+
   function printCard(a, withAuthor) {
     const h = handleOf(a.author)
     const author = withAuthor && h
@@ -61,9 +84,10 @@
       : ''
     const card = '<div class="atl-pc">' +
       '<button type="button" class="atl-mk-try" data-try="' + esc(a.id) + '">' +
-        '<span class="atl-cv atl-gtile"><img src="' + esc(a.image_url) + '" alt="" loading="lazy" decoding="async"></span>' +
+        teeArt(a.image_url) +
         '<span class="atl-pc-nm">' + esc(a.title) + '</span>' +
-        (a.markup ? '<span class="atl-pc-pr">+ ' + esc(money(a.markup)) + '</span>' : '') +
+        (teePrice ? '<span class="atl-pc-pr">' + esc(money(teePrice + Number(a.markup || 0))) + '</span>'
+          : a.markup ? '<span class="atl-pc-pr">+ ' + esc(money(a.markup)) + '</span>' : '') +
       '</button>' + author +
     '</div>'
     return window.LOOM_FAV ? window.LOOM_FAV.wrap(card, 'artwork', a.id, a.title) : card
@@ -116,6 +140,7 @@
     const byId = {}
     let page = 1, request = 0, category = ''
     bindGrid(grid, byId)
+    loadTee()
 
     function chip(id, label) {
       return '<button type="button" class="atl-chip" data-cat="' + esc(id) + '" aria-pressed="' +
@@ -159,6 +184,7 @@
           (category ? '&category_id=' + encodeURIComponent(category) : ''))
         if (!res.ok) throw new Error('HTTP ' + res.status)
         const data = await res.json()
+        await loadTee()
         if (version !== request) return
         const items = data.items || [], total = data.total || 0
         items.forEach((a) => { byId[a.id] = a })
@@ -294,6 +320,7 @@
     const byId = {}
     let d = null
     bindGrid(grid, byId)
+    loadTee()
 
     function notFound() {
       head.hidden = true
@@ -333,6 +360,7 @@
         if (res.status === 404) return notFound()
         if (!res.ok) throw new Error('HTTP ' + res.status)
         d = await res.json()
+        await loadTee()
         render()
       } catch (e) {
         head.hidden = true

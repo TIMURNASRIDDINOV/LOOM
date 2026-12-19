@@ -127,12 +127,19 @@
   function chip(q, label, icon) {
     return '<li><a class="sr-chip" href="' + SR + '?q=' + encodeURIComponent(q) + '">' + (icon || '') + esc(label || q) + '</a></li>';
   }
+  /* a designer print on the oversize tee photo (calibrated chest box; same
+     markup as assets/home.js teeArt) */
+  function teeArt(src) {
+    return '<span class="atl-cv atl-gtile" style="padding:4%"><span style="position:relative;display:block;width:100%;aspect-ratio:1;isolation:isolate">' +
+      '<img src="images/home/hero-tee-v1.webp" alt="" decoding="async" style="position:absolute;inset:0">' +
+      '<img src="' + esc(src) + '" alt="" loading="lazy" decoding="async" style="position:absolute;left:31%;top:18.5%;width:38%;height:42%;object-position:50% 0;mix-blend-mode:multiply"></span></span>';
+  }
   function card(it) {
     var I = window.LOOM_I18N;
     var name = it.p ? ((I && I.productName ? I.productName(it.p) : it.p.name_ru) || it.p.slug) : it.name;
     var F = window.LOOM_FAV;
     var h = '<a class="atl-pc" href="' + esc(it.href) + '"' + (it.a ? ' data-art="' + esc(it.a.id) + '"' : '') + '>' +
-      '<span class="atl-cv atl-gtile">' + (it.img ? '<img src="' + esc(it.img) + '" alt="" loading="lazy" decoding="async">' : '') + '</span>' +
+      (it.a ? teeArt(it.img) : '<span class="atl-cv atl-gtile">' + (it.img ? '<img src="' + esc(it.img) + '" alt="" loading="lazy" decoding="async">' : '') + '</span>') +
       '<span class="atl-pc-nm">' + esc(name) + '</span>' +
       (it.by ? '<span class="sr-by">' + esc(it.by) + '</span>' : '') +
       (it.price ? '<span class="atl-pc-pr">' + esc(price(it.price)) + '</span>' : '') + '</a>';
