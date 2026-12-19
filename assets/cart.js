@@ -404,7 +404,7 @@
         '<div class="atl-price-tot"><span>' + desc(t('atl.cart.totalN', 'Jami · {n} ta').replace('{n}', n)) + '</span><span>' + desc(fmt(payable)) + '</span></div></div>' +
         '<a class="atl-btn atl-btn-p atl-btn-w" href="checkout.html">' + desc(t('atl.cart.checkout', 'Rasmiylashtirish')) + '</a>' +
         '<a class="atl-btn atl-btn-w" href="cart.html">' + desc(t('atl.cart.open', 'Savatni ochish')) + '</a>' +
-        '<p class="atl-sm atl-drw-note">' + desc(t('atl.cart.payWays', 'Karta yoki qabul qilganda to‘lov')) + '</p></div>';
+        '<p class="atl-sm atl-drw-note">' + desc(t('atl.cart.payCod', 'Qabul qilganda to‘lov')) + '</p></div>';
   }
   function drawerHtml() {
     var items = state.items || [];
