@@ -275,9 +275,11 @@
   }
 
   /* Sozlamalar (canvas L611): notifications and language as there; theme,
-     privacy, designer and account deletion moved here from the old hub. */
+     privacy, designer and account deletion moved here from the old hub.
+     .atl-acc-set (account.html, LOOM-403) draws the canvas look: big
+     section headings, flat rows with hairlines, the radio on the right. */
   function settings() {
-    return (user ? grp(T('atl.acc.notifications', 'Bildirishnomalar'), notifications()) : '') +
+    return '<div class="atl-acc-set">' + (user ? grp(T('atl.acc.notifications', 'Bildirishnomalar'), notifications()) : '') +
       grp(T('atl.acc.lang', 'Til'), language()) +
       grp(T('atl.acc.theme', 'Mavzu'), theme()) +
       (user
@@ -285,7 +287,7 @@
             row({ i: 'shield', b: T('atl.acc.privacy', 'Maxfiylik'), href: '#privacy' }) +
             row({ i: 'store', b: user.is_designer ? T('dz.studioTitle', 'Dizayner kabineti') : T('atl.acc.becomeDesigner', 'Dizayner bo‘lish'), s: user.is_designer ? '' : T('atl.acc.becomeSub'), href: '#designer' }) +
             row({ i: 'trash', b: T('atl.acc.delete', 'Akkauntni o‘chirish'), dg: 1, href: '#delete' })))
-        : '')
+        : '') + '</div>'
   }
 
   /* Profilni tahrirlash (canvas L613, error L614). */

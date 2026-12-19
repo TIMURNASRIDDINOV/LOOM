@@ -106,6 +106,8 @@
     store: 'M4 9l1.5-5h13L20 9M4 9h16v11H4zM10 20v-5h4v5',
     people: 'M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 20a6.5 6.5 0 0113 0M16 4.5a3.5 3.5 0 010 6.5M18 14a6 6 0 013.5 6',
     pen: 'M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3',
+    share: 'M18 8a3 3 0 100-6 3 3 0 000 6zM6 15a3 3 0 100-6 3 3 0 000 6zM18 22a3 3 0 100-6 3 3 0 000 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4',
+    trash: 'M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
     spark: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z'
   };
   function ic(n, small) {
@@ -154,8 +156,8 @@
   /* ── markup ──────────────────────────────────────────────────── */
   var skip = '<a class="atl-skip" href="#main">' + tx('atl.nav.skipToMain', 'Asosiy qismga o‘tish') + '</a>';
 
-  /* LOOM-361: the theme button sits in the desktop header and, on the
-     phone, in the side menu */
+  /* LOOM-361: the theme button sits in the desktop header and footer
+     (phone: Profil > Sozlamalar > Mavzu, LOOM-403) */
   var themeIb = '<button type="button" class="atl-ib" data-atl-theme></button>';
   /* Phone header (canvas L101/L201/L601): white sticky bar, one grey
      pill. Home: wordmark; sub pages: Back. Qidirish opens search.html;
@@ -175,33 +177,37 @@
     : '<a class="atl-mhd-q" href="search.html">' + ic('search', 1) + tx('atl.nav.search', 'Qidirish') + '</a>';
   var mbar =
     '<div class="atl-mbar' + (title ? ' atl-mbar-sub' : '') + '">' +
-      '<header class="atl-mhd"><div class="atl-mhd-pill">' +
+      (page === 'cart'
+      /* LOOM-403: the cart (canvas L501) has no pill, only Back and, on the
+         right, Ulashish + Savatni tozalash (wired below, shown with items) */
+      ? '<header class="atl-mhd"><div class="atl-mhd-pill atl-mhd-bare">' +
+          '<a class="atl-ib" href="' + esc(backHref) + '" data-atl-back ' + lbl('atl.nav.back', 'Orqaga') + '>' + ic('back') + '</a>' +
+          '<button type="button" class="atl-ib" data-atl-cart-share hidden ' + lbl('atl.cart.share', 'Ulashish') + '>' + ic('share') + '</button>' +
+          '<button type="button" class="atl-ib" data-atl-cart-clear hidden ' + lbl('atl.cart.clear', 'Savatni tozalash') + '>' + ic('trash') + '</button>' +
+        '</div></header>'
+      : '<header class="atl-mhd"><div class="atl-mhd-pill">' +
         (title || isSearch
           ? '<a class="atl-ib" href="' + esc(backHref) + '" data-atl-back ' + lbl('atl.nav.back', 'Orqaga') + '>' + ic('back') + '</a>'
           : '<a class="atl-wm" translate="no" href="index.html" ' + lbl('atl.nav.homeAria', 'LOOM bosh sahifa') + '>' + wm + '</a>') +
         qBox +
         '<button type="button" class="atl-ib" aria-expanded="false" aria-controls="atl-side" data-atl-menu ' + lbl('atl.nav.menu', 'Menyu') + '>' + ic('menu') + '</button>' +
-      '</div></header>' +
+      '</div></header>') +
       (title ? '<h1 class="atl-mtitle">' + (titleKey ? tx(titleKey, title) : esc(title)) + '</h1>' : '') +
     '</div>';
 
-  /* Phone side menu (canvas `menuOpen`): profile card, the pages that
-     lost their bottom tab (Yaratish, Savat, Profil) and the rest of the
-     site, language and theme at the foot. */
+  /* Phone side menu (canvas `menuOpen`, Dokon menuItems): profile card,
+     then exactly the canvas four: Katalog, Sevimlilar, Buyurtmalar,
+     Mening dizaynlarim. LOOM-403 dropped the rest: Dizayn yaratish and
+     Market are on the home page, Savat is the floating cart, Yordam,
+     language and theme are in Profil (hub, Sozlamalar), LOOM Lab and
+     Dizaynerlar in the footer. */
   var SIDE = [
     ['catalog.html', 'grid', 'atl.nav.catalog', 'Katalog'],
-    ['configurator.html?hub', 'plus', 'atl.nav.create', 'Dizayn yaratish'], // LOOM-400: the L401 hub on the phone
-    ['cart.html', 'bag', 'atl.nav.cart', 'Savat'],
-    ['order.html', 'box', 'atl.orders.title', 'Buyurtmalarim'],
     ['account.html#favourites', 'heart', 'atl.nav.favs', 'Sevimlilar'],
-    ['account.html#designs', 'pen', 'atl.cat.ownMine', 'Mening dizaynlarim'],
-    ['market.html', 'store', 'atl.nav.market', 'Market'],
-    ['designers.html', 'people', 'atl.nav.designers', 'Dizaynerlar'],
-    ['lab.html', 'spark', 'atl.nav.lab', 'LOOM Lab'],
-    ['help.html', 'help', 'atl.nav.help', 'Yordam']
+    ['order.html', 'box', 'atl.acc.grpOrders', 'Buyurtmalar'],
+    ['account.html#designs', 'pen', 'atl.cat.ownMine', 'Mening dizaynlarim']
   ];
-  var SIDE_ACTIVE = { 'catalog.html': 'catalog', 'configurator.html?hub': 'configurator', 'cart.html': 'cart', 'order.html': 'order',
-    'market.html': 'market', 'designers.html': 'designers', 'lab.html': 'lab', 'help.html': 'help' };
+  var SIDE_ACTIVE = { 'catalog.html': 'catalog', 'order.html': 'order' };
   var side =
     '<div class="atl-side" id="atl-side" hidden>' +
       '<div class="atl-side-bg" data-atl-menu-close></div>' +
@@ -217,7 +223,6 @@
             return '<a class="atl-side-i" href="' + m[0] + '"' + cur(on) + '>' + ic(m[1]) + tx(m[2], m[3]) + '</a>';
           }).join('') +
         '</nav>' +
-        '<div class="atl-side-ft">' + langSelect('atl-lang-side') + themeIb + '</div>' +
       '</div>' +
     '</div>';
 
@@ -380,6 +385,39 @@
   }
   var backLink = body.querySelector('[data-atl-back]');
   if (backLink) backLink.addEventListener('click', function (e) { e.preventDefault(); goBack(); });
+
+  /* ── cart header actions (LOOM-403, canvas L501) ───────────────
+     Ulashish shares the cart as text (the cart itself is per account);
+     Savatni tozalash asks once in a toast, then removes every line.
+     Both show only while the cart has items (cart.js fires loom:cart). */
+  var cShare = body.querySelector('[data-atl-cart-share]');
+  var cClear = body.querySelector('[data-atl-cart-clear]');
+  function cartItems() { return (window.LOOM_CART && window.LOOM_CART.state.items) || []; }
+  if (cShare && cClear) {
+    var cartBtns = function () { cShare.hidden = cClear.hidden = !cartItems().length; };
+    window.addEventListener('loom:cart', cartBtns);
+    cShare.addEventListener('click', function () {
+      var C = window.LOOM_CART;
+      var text = t('atl.cart.shareText', 'Mening LOOM savatim') + ':\n' + cartItems().map(function (i) {
+        var m = C.summarize(i.design_json).join(', ');
+        return '— ' + C.productName(i) + (m ? ', ' + m : '') + ' × ' + i.quantity;
+      }).join('\n');
+      var url = location.origin + '/catalog.html';
+      if (navigator.share) { navigator.share({ title: 'LOOM', text: text, url: url }).catch(function () {}); return; }
+      if (navigator.clipboard) navigator.clipboard.writeText(text + '\n' + url).then(function () {
+        if (window.LOOM_TOAST) window.LOOM_TOAST(t('atl.cart.shareCopied', 'Ro‘yxat nusxalandi'), 'success');
+      }, function () {});
+    });
+    cClear.addEventListener('click', function () {
+      var go = function () {
+        var C = window.LOOM_CART;
+        Promise.all(cartItems().map(function (i) { return C.remove(i.id); }));
+      };
+      if (!window.LOOM_TOAST) { go(); return; }
+      window.LOOM_TOAST(t('atl.cart.clearAsk', 'Savatdagi barcha mahsulotlar o‘chiriladi'), 'info', 6000,
+        { label: t('atl.cart.clearGo', 'Tozalash'), run: go });
+    });
+  }
 
   /* ── phone side menu ─────────────────────────────────────────── */
   var sideEl = body.querySelector('.atl-side');

@@ -788,6 +788,14 @@
     'atl.cart.remove': { uz: "O‘chirish", ru: "Удалить", en: "Remove" },
     'atl.cart.removed': { uz: "Savatdan olib tashlandi", ru: "Удалено из корзины", en: "Removed from cart" },
     'atl.cart.undo': { uz: "Qaytarish", ru: "Вернуть", en: "Undo" },
+    // LOOM-403: cart header actions (canvas L501). ru and en are drafts for Content.
+    'atl.cart.share': { uz: "Ulashish", ru: "Поделиться", en: "Share" },
+    'atl.cart.shareText': { uz: "Mening LOOM savatim", ru: "Моя корзина LOOM", en: "My LOOM cart" },
+    'atl.cart.shareCopied': { uz: "Ro‘yxat nusxalandi", ru: "Список скопирован", en: "List copied" },
+    'atl.cart.clear': { uz: "Savatni tozalash", ru: "Очистить корзину", en: "Clear cart" },
+    'atl.cart.clearAsk': { uz: "Savatdagi barcha mahsulotlar o‘chiriladi", ru: "Все товары будут удалены из корзины", en: "Every item will be removed from the cart" },
+    'atl.cart.clearGo': { uz: "Tozalash", ru: "Очистить", en: "Clear" },
+    // end LOOM-403
     'atl.cart.prepayNote': { uz: "To‘lovni keyingi qadamda tanlaysiz: LOOM kartasiga oldindan o‘tkazma yoki qabul qilganda kuryerga.", ru: "Способ оплаты выберете на следующем шаге: перевод на карту LOOM заранее или курьеру при получении.", en: "You choose how to pay at the next step: a transfer to the LOOM card in advance, or to the courier on delivery." },
     'atl.cart.checkout': { uz: "Rasmiylashtirish", ru: "Оформить", en: "Check out" },
     'atl.cart.goCart': { uz: "Savatga o‘tish", ru: "Перейти в корзину", en: "Go to cart" },
