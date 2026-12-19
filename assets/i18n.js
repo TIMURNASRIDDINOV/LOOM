@@ -321,6 +321,12 @@
     'cfm.hubBlank':   { uz: 'Bo‘sh kiyimga dizayn', ru: 'Дизайн на чистой одежде', en: 'Design on a blank garment' },
     'cfm.hubTpl':     { uz: 'Tayyor shablon', ru: 'Готовый шаблон', en: 'Ready template' },
     'cfm.hubPair':    { uz: 'Juftlik to‘plami', ru: 'Парный комплект', en: 'Matching pair' },
+    // LOOM-405: Old / Orqa on the phone flow, and moving the selected print across.
+    'cfm.side':       { uz: 'Tomon', ru: 'Сторона', en: 'Side' },
+    'cfm.moveBack':   { uz: 'Tanlanganni orqaga o‘tkazish', ru: 'Перенести выбранное на спину', en: 'Move the selected print to the back' },
+    'cfm.moveFront':  { uz: 'Tanlanganni oldga o‘tkazish', ru: 'Перенести выбранное на перед', en: 'Move the selected print to the front' },
+    'cfm.movedBack':  { uz: 'Orqaga o‘tkazildi', ru: 'Перенесено на спину', en: 'Moved to the back' },
+    'cfm.movedFront': { uz: 'Oldga o‘tkazildi', ru: 'Перенесено на перед', en: 'Moved to the front' },
     // LOOM-400: desktop, under Rasm / Matn (canvas W105).
     'cfg.fromTemplate': { uz: 'Yoki tayyor shablondan boshlang', ru: 'Или начните с готового шаблона', en: 'Or start from a ready template' },
 
@@ -328,6 +334,10 @@
     'cart.edit':    { uz: 'O‘zgartirish', ru: 'Изменить',  en: 'Edit' },
     'cart.remove':  { uz: 'O‘chirish',    ru: 'Удалить',   en: 'Remove' },
     'cart.plain':   { uz: 'Printsiz',     ru: 'Без принта', en: 'No print' },
+    // LOOM-405: where the print sits, on the cart line (canvas W105h "rasm old tomonda").
+    'cart.onFront': { uz: 'print oldida', ru: 'принт спереди', en: 'print on the front' },
+    'cart.onBack':  { uz: 'print orqada', ru: 'принт на спине', en: 'print on the back' },
+    'cart.onBoth':  { uz: 'print oldi va orqasida', ru: 'принт спереди и на спине', en: 'print on the front and back' },
     'cart.item':    { uz: 'Futbolka',     ru: 'Футболка',  en: 'T-shirt' },
     'cart.size':    { uz: 'O‘lcham',      ru: 'Размер',    en: 'Size' },
     'cart.added':   { uz: 'Savatga qo‘shildi', ru: 'Добавлено в корзину', en: 'Added to bag' },

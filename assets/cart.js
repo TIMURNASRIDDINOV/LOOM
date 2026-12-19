@@ -290,7 +290,9 @@
 
   /* ── thumbnails: authenticated blob → objectURL ─────────────── */
   function thumbInto(imgEl, item) {
-    var key = item.front_mockup_key ? 'front-mockup' : item.back_mockup_key ? 'back-mockup' : null;
+    /* the side with the print: a back-only print shows the back (LOOM-405) */
+    var back = item.back_mockup_key && item.back_print_key && !item.front_print_key;
+    var key = back ? 'back-mockup' : item.front_mockup_key ? 'front-mockup' : item.back_mockup_key ? 'back-mockup' : null;
     if (!key) return;
     var cacheKey = item.id + ':' + key;
     if (thumbCache[cacheKey]) { imgEl.src = thumbCache[cacheKey]; imgEl.style.display = 'block'; return; }
@@ -323,6 +325,14 @@
     var txt = d.front && d.front.text && d.front.text.content;
     if (txt) bits.push('«' + txt + '»');
     if (d.front && d.front.image && d.front.image.name) bits.push(t('cfg.layerLogo', 'Логотип'));
+    /* v2 (LOOM-405): name the side the print is on */
+    if (d.v === 2) {
+      var f = !!(d.front && d.front.elements && d.front.elements.length);
+      var k = !!(d.back && d.back.elements && d.back.elements.length);
+      if (f && k) bits.push(t('cart.onBoth', 'принт спереди и на спине'));
+      else if (k) bits.push(t('cart.onBack', 'принт на спине'));
+      else if (f) bits.push(t('cart.onFront', 'принт спереди'));
+    }
     if (d.plain) bits.push(t('cart.plain', 'Без принта'));
     return bits;
   }
