@@ -551,14 +551,14 @@
    upload messages, above the card. Layout and motion follow the canvas;
    colour and type are the Atelye tokens above.
    ═══════════════════════════════════════════════════════════════════ */
-.cfm-top, .cfm-360, .cfm-card, .cfm-cta, .cfm-shade, .cfm-wheel, .cfm-flash, .cfm-hub { display: none; }
+.cfm-top, .cfm-360, .cfm-card, .cfm-cta, .cfm-shade, .cfm-wheel, .cfm-flash, .cfm-hub, .cfm-face, .cfm-move { display: none; }
 
 @media (max-width: 900px) {
   html.cfg-atelye.cfm { --atl-bar: 180px; --ok: #16a34a; --ok-ink: #15803d; --off: #c3c7ce; }
   html.cfg-atelye.cfm .atl-top, html.cfg-atelye.cfm .atl-bar, html.cfg-atelye.cfm .atl-rail,
   html.cfg-atelye.cfm .atl-col, html.cfg-atelye.cfm .atl-tag,
   html.cfg-atelye.cfm .flat-empty { display: none !important; }
-  html.cfg-atelye.cfm .flat-stagebox { padding-top: calc(var(--atl-st) + 64px); }
+  html.cfg-atelye.cfm .flat-stagebox { padding-top: calc(var(--atl-st) + 112px); } /* header + Old / Orqa (LOOM-405) */
   html.cfg-atelye.cfm #three-container { top: calc(var(--atl-st) + 64px); bottom: calc(var(--atl-sb) + 180px); }
   html.cfg-atelye.cfm .flat-editor { transition: opacity 500ms ease, transform 600ms var(--ease-out); }
   html.cfg-atelye.cfm-to3d .flat-editor { opacity: 0; transform: scale(.94); }
@@ -602,12 +602,50 @@
   html.cfg-atelye .cfm-seg[data-st="done"] b { width: 100%; background: var(--ok); }
 
   html.cfg-atelye.cfm .cfm-360 {
-    position: fixed; z-index: 58; left: 50%; top: calc(var(--atl-st) + 70px); transform: translateX(-50%);
+    position: fixed; z-index: 58; left: 50%; top: calc(var(--atl-st) + 118px); transform: translateX(-50%);
     height: 36px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; box-sizing: border-box;
     border-radius: 18px; background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--ln);
     font: 600 13px/1 var(--f); white-space: nowrap; pointer-events: none; animation: cfm-fade 260ms ease;
   }
   html.cfg-atelye.cfm .cfm-360[hidden] { display: none; }
+
+  /* LOOM-405: Old / Orqa under the header (desktop's control, canvas W105), on every step. */
+  html.cfg-atelye.cfm .cfm-face {
+    position: fixed; z-index: 58; left: 50%; top: calc(var(--atl-st) + 64px); transform: translateX(-50%);
+    display: flex; padding: 3px; border-radius: var(--r-chip); background: var(--surface);
+    box-shadow: 0 0 0 1px var(--ln), 0 2px 6px rgba(17, 20, 24, .08); font-family: var(--f);
+    animation: cfm-fade 220ms ease;
+  }
+  html.cfg-atelye.cfm .cfm-face[hidden], html.cfg-atelye.cfm .cfm-move[hidden] { display: none; }
+  html.cfg-atelye.cfm .cfm-face button {
+    all: unset; box-sizing: border-box; height: 40px; min-width: 72px; padding: 0 14px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    border-radius: 5px; color: var(--mut); cursor: pointer; -webkit-tap-highlight-color: transparent;
+    font: 700 13.5px var(--f); transition: background 160ms ease, color 160ms ease;
+  }
+  html.cfg-atelye.cfm .cfm-face button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+  html.cfg-atelye.cfm .cfm-face i {
+    min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 5px; display: grid; place-items: center;
+    border-radius: 9px; background: var(--surface2); color: var(--ink);
+    font: 700 11px var(--f); font-style: normal; font-variant-numeric: tabular-nums;
+  }
+  html.cfg-atelye.cfm .cfm-face i:empty { display: none; }
+  html.cfg-atelye.cfm .cfm-face button[aria-pressed="true"] i { background: var(--surface); }
+  /* The offer after a flip with a print selected: carry it to this side. */
+  html.cfg-atelye.cfm .cfm-move {
+    all: unset; position: fixed; z-index: 58; left: 50%; top: calc(var(--atl-st) + 114px); transform: translateX(-50%);
+    box-sizing: border-box; height: 40px; max-width: calc(100vw - 24px); padding: 0 14px;
+    display: inline-flex; align-items: center; gap: 7px; border-radius: 20px; cursor: pointer;
+    background: var(--ink); color: var(--surface); box-shadow: 0 6px 18px rgba(17, 20, 24, .22);
+    font: 700 13px/1.2 var(--f); white-space: nowrap; -webkit-tap-highlight-color: transparent;
+    animation: cfm-move-in 260ms var(--ease-out);
+  }
+  html.cfg-atelye.cfm .cfm-move span { overflow: hidden; text-overflow: ellipsis; }
+  html.cfg-atelye.cfm .cfm-move:active { transform: translateX(-50%) scale(.96); }
+  @keyframes cfm-move-in { from { opacity: 0; transform: translate(-50%, -6px); } }
+  html.cfg-atelye.cfm .cfm-face button:focus-visible, html.cfg-atelye.cfm .cfm-move:focus-visible {
+    outline: 2px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 2px var(--surface);
+  }
 
   /* The card: three panes on a strip, the step's pane in view. */
   html.cfg-atelye.cfm .cfm-card {
@@ -763,6 +801,7 @@
   html.cfg-atelye.cfm .cfm-top *, html.cfg-atelye.cfm .cfm-card *, html.cfg-atelye.cfm .cfm-cta,
   html.cfg-atelye.cfm .cfm-cta *, html.cfg-atelye.cfm .cfm-wheel, html.cfg-atelye.cfm .cfm-wheel *,
   html.cfg-atelye.cfm .cfm-360, html.cfg-atelye.cfm .cfm-shade, html.cfg-atelye.cfm .cfm-cart,
+  html.cfg-atelye.cfm .cfm-face, html.cfg-atelye.cfm .cfm-face *, html.cfg-atelye.cfm .cfm-move,
   html.cfg-atelye.cfm .flat-editor, html.cfg-atelye.cfm #three-container, html.cfg-atelye .cfm-tile { transition: none !important; animation: none !important; }
   html.cfg-atelye.cfm .cfm-flash.go { animation: cfm-blink 200ms linear both !important; }
 }

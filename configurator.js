@@ -1822,6 +1822,23 @@ async function fetchDefaultProduct() {
  */
 const PENDING_ART_KEY = "loom_pending_art";
 
+/**
+ * LOOM-405: "large print" = a picture, not a strip: its long edge is at least
+ * 1200 px and its short edge at least 60 % of the long one. Such a print fills
+ * the 30 × 40 cm area and goes on the back by default (the fighter portraits,
+ * 1171–1386 × 1500 px). Wordmarks and banners (The Beatles 1707 × 537, Kill
+ * Bill 1718 × 776) and small images stay on the front.
+ */
+const LARGE_PRINT_PX = 1200, LARGE_PRINT_RATIO = 0.6;
+async function _isLargePrint(blob) {
+  try {
+    const bmp = await createImageBitmap(blob);
+    const l = Math.max(bmp.width, bmp.height), sh = Math.min(bmp.width, bmp.height);
+    if (bmp.close) bmp.close();
+    return l >= LARGE_PRINT_PX && sh >= LARGE_PRINT_RATIO * l;
+  } catch (e) { return false; } // unreadable here: handleImageFile reports it
+}
+
 async function applyPendingArtwork() {
   let art = null;
   try {
@@ -1838,6 +1855,8 @@ async function applyPendingArtwork() {
     const blob = await res.blob();
     const name = (art.title || "artwork").replace(/[^\w\-. ]+/g, "_").slice(0, 60) + ".png";
     const file = new File([blob], name, { type: blob.type || "image/png" });
+    // LOOM-405: a large print opens on the back; the Old / Orqa control moves it.
+    if (designState.back.elements.length === 0 && await _isLargePrint(blob)) setActiveView("back");
     _pendingLogoIsNew = true;
     handleImageFile(file, {
       artworkId: art.id,
@@ -6045,9 +6064,10 @@ const _CFM_IC = {
   image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M3 18l6-5 4 3 3-2 5 4"/>',
   text: '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',
   turn: '<ellipse cx="12" cy="12" rx="10" ry="4"/><path d="M18 8.5l3 .5-1 3"/>',
+  swap: '<path d="M7 7h11l-3-3M17 17H6l3 3"/>',
 };
 const _cfmSvg = (k, w, sw) => `<svg viewBox="0 0 24 24" width="${w}" height="${w}" fill="none" stroke="currentColor" stroke-width="${sw || 2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${_CFM_IC[k]}</svg>`;
-let _cfm = null; // { step, seen3d, qty, busy, wheel } once built
+let _cfm = null; // { step, seen3d, qty, busy, wheel, move } once built
 
 /** The canvas flow applies now (phone Atelye layout). */
 function cfmOn() { return !!_cfm && _atl() && !_atlD(); }
@@ -6062,6 +6082,12 @@ function cfmHtml() {
       "</nav>" +
       `<button type="button" class="cfm-cart" id="cfm-cart">${_cfmSvg("bag", 22, 1.9)}<b class="cfm-n" id="cfm-n" aria-hidden="true" hidden></b></button>` +
     "</div>" +
+    // LOOM-405: Old / Orqa under the header (desktop's control, canvas W105).
+    `<div class="cfm-face" id="cfm-face" role="group" data-ov data-i18n-attr="aria-label:cfm.side" aria-label="${_esc(CT("cfm.side", "Сторона"))}" hidden>` +
+      [["front", "cfg.viewFront", "Перед"], ["back", "cfg.viewBack", "Зад"]].map(([v, k, fb]) =>
+        `<button type="button" data-view="${v}" aria-pressed="false">${span(k, fb)}<i aria-hidden="true"></i></button>`).join("") +
+    "</div>" +
+    `<button type="button" class="cfm-move" id="cfm-move" data-ov hidden>${_cfmSvg("swap", 16, 2.2)}<span></span></button>` +
     `<span class="cfm-360" id="cfm-360" data-ov hidden>${_cfmSvg("turn", 16)}${span("cfm.turn", "Покрутите на 360°")}</span>` +
     '<section class="cfm-card" id="cfm-card" data-ov><div class="cfm-strip" id="cfm-strip">' +
       '<div class="cfm-pane" data-p="0">' +
@@ -6106,6 +6132,11 @@ function bindCfm(studio) {
   $("cfm-txt").addEventListener("click", () => cfmAdd("text"));
   $("cfm-cta").addEventListener("click", () => cfmCta());
   $("cfm-shade").addEventListener("click", cfmWheelClose);
+  $("cfm-face").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (b) cfmFace(b.dataset.view);
+  });
+  $("cfm-move").addEventListener("click", cfmMove);
   bindCfmWheel($("cfm-wheel"));
   window.addEventListener("loom:cart", cfmSyncCart);
   window.addEventListener("loom:langchange", () => { cfmBuildColors(); cfmSync(); });
@@ -6179,6 +6210,7 @@ function cfmSync() {
   });
   document.getElementById("cfm-card").setAttribute("aria-label", CT(CFM_STAGES[Math.min(2, s)][0], CFM_STAGES[Math.min(2, s)][1]));
   document.getElementById("cfm-360").hidden = s < 2;
+  cfmSyncFace();
   // Step 1: size (none until chosen) and colour.
   document.getElementById("cfm-size-v").textContent = selectedSize || "—";
   document.getElementById("cfm-size").setAttribute("aria-label", CT("cfg.size", "Размер") + ": " + (selectedSize || CT("cfg.noSize", "размер не выбран")));
@@ -6311,6 +6343,64 @@ function cfmAdd(type) {
   _pendingLogoIsNew = true; // as the rail's Rasm: always a new layer
   const fi = document.getElementById("logo-file-input");
   if (fi) { fi.value = ""; fi.click(); }
+}
+
+// LOOM-405: Old / Orqa on the phone flow. In 2D it turns the garment,
+// on 3D ko'rish it turns the model. A flip while a print is selected offers,
+// in place, to carry that print to the side now shown, until the customer
+// picks something on this side, flips back or changes step.
+function cfmFace(view) {
+  if (!_cfm || _blankOnly || designState.activeView === view) return;
+  const from = designState.activeView;
+  const sel = _cfm.step === 1 && flatMode ? selectedElement(from) : null;
+  setActiveView(view);
+  _cfm.move = sel ? { from, id: sel.id } : null;
+  cfmSync();
+}
+
+/** The selected print of the other side comes to this side, at the same place. */
+function cfmMove() {
+  const m = _cfm && _cfm.move;
+  _cfm.move = null;
+  const to = designState.activeView;
+  const src = m && designState[m.from];
+  const i = src ? src.elements.findIndex((e) => e.id === m.id) : -1;
+  if (i < 0 || m.from === to) return cfmSync();
+  markUndo("move");
+  const [el] = src.elements.splice(i, 1);
+  if (src.selId === el.id) src.selId = null;
+  delete _boxes[m.from][el.id];
+  designState[to].elements.push(el);
+  designState[to].selId = el.id;
+  if (el.type === "image") { el._lowDpi = false; checkPrintDpi(el); } // the other side's print area
+  drawTexture(m.from);
+  syncPanelFromState();
+  redrawActive();
+  updateViewToggleMarkers();
+  showToast(to === "back" ? CT("cfm.movedBack", "Перенесено на спину") : CT("cfm.movedFront", "Перенесено на перед"));
+  cfmSync();
+  const b = document.querySelector(`#cfm-face [data-view="${to}"]`);
+  if (b) b.focus({ preventScroll: true });
+}
+
+function cfmSyncFace() {
+  const face = document.getElementById("cfm-face");
+  const on = !_blankOnly && _cfm.step < 3; // every step: the layout never jumps
+  face.hidden = !on;
+  face.querySelectorAll("button").forEach((b) => {
+    const n = elementsOf(b.dataset.view).filter((e) => e.type === "text" ? !!e.content : !!e.img).length;
+    b.setAttribute("aria-pressed", String(b.dataset.view === designState.activeView));
+    b.lastElementChild.textContent = n ? String(n) : "";
+    b.setAttribute("aria-label", b.firstElementChild.textContent + (n ? ", " + CT("cfg.layers", "Слои") + ": " + n : ""));
+  });
+  const m = _cfm.move;
+  const live = on && _cfm.step === 1 && m && m.from !== designState.activeView && !selectedElement() &&
+    designState[m.from].elements.some((e) => e.id === m.id);
+  if (!live && m) _cfm.move = null;
+  const mv = document.getElementById("cfm-move");
+  mv.hidden = !live;
+  if (live) mv.lastElementChild.textContent = designState.activeView === "back"
+    ? CT("cfm.moveBack", "Перенести выбранное на спину") : CT("cfm.moveFront", "Перенести выбранное на перед");
 }
 
 // The wheel (canvas M02): a 112 × 248 drum over the cell, the focus row in the
