@@ -105,7 +105,7 @@
     var cs = colors(p), L = lang();
     var thumbs = ty.k === 'tee' && works.length
       ? '<span class="ct-thumbs" aria-hidden="true">' + works.slice(0, 3).map(function (a) {
-        return '<span><img src="' + esc(a.image_url) + '" alt="" loading="lazy" decoding="async"></span>';
+        return '<span>' + teeArt(a.image_url) + '</span>';
       }).join('') + '</span>' : '';
     return '<a class="' + cls + '" href="' + CAT + '?type=' + ty.k + '" style="--tb:' + ty.bg + '">' + head +
       '<span class="ct-tile-pr">' + esc(from(p.price)) + '</span>' +
@@ -122,10 +122,20 @@
       '<span class="atl-pc-nm">' + esc(name(p)) + '</span>' +
       '<span class="atl-pc-pr">' + esc(price(p.price)) + '</span></a>', 'product', p.id, name(p));
   }
+  /* a designer print on garment p's photo, chest box calibrated on the
+     1200 px pictures (tee and sweatshirt share it; the hoodie's sits under
+     the hood). Same markup as assets/home.js teeArt. */
+  var CHEST = { 'hoodie-regular': 'top:24%;height:33%' };
+  function teeArt(src, p) {
+    var g = (p && PHOTO[p.slug]) || 'images/home/hero-tee-v1.webp';
+    return '<span class="atl-cv atl-gtile" style="padding:4%"><span style="position:relative;display:block;width:100%;aspect-ratio:1;isolation:isolate">' +
+      '<img src="' + esc(g) + '" alt="" decoding="async" style="position:absolute;inset:0">' +
+      '<img src="' + esc(src) + '" alt="" loading="lazy" decoding="async" style="position:absolute;left:31%;width:38%;' + ((p && CHEST[p.slug]) || 'top:18.5%;height:42%') + ';object-position:50% 0;mix-blend-mode:multiply"></span></span>';
+  }
   /* a designer print on garment p: garment price + the designer's markup */
   function workCard(a, p) {
     return fw('<a class="atl-pc" href="configurator.html?slug=' + encodeURIComponent(p.slug) + '" data-art="' + esc(a.id) + '">' +
-      '<span class="atl-cv atl-gtile"><img src="' + esc(a.image_url) + '" alt="" loading="lazy" decoding="async"></span>' +
+      teeArt(a.image_url, p) +
       '<span class="atl-pc-nm">' + esc(a.title) + '</span>' +
       '<span class="atl-pc-pr">' + esc(price(Number(p.price) + Number(a.markup || 0))) + '</span></a>', 'artwork', a.id, a.title);
   }
