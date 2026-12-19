@@ -16,33 +16,101 @@
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/atelye.css?v=14">
   <style>
-    /* Cart page only (LOOM-323 phase 9). Shared parts come from atelye.css. */
-    .atl-cart-row { align-items: flex-start; padding: 14px 0; }
-    .atl-cart-row .atl-row-tx { gap: 6px; }
-    .atl-cart-ctl { display: flex; gap: 4px 8px; align-items: center; flex-wrap: wrap; }
-    /* W107 text actions: Dizaynni tahrirlash · Sevimlilarga · O‘chirish */
-    .atl-cart-act { min-height: 44px; padding: 0 10px; border-radius: var(--r-btn); display: inline-flex; align-items: center; gap: 6px; font: 600 14px var(--f); color: var(--mut); text-decoration: none; }
+    /* Cart page only (LOOM-323 phase 9, LOOM-402 canvas L501 / W107 / W107c).
+       Shared parts come from atelye.css. */
+    /* Line: grid areas so one markup serves both layouts.
+       Phone (L501): thumb · name / price / size · pill stepper on the right.
+       Desktop (W107): 120×150 picture · name, size, edit, then − n + ·
+       Sevimlilarga · O‘chirish; line price top right. */
+    .atl-cart-row { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; grid-template-areas: "th nm q" "th pr q" "th mt q" "th ed q" "th wn q"; column-gap: 12px; row-gap: 1px; align-items: center; padding: 12px 0; border-bottom: 0; }
+    .atl-cart-row > .atl-thumb { grid-area: th; grid-row: 1 / -1; width: 72px; height: 72px; border-radius: 16px; background: var(--canvas); }
+    .cp-nm { grid-area: nm; font-size: 14.5px; line-height: 1.3; }
+    .cp-pr { grid-area: pr; font-weight: 800; font-size: 15px; }
+    .cp-mt { grid-area: mt; font-style: normal; font-size: 12.5px; color: var(--mut); overflow-wrap: anywhere; }
+    .atl-cart-row .atl-warn { grid-area: wn; }
+    .cp-ed { grid-area: ed; justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: -6px 0; font: 700 13px var(--f); color: var(--cta); text-decoration: none; }
+    .cp-ed svg { display: none; }
+    .cp-ed::after { content: " ›"; }
+    .atl-cart-ctl { display: contents; }
+    .atl-cart-ctl .atl-qty { grid-area: q; align-self: center; height: 44px; border-radius: 22px; box-shadow: none; background: var(--surface2); }
+    .atl-cart-ctl .atl-qty button { width: 44px; height: 44px; font-size: 20px; font-weight: 600; }
+    .atl-cart-ctl .atl-cart-act { display: none; }
+    .atl-cart-act { min-height: 44px; padding: 0 12px; border-radius: var(--r-btn); display: inline-flex; align-items: center; gap: 6px; font: 600 14px var(--f); color: var(--mut); text-decoration: none; }
     .atl-cart-act:hover { background: var(--surface2); color: var(--ink); }
     .atl-cart-act svg { fill: transparent; }
     .atl-cart-act[aria-pressed="true"] { color: var(--cta); }
     .atl-cart-act[aria-pressed="true"] svg { fill: currentColor; }
-    .atl-cart-main { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-    .atl-cart-ship { display: flex; align-items: center; gap: 10px; margin: 0; padding: 12px 0; font-size: 15px; }
-    .atl-cart-ship b { font-weight: 700; }
-    /* Desktop (LOOM-333): name left, line price right, controls under. */
+    .atl-cart-main { min-width: 0; display: flex; flex-direction: column; }
+    .atl-cart-ship { margin: 0; }
+    /* phone: the cart sits on a white sheet with a round bottom, then the
+       delivery card and "Bunga ham qarang" as white blocks (L501) */
+    @media (max-width: 899.98px) {
+      .atl-shop { padding-top: 0; gap: 8px; }
+      #cp-filled { gap: 8px; }
+      .atl-cart-main, #cp-empty { margin: 0 -16px; padding: 0 16px 8px; background: var(--surface); border-bottom-left-radius: 28px; border-bottom-right-radius: 28px; }
+      .atl-cart-ship { padding: 8px 0; font: 800 22px/1.2 var(--f); }
+      .atl-cart-ship .atl-ic, .cp-ship-d { display: none; }
+      #cp-filled > aside { display: none; }
+      .cp-dcard { margin: 0 -16px; padding: 14px 16px; border-radius: 28px; background: var(--surface); display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 15px; }
+      .cp-dcard span span { display: block; font-size: 12.5px; color: var(--mut); }
+      .cp-dcard b { font-weight: 700; white-space: nowrap; }
+      #cp-more { margin: 0 -16px; padding: 18px 16px 20px; background: var(--surface); border-radius: 28px 28px 0 0; }
+      #cp-empty { padding: 80px 28px 32px; gap: 8px; }
+      #cp-empty .atl-t2 { margin-top: 16px; font-size: 26px; font-weight: 800; line-height: 1.12; }
+      #cp-empty .atl-empty-btns { margin-top: 14px; width: auto; }
+      #cp-empty .atl-empty-btns > a + a { display: none; }
+      #cp-empty-cta { background: var(--ink); color: var(--page); padding: 0 24px; }
+      /* one red button over the page: 2–4 kun · Rasmiylashtirish · total */
+      .cp-bar { padding: 0 12px calc(12px + var(--atl-sb)); background: transparent; box-shadow: none; pointer-events: none; }
+      .cp-bar-go { pointer-events: auto; flex: 1; height: 60px; display: flex; align-items: center; gap: 8px; padding: 0 18px; box-shadow: 0 6px 18px rgba(217, 53, 41, .3); }
+      .cp-bar-go span { font-size: 15px; font-weight: 600; opacity: .9; }
+      .cp-bar-go b:first-of-type { flex: 1; text-align: center; font-size: 17px; font-weight: 800; }
+      .cp-bar-go b:last-of-type { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+      body.atl-abar-on { padding-bottom: calc(84px + var(--atl-sb)); }
+    }
+    /* Desktop (W107 / W107c) */
     @media (min-width: 900px) {
-      .atl-cart-row { gap: 16px; padding: 16px 0; }
-      .atl-cart-row .atl-thumb { width: 72px; height: 72px; }
-      .atl-cart-row .atl-row-tx { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; }
-      .atl-cart-row .atl-row-tx > * { grid-column: 1 / -1; }
-      .atl-cart-row .atl-row-tx > b:first-child { grid-column: 1; }
-      .atl-cart-row [data-price] { grid-column: 2; grid-row: 1; white-space: nowrap; }
-      .atl-cart-row .atl-cart-ctl { margin-top: 4px; }
-      .atl-cart-ship { padding: 14px 18px; border-radius: var(--r-panel); box-shadow: inset 0 0 0 1px var(--ln); background: var(--surface); }
+      .atl-shop .atl-two { grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; }
+      #cp-h1 { display: flex; align-items: baseline; gap: 14px; font-size: 36px; font-weight: 800; font-stretch: 112%; line-height: 1.1; }
+      #cp-h1 span { font: 400 16px var(--f); color: var(--mut); }
+      #cp-h1[hidden] { display: none; }
+      .atl-cart-main { gap: 16px; }
+      .atl-cart-ship { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-radius: var(--r-panel); box-shadow: inset 0 0 0 1px var(--ln); background: var(--surface); font-size: 15px; }
+      .atl-cart-ship b { font-weight: 700; }
+      .cp-ship-m { display: none; }
+      .cp-ship-d span { color: var(--mut); }
+      #cp-items { padding: 0 24px; border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--ln); }
+      .atl-cart-row { grid-template-columns: 120px minmax(0, 1fr) auto; grid-template-rows: auto auto auto auto 1fr; grid-template-areas: "th nm pr" "th mt mt" "th ed ed" "th wn wn" "th q q"; column-gap: 20px; row-gap: 4px; align-items: start; padding: 22px 0; border-bottom: 1px solid var(--ln); }
+      .atl-cart-row:last-child { border-bottom: 0; }
+      .atl-cart-row > .atl-thumb { width: 120px; height: 150px; border-radius: 12px; padding: 10px; }
+      .cp-nm { font-size: 17px; font-weight: 700; }
+      .cp-pr { font-size: 17px; font-weight: 700; white-space: nowrap; }
+      .cp-mt { font-size: 14.5px; }
+      .cp-ed { margin: 2px 0 0; font: 600 14.5px var(--f); color: var(--ink); }
+      .cp-ed svg { display: block; }
+      .cp-ed::after { content: none; }
+      .atl-cart-ctl { grid-area: q; align-self: end; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+      .atl-cart-ctl .atl-qty { height: 44px; border-radius: var(--r-btn); background: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 50%, transparent); }
+      .atl-cart-ctl .atl-qty button { width: 44px; height: 44px; font-weight: 400; }
+      .atl-cart-ctl .atl-cart-act { display: inline-flex; color: color-mix(in srgb, var(--ink) 82%, var(--page)); }
+      #cp-filled > aside { margin-top: 0; }
+      #cp-filled > aside .atl-t3 { font-size: 20px; font-weight: 700; }
+      #cp-filled > aside .atl-price-lines > div > span:first-child { color: color-mix(in srgb, var(--ink) 82%, var(--page)); }
+      #cp-filled > aside .atl-price-tot { align-items: baseline; }
+      #cp-filled > aside .atl-price-tot > span:first-child { font-size: 18px; color: var(--ink); }
+      #cp-filled > aside .atl-price-tot > span:last-child { font-size: 24px; font-weight: 800; font-stretch: 112%; }
+      .cp-pay { display: flex; gap: 10px; align-items: center; margin: 4px 0 0; font-size: 14px; color: color-mix(in srgb, var(--ink) 82%, var(--page)); }
+      .cp-dcard { display: none; }
+      #cp-empty { padding: 64px 32px 72px; border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--ln); gap: 0; }
+      #cp-empty .atl-empty-pic { height: 190px; }
+      #cp-empty .atl-t2 { margin-top: 24px; font-size: 36px; font-weight: 800; font-stretch: 112%; line-height: 1.1; }
+      #cp-empty .atl-lead { margin-top: 10px; max-width: 460px; font-size: 17px; }
+      #cp-empty .atl-empty-btns { margin-top: 28px; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; width: auto; max-width: none; }
+      #cp-empty .atl-empty-btns .atl-btn { height: 52px; padding: 0 28px; font-size: 16px; }
     }
   </style>
 </head>
-<body data-page="cart" data-title="Savat" data-back="index.html" data-no-footer>
+<body data-page="cart" data-title="Savat" data-back="index.html" data-no-footer="phone">
 <main class="atl-wrap atl-shop">
   <h1 class="atl-t1 atl-only-d" id="cp-h1" data-i18n="atl.cart.title">Savat</h1>
 
@@ -69,37 +137,37 @@
     <p class="atl-lead" data-i18n="atl.cart.emptyLead">Katalogdan tanlang yoki o‘z dizayningizni yarating</p>
     <div class="atl-btns atl-empty-btns">
       <a class="atl-btn atl-btn-p" href="catalog.html" id="cp-empty-cta" data-i18n="atl.cart.toCatalog">Katalogga o‘tish</a>
-      <a class="atl-btn" href="configurator.html" data-i18n="atl.nav.create">Dizayn yaratish</a>
+      <a class="atl-btn" href="configurator.html"><svg class="atl-ic atl-ic-s" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="atl.nav.create">Dizayn yaratish</span></a>
     </div>
   </div>
 
   <div class="atl-two" id="cp-filled" hidden>
     <div class="atl-cart-main">
-      <p class="atl-cart-ship"><svg class="atl-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z"/></svg><b id="cp-ship"></b></p>
+      <p class="atl-cart-ship"><svg class="atl-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z"/></svg><span class="cp-ship-d"><b id="cp-ship"></b> <span id="cp-ship-pay"></span></span><span class="cp-ship-m" id="cp-ship-m"></span></p>
       <div class="atl-lst" id="cp-items"></div>
     </div>
-    <aside class="atl-card atl-stick">
-      <h2 class="atl-t3 atl-only-d" data-i18n="atl.cart.summary">Buyurtma</h2>
+    <p class="cp-dcard"><span><span data-i18n="atl.cart.delivT" style="display:inline;font-size:15px;color:inherit">Yetkazish</span><span data-i18n="atl.cart.delivSub">Toshkent bo‘ylab · qabul qilganda to‘lov</span></span><b id="cp-dcard-fee">—</b></p>
+    <aside class="atl-card atl-stick" aria-labelledby="cp-sum-h">
+      <h2 class="atl-t3" id="cp-sum-h" data-i18n="atl.cart.summary">Buyurtma</h2>
       <div class="atl-price-lines">
-        <div><span data-i18n="atl.sum.items">Mahsulotlar</span><span id="cp-sub">—</span></div>
-        <div><span data-i18n="atl.sum.delivery">Yetkazib berish</span><span id="cp-deliv">—</span></div>
+        <div><span id="cp-sub-l">Mahsulotlar</span><span id="cp-sub">—</span></div>
+        <div><span data-i18n="atl.cart.delivDays">Yetkazish · 2–4 kun</span><span id="cp-deliv">—</span></div>
         <div class="atl-price-tot"><span data-i18n="atl.sum.total">Jami</span><span id="cp-total">—</span></div>
       </div>
-      <div class="atl-only-d"><a class="atl-btn atl-btn-p atl-btn-w" href="checkout.html" id="cp-cta"><span data-i18n="atl.cart.checkout">Rasmiylashtirish</span><span class="atl-sr" data-cp-sr></span></a></div>
-      <p class="atl-sm" data-i18n="atl.cart.prepayNote">To‘lovni keyingi qadamda tanlaysiz: LOOM kartasiga oldindan o‘tkazma yoki qabul qilganda kuryerga.</p>
+      <a class="atl-btn atl-btn-p atl-btn-w" href="checkout.html" id="cp-cta"><span data-i18n="atl.cart.checkout">Rasmiylashtirish</span><span class="atl-sr" data-cp-sr></span></a>
+      <p class="cp-pay"><svg class="atl-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM12 15a3 3 0 100-6 3 3 0 000 6zM6 9v.01M18 15v.01"/></svg><span data-i18n="atl.cart.payCod">Qabul qilganda to‘lov</span></p>
     </aside>
   </div>
 
   <section class="atl-more" id="cp-more" hidden></section>
 </main>
 
-<div class="atl-abar" id="cp-bar" hidden>
-  <div class="atl-abar-pr"><b id="cp-bar-total">—</b><span data-i18n="atl.withDelivery">yetkazish bilan</span></div>
-  <a class="atl-btn atl-btn-p" href="checkout.html" data-i18n="atl.cart.checkout">Rasmiylashtirish</a>
+<div class="atl-abar cp-bar" id="cp-bar" hidden>
+  <a class="atl-btn atl-btn-p cp-bar-go" href="checkout.html"><span data-i18n="atl.cart.days">2–4 kun</span><b data-i18n="atl.cart.checkout">Rasmiylashtirish</b><b id="cp-bar-total">—</b></a>
 </div>
 
 <script src="assets/config.js?v=11"></script>
-<script src="assets/i18n.js?v=83"></script>
+<script src="assets/i18n.js?v=84"></script>
 <script src="assets/auth.js?v=7"></script>
 <script src="assets/sheet-drag.js?v=1"></script>
 <script src="assets/tma.js?v=7"></script>
@@ -108,7 +176,7 @@
 <script src="assets/analytics.js?v=5"></script>
 <script src="assets/toast.js?v=2"></script>
 <script src="assets/fav.js?v=3"></script>
-<script src="assets/cart.js?v=16"></script>
-<script src="assets/cart-page.js?v=4"></script>
+<script src="assets/cart.js?v=17"></script>
+<script src="assets/cart-page.js?v=5"></script>
 </body>
 </html>

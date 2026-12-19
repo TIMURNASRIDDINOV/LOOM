@@ -809,6 +809,14 @@
     'atl.sum.items': { uz: "Mahsulotlar", ru: "Товары", en: "Items" },
     'atl.sum.delivery': { uz: "Yetkazib berish", ru: "Доставка", en: "Delivery" },
     'atl.sum.total': { uz: "Jami", ru: "Итого", en: "Total" },
+    // Cart per canvas L501 / W107 / W107c (LOOM-402)
+    'atl.cart.payCod': { uz: "Qabul qilganda to‘lov", ru: "Оплата при получении", en: "Pay on delivery" },
+    'atl.cart.itemsN': { uz: "Mahsulotlar · {n} ta", ru: "Товары · {n} шт.", en: "Items · {n}" },
+    'atl.cart.shipShort': { uz: "2–4 kun · {fee}", ru: "2–4 дня · {fee}", en: "2–4 days · {fee}" },
+    'atl.cart.days': { uz: "2–4 kun", ru: "2–4 дня", en: "2–4 days" },
+    'atl.cart.delivT': { uz: "Yetkazish", ru: "Доставка", en: "Delivery" },
+    'atl.cart.delivSub': { uz: "Toshkent bo‘ylab · qabul qilganda to‘lov", ru: "По Ташкенту · оплата при получении", en: "Across Tashkent · pay on delivery" },
+    'atl.more.hot': { uz: "Ko‘p sotiladi", ru: "Хиты продаж", en: "Bestsellers" },
     // Checkout
     'atl.co.title': { uz: "Rasmiylashtirish", ru: "Оформление", en: "Checkout" },
     'atl.co.h1': { uz: "Buyurtmani rasmiylashtirish", ru: "Оформление заказа", en: "Place your order" },
