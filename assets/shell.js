@@ -154,8 +154,8 @@
   /* ── markup ──────────────────────────────────────────────────── */
   var skip = '<a class="atl-skip" href="#main">' + tx('atl.nav.skipToMain', 'Asosiy qismga o‘tish') + '</a>';
 
-  /* LOOM-361: the theme button sits in the desktop header and, on the
-     phone, in the side menu */
+  /* LOOM-361: the theme button sits in the desktop header and footer
+     (phone: Profil > Sozlamalar > Mavzu, LOOM-403) */
   var themeIb = '<button type="button" class="atl-ib" data-atl-theme></button>';
   /* Phone header (canvas L101/L201/L601): white sticky bar, one grey
      pill. Home: wordmark; sub pages: Back. Qidirish opens search.html;
@@ -185,23 +185,19 @@
       (title ? '<h1 class="atl-mtitle">' + (titleKey ? tx(titleKey, title) : esc(title)) + '</h1>' : '') +
     '</div>';
 
-  /* Phone side menu (canvas `menuOpen`): profile card, the pages that
-     lost their bottom tab (Yaratish, Savat, Profil) and the rest of the
-     site, language and theme at the foot. */
+  /* Phone side menu (canvas `menuOpen`, Dokon menuItems): profile card,
+     then exactly the canvas four: Katalog, Sevimlilar, Buyurtmalar,
+     Mening dizaynlarim. LOOM-403 dropped the rest: Dizayn yaratish and
+     Market are on the home page, Savat is the floating cart, Yordam,
+     language and theme are in Profil (hub, Sozlamalar), LOOM Lab and
+     Dizaynerlar in the footer. */
   var SIDE = [
     ['catalog.html', 'grid', 'atl.nav.catalog', 'Katalog'],
-    ['configurator.html?hub', 'plus', 'atl.nav.create', 'Dizayn yaratish'], // LOOM-400: the L401 hub on the phone
-    ['cart.html', 'bag', 'atl.nav.cart', 'Savat'],
-    ['order.html', 'box', 'atl.orders.title', 'Buyurtmalarim'],
     ['account.html#favourites', 'heart', 'atl.nav.favs', 'Sevimlilar'],
-    ['account.html#designs', 'pen', 'atl.cat.ownMine', 'Mening dizaynlarim'],
-    ['market.html', 'store', 'atl.nav.market', 'Market'],
-    ['designers.html', 'people', 'atl.nav.designers', 'Dizaynerlar'],
-    ['lab.html', 'spark', 'atl.nav.lab', 'LOOM Lab'],
-    ['help.html', 'help', 'atl.nav.help', 'Yordam']
+    ['order.html', 'box', 'atl.acc.grpOrders', 'Buyurtmalar'],
+    ['account.html#designs', 'pen', 'atl.cat.ownMine', 'Mening dizaynlarim']
   ];
-  var SIDE_ACTIVE = { 'catalog.html': 'catalog', 'configurator.html?hub': 'configurator', 'cart.html': 'cart', 'order.html': 'order',
-    'market.html': 'market', 'designers.html': 'designers', 'lab.html': 'lab', 'help.html': 'help' };
+  var SIDE_ACTIVE = { 'catalog.html': 'catalog', 'order.html': 'order' };
   var side =
     '<div class="atl-side" id="atl-side" hidden>' +
       '<div class="atl-side-bg" data-atl-menu-close></div>' +
@@ -217,7 +213,6 @@
             return '<a class="atl-side-i" href="' + m[0] + '"' + cur(on) + '>' + ic(m[1]) + tx(m[2], m[3]) + '</a>';
           }).join('') +
         '</nav>' +
-        '<div class="atl-side-ft">' + langSelect('atl-lang-side') + themeIb + '</div>' +
       '</div>' +
     '</div>';
 
