@@ -1634,7 +1634,7 @@ html:not(.tpl-on) .tpl-seg, html:not(.tpl-on) .tpl-tabs { display: none; }
 .tpl-pairsw:focus-visible, .tpl-opt:focus-visible, .tpl-x:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 @media (min-width: 640px) { .tpl-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (min-width: 901px) {
-  .tpl-pick { inset: 0; display: grid; place-items: center; padding: 24px; background: rgba(14, 18, 24, .45); }
+  .tpl-pick { inset: 0; display: grid; place-items: center; padding: calc(var(--nav-h, 64px) + 16px) 24px 24px; background: rgba(14, 18, 24, .45); }
   .tpl-pick-box { width: min(760px, 100%); padding: 20px 24px 24px; border-radius: var(--r-sheet, 14px); background: var(--surface); box-shadow: var(--e2); }
   .tpl-x { float: right; }
 }
@@ -1722,7 +1722,7 @@ html:not(.tpl-on) .tpl-seg, html:not(.tpl-on) .tpl-tabs { display: none; }
 }
 
 /* Desktop: the editor in a dialog over the stage (W106); pair tabs on the stage. */
-.tpl-dlg { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 24px; background: rgba(14, 18, 24, .45); }
+.tpl-dlg { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: calc(var(--nav-h, 64px) + 16px) 24px 24px; background: rgba(14, 18, 24, .45); }
 .tpl-dlg-box { box-sizing: border-box; width: min(880px, 100%); max-height: 100%; display: flex; flex-direction: column; border-radius: var(--r-sheet, 14px); background: var(--surface); box-shadow: var(--e2); overflow: hidden; animation: tpl-in 220ms cubic-bezier(.22, 1, .36, 1); }
 .tpl-dlg-box header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px 6px 24px; }
 .tpl-dlg-box h2 { margin: 0; font: 800 22px/1.2 var(--f); }

@@ -1771,7 +1771,8 @@ function refreshPriceLabels() {
   const atl = document.getElementById("atl-price"); // LOOM-307, flag on only
   if (atl) atl.textContent = numFmt + " " + CT("cfg.currency", "сум");
   const atd = document.getElementById("atd-price"); // PRD-218: Jami in the desktop order list
-  if (atd) atd.textContent = numFmt + " " + CT("cfg.currency", "сум");
+  // LOOM-401: a pair is two tees in one order, so Jami doubles.
+  if (atd) atd.textContent = new Intl.NumberFormat("ru-RU").format(total * (_tpl && _tpl.pair ? 2 : 1)) + " " + CT("cfg.currency", "сум");
   cfmSync(); // Jami on the third step
   tmaSync(); // LOOM-297: the price on Telegram's MainButton
 }
@@ -6881,9 +6882,9 @@ function tplBuild() {
     "</div></div>" +
     `<div class="tpl-sheet" id="tpl-sheet" role="dialog" aria-modal="true" aria-labelledby="tpl-sheet-h" hidden><div class="tpl-sheet-box">` +
       '<label class="tpl-sheet-h" id="tpl-sheet-h" for="tpl-in"></label>' +
-      '<input class="tpl-in" id="tpl-in" type="text" autocomplete="off" spellcheck="false" aria-describedby="tpl-hint">' +
-      '<textarea class="tpl-in" id="tpl-ta" rows="3" spellcheck="false" aria-describedby="tpl-hint" hidden></textarea>' +
-      '<div class="tpl-sheet-row"><span id="tpl-hint"></span><b id="tpl-cnt"></b></div>' +
+      '<input class="tpl-in" id="tpl-in" type="text" autocomplete="off" spellcheck="false" aria-describedby="tpl-hint tpl-cnt">' +
+      '<textarea class="tpl-in" id="tpl-ta" rows="3" autocomplete="off" spellcheck="false" aria-labelledby="tpl-sheet-h" aria-describedby="tpl-hint tpl-cnt" hidden></textarea>' +
+      '<div class="tpl-sheet-row"><span id="tpl-hint"></span><b id="tpl-cnt" aria-live="polite"></b></div>' +
       `<button type="button" class="tpl-btn tpl-go" id="tpl-ok">${span("tpl.done", "Готово")}</button>` +
     "</div></div>" +
     `<div class="tpl-offer" id="tpl-offer" role="dialog" aria-modal="true" aria-labelledby="tpl-offer-h" hidden><div class="tpl-offer-box">` +
@@ -7080,6 +7081,7 @@ async function tplSwitch(i) {
   paintShirtColor(t.color || designState.shirtColor);
   _tplPlacing = false;
   syncPickers();
+  tplPaint();
   await tplPlace();
   tplSync();
   if (_cfm) cfmSync();
