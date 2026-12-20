@@ -400,7 +400,7 @@ document.addEventListener("DOMContentLoaded", async function () {
   else if (window.LOOM_LOGIN_MODAL && window.LOOM_LOGIN_MODAL.pending()) resumeLogin();
   // A design chosen in the marketplace lands last, so it sits on top of a
   // restored cart design rather than being overwritten by it.
-  else applyPendingArtwork();
+  else { applyPendingArtwork(); tplFromUrl(); } // LOOM-401: ?tpl opens the templates
 });
 
 // LOOM-362: Instagram's browser often drops the page while the buyer is in
@@ -5473,6 +5473,7 @@ function atlSyncSel() {
 function atlSelAct(act, byKey) {
   const el = _flatActiveEl();
   if (!el) return;
+  if (el.tpl && (act === "replace" || act === "edit")) return tplEdit(); // LOOM-401
   if (act === "del") {
     deleteElement(el.id);
     // The buttons are gone with the last layer: a keyboard user lands on the rail.
@@ -6144,6 +6145,7 @@ function _cfmHas(type) {
   return ["front", "back"].some((v) => elementsOf(v).some((e) => e.type === type));
 }
 function _cfmReady(step) {
+  if (step === 1 && _tpl && _tpl.id) return tplReady(); // LOOM-401
   if (step === 1) return _blankOnly || _cfmHas("image") || _cfmHas("text");
   return true;
 }
@@ -6153,7 +6155,8 @@ function _cfmMoney(n) { return new Intl.NumberFormat("ru-RU").format(n) + " " + 
 function cfmCtaState() {
   const s = _cfm.step;
   if (s === 3) return { label: CT("cfm.toCart", "Перейти в корзину"), kind: "done", on: true };
-  if (s === 2) return { label: CT("cfg.addToBag", "Добавить в корзину"), kind: "cart", on: !_cfm.busy };
+  if (s === 2) return { label: _tpl && _tpl.pair ? CT("tpl.addPair", "В корзину · 2 шт.") : CT("cfg.addToBag", "Добавить в корзину"), kind: "cart", on: !_cfm.busy };
+  if (_tpl && _tpl.id) return tplCtaState(s); // LOOM-401
   if (!_cfmReady(s)) return { label: CT("cfm.needDesign", "Сначала добавьте картинку или текст"), kind: "off", on: false };
   return { label: CT("cfm.next", "Далее"), kind: "next", on: true };
 }
@@ -6208,7 +6211,8 @@ function cfmSync() {
   // Step 3: quantity and total.
   document.getElementById("cfm-qty-v").textContent = String(_cfm.qty);
   document.getElementById("cfm-qty").setAttribute("aria-label", CT("cfm.qty", "Количество") + ": " + _cfm.qty);
-  document.getElementById("cfm-total").textContent = _cfmMoney(currentUnitPrice() * _cfm.qty);
+  document.getElementById("cfm-total").textContent = _cfmMoney(currentUnitPrice() * _cfm.qty * (_tpl && _tpl.pair ? 2 : 1));
+  if (_tpl && _tpl.id) tplCells(); // LOOM-401: Rasm n / 8 | Matn, or Print eni | Tomon
   // The button.
   const st = cfmCtaState();
   const cta = document.getElementById("cfm-cta");
@@ -6216,6 +6220,7 @@ function cfmSync() {
   cta.disabled = !st.on;
   cta.classList.toggle("busy", _cfm.busy);
   document.getElementById("cfm-cta-t").textContent = st.label;
+  tplSync();
   tmaSync();
 }
 
@@ -6232,6 +6237,7 @@ function cfmSyncCart() {
 function cfmGo(step) {
   if (!_cfm || step === _cfm.step) return;
   cfmWheelClose(true);
+  if (_tpl && _tpl.id && _cfm.step === 1) { _tpl.view = "print"; _tpl.sel = null; tplPlace(); } // LOOM-401
   const root = document.documentElement;
   _cfm.step = step;
   clearTimeout(_cfm.t3);
@@ -6266,8 +6272,10 @@ function cfmCta() {
   if (_cfm.busy) return;
   if (s === 0) {
     if (!selectedSize) return cfmWheelOpen("size"); // no size by default: the wheel asks
+    if (_tpl && _tpl.pair) return _tpl.cur ? tplSwitch(0).then(() => cfmGo(1)) : tplSwitch(1); // LOOM-401: each tee's size and colour
     return cfmGo(1);
   }
+  if (s === 1 && _tpl && _tpl.id) return tplNext(); // LOOM-401
   if (s === 1) { if (_cfmReady(1)) cfmGo(2); return; }
   if (s === 3) return window.LOOM_CART && window.LOOM_CART.open();
   return cfmAddToCart();
@@ -6312,6 +6320,7 @@ function cfmAdded() {
 /** Rasm / Matn: add one, or bring the one there to the front for editing. */
 function cfmAdd(type) {
   if (_blankOnly) return;
+  if (_tpl && _tpl.id) return tplCell(type); // LOOM-401
   if (!flatMode) setFlatMode(true);
   const hit = ["front", "back"].map((v) => [v, elementsOf(v).find((e) => e.type === type)]).find((p) => p[1]);
   if (hit) {
@@ -6366,7 +6375,8 @@ function cfmMove() {
 
 function cfmSyncFace() {
   const face = document.getElementById("cfm-face");
-  const on = !_blankOnly && _cfm.step < 3; // every step: the layout never jumps
+  // Every step, so the layout never jumps; a template's step 2 has Tomon in its card (LOOM-401).
+  const on = !_blankOnly && _cfm.step < 3 && !(_tpl && _tpl.id && _cfm.step === 1);
   face.hidden = !on;
   face.querySelectorAll("button").forEach((b) => {
     const n = elementsOf(b.dataset.view).filter((e) => e.type === "text" ? !!e.content : !!e.img).length;
@@ -6534,8 +6544,8 @@ function cfmTmaParams() {
 
 // ── L401: "Nima yaratamiz?" (the site menu's "Dizayn yaratish" opens
 // configurator.html?hub). Blank garment closes it onto the editor (L402);
-// a ready template goes to the market; the pair set waits for the template
-// mode (LOOM-401); my designs is the account page (LOOM-397).
+// a ready template and the pair set open the templates on the tee (LOOM-401);
+// my designs is the account page (LOOM-397).
 function cfmHub(studio) {
   const q = new URLSearchParams(location.search);
   if (!q.has("hub") || q.has("slug") || q.has("item")) return;
@@ -6550,10 +6560,10 @@ function cfmHub(studio) {
       '<div class="cfm-tiles">' +
         tile("t-blank", "cfm.hubBlank", "Дизайн на чистой одежде",
           '<img alt="" src="images/garments/tee-back-v1.webp" class="i1"><img alt="" src="images/garments/hoodie-front-v1.webp" class="i2">', { id: "cfm-hub-blank" }) +
-        tile("t-tpl", "cfm.hubTpl", "Готовый шаблон", '<img alt="" src="images/garments/sweatshirt-front-v1.webp" class="i1">', { href: "market.html" }) +
+        tile("t-tpl", "cfm.hubTpl", "Готовый шаблон", '<img alt="" src="images/garments/sweatshirt-front-v1.webp" class="i1">', { href: "configurator.html?slug=tshirt-regular&tpl" }) +
         tile("t-pair", "cfm.hubPair", "Парный комплект",
           '<img alt="" src="images/garments/tee-back-v1.webp" class="i1"><img alt="" src="images/garments/sweatshirt-back-v1.webp" class="i2">',
-          { dis: true, sub: `<span class="cfm-soon" data-i18n="atl.soon">${CT("atl.soon", "Скоро")}</span>` }) +
+          { href: "configurator.html?slug=tshirt-regular&tpl&pair=1" }) + // LOOM-401
         tile("t-mine", "atl.cat.ownMine", "Мои дизайны", "", { href: "account.html#designs" }) +
       "</div></div>");
   document.documentElement.classList.add("cfm-hub-on");
@@ -6565,6 +6575,948 @@ function cfmHub(studio) {
   };
   document.getElementById("cfm-hub-blank").addEventListener("click", close);
   document.getElementById("cfm-hub-x").addEventListener("click", atlBack);
+}
+
+// ── LOOM-401: ready templates and the matching pair (canvas Shablon L405,
+// S02–S12, J01–J09; desktop W106, W106b). A template is drawn on a canvas
+// with ShPrint's layout (a 30 × 40 cm print on a 300 × 400 grid) from the
+// customer's photos and words. The finished picture goes on the garment as
+// one ordinary image layer (el.tpl), so the upload, the print master, the
+// mockups and the cart are today's: no new payload, no backend change.
+// The pair is two tees, each with its own colour, size and copy of the
+// template; adding to the cart adds both, one line each (tplAddPair).
+// Phone: the template replaces step 2's tools (cfm). Desktop: a dialog.
+const TPL_PX = { w: 1536, h: 2048 }; // 3:4 inside the 2048 px texture a layer can hold
+const TPLS = {
+  "only-you": {
+    name: "Only You", color: "#FFFFFF",
+    slots: [[20, 112, 60, 50], [82, 112, 48, 50], [132, 112, 68, 68], [202, 112, 78, 100], [20, 164, 110, 86], [132, 182, 68, 68], [202, 214, 38, 36], [242, 214, 38, 36]],
+    tx: { hl: [20, 10, 260, 97], nm: [20, 256, 126, 14], dt: [20, 271, 126, 14], qt: [148, 272, 132, 30] },
+    def: { hl: "ONLY YOU", nm: "ALINA", dt: "06.12.2024", qt: "HAPPINESS IS\nSOMEWHERE NEARBY,\nLOOK AROUND." }, alt: { nm: "AZIZ" },
+    k: { hl: 12.5, nm: 3.7, nmT: 86, dtT: 91, hT: 86, iT: 96.3, qT: 91.3 },
+  },
+  girlfriend: {
+    name: "Girlfriend", color: "#000000",
+    slots: [[20, 112, 56, 46], [78, 112, 56, 46], [136, 112, 144, 78], [20, 160, 114, 90], [136, 192, 71, 58], [209, 192, 71, 58]],
+    tx: { hl: [20, 10, 260, 80], nm: [20, 255, 126, 17], dt: [20, 276, 126, 17], qt: [148, 272, 132, 30] },
+    def: { hl: "GIRLFRIEND", nm: "IRISHKA", dt: "12.09.25", qt: "SOME FEELINGS ENDURE\nYEARS BECAUSE THEY WERE\nBORN TO LAST FOREVER" }, alt: { hl: "BOYFRIEND", nm: "AZIZ" },
+    k: { hl: 10, nm: 5, nmT: 85.3, dtT: 92.3, hT: 86.3, iT: 99.3, qT: 91 },
+  },
+  wifey: {
+    name: "I ♥ my Wifey", color: "#000000", slots: [],
+    tx: { wd: [40, 176, 220, 84], ln: [80, 278, 140, 22] },
+    def: { wd: "Wifey", ln: "EST. 2024" }, alt: { wd: "Hubby" },
+  },
+  "super-hot": {
+    name: "Super Hot Girlfriend", color: "#000000", slots: [],
+    tx: { a1: [30, 105, 240, 28], a2: [30, 133, 240, 28], who: [30, 162, 240, 28] },
+    def: { a1: "SUPER HOT", a2: "BEAUTIFUL", who: "GIRLFRIEND" }, alt: { a1: "SUPER COOL", a2: "HANDSOME", who: "BOYFRIEND" },
+  },
+};
+// Per field: how many characters fit the print (canvas Shablon rule()).
+const TPL_RULES = {
+  hl: { max: 10, up: 1 }, nm: { max: 12, up: 1 }, dt: { max: 10, date: 1, ph: "06.12.2024" },
+  qt: { max: 60, lines: 3, up: 1 }, wd: { max: 8 }, ln: { max: 14, up: 1 },
+  a1: { max: 12, up: 1 }, a2: { max: 12, up: 1 }, who: { max: 12, up: 1 },
+};
+const TPL_ZOOMS = [100, 125, 150];
+const TPL_WIDTHS = [30, 28, 20, 10]; // "Print eni" (canvas: 10 / 20 / 28 sm, full size 30)
+const TPL_HEART = "M50 88C20 65 0 48 0 26 0 10 12 0 27 0c11 0 19 6 23 15C54 6 62 0 73 0c15 0 27 10 27 26 0 22-20 39-50 62z";
+const TPL_ICON = {
+  del: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/>',
+  rot: '<path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"/>',
+  zoom: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35M11 8v6M8 11h6"/>',
+  replace: '<path d="M4 8.5h14l-3.5-3.5M20 15.5H6l3.5 3.5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  width: '<path d="M5 19 19 5M13 5h6v6M11 19H5v-6"/>',
+};
+const _tplSvg = (k, w) => `<svg viewBox="0 0 24 24" width="${w}" height="${w}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TPL_ICON[k] || _CFM_IC[k]}</svg>`;
+
+// var, not let: paintShirtColor reads _tpl and may run before this line has.
+var _tpl = null; // { id, pair, cur, tees: [tee, tee | null], view, sel, undo, dlg }
+var _tplFonts = null;
+var _tplPlacing = false; // a tee swap paints its own colour: not a customer's change
+
+function _tplTee(id, alt) {
+  const T = TPLS[id];
+  const color = colorAvailable(T.color) ? T.color : designState.shirtColor;
+  return { photos: T.slots.map(() => null), tx: Object.assign({}, T.def, alt ? T.alt : {}), color, size: selectedSize, side: "back", place: null };
+}
+function tplTee() { return _tpl && _tpl.tees[_tpl.cur]; }
+function _tplDark(hex) {
+  const n = parseInt(String(hex || "#ffffff").replace("#", "").slice(0, 6), 16);
+  return ((n >> 16 & 255) * 299 + (n >> 8 & 255) * 587 + (n & 255) * 114) / 1000 < 140;
+}
+function _tplEmpty(t) { return t ? t.photos.filter((p) => !p).length : 0; }
+function _tplTextOk(f, v) {
+  const r = TPL_RULES[f] || { max: 20 };
+  const s = String(v || "");
+  const n = s.replace(/\n/g, "").length;
+  if (!n) return "empty";
+  if (n > r.max) return "long";
+  if (r.date && !/^\d{2}\.\d{2}\.\d{2,4}$/.test(s)) return "date";
+  return "";
+}
+function tplReady(t) {
+  t = t || tplTee();
+  return !!t && !_tplEmpty(t) && Object.keys(t.tx).every((f) => !_tplTextOk(f, t.tx[f]));
+}
+
+/** Archivo Black and Bitter (ShPrint's faces) load on the first template; Pacifico is already here. */
+function _tplLoadFonts() {
+  if (_tplFonts) return _tplFonts;
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = "https://fonts.googleapis.com/css2?family=Archivo+Black&family=Bitter:wght@900&display=swap";
+  document.head.appendChild(link);
+  const want = ['40px "Archivo Black"', '900 40px Bitter', '40px Pacifico', '800 40px Archivo'];
+  _tplFonts = new Promise((res) => { link.onload = res; link.onerror = res; setTimeout(res, 4000); })
+    .then(() => document.fonts ? Promise.all(want.map((f) => document.fonts.load(f, "AaЯя").catch(() => {}))) : null)
+    .then(() => { tplPaint(); tplPaintCards(); });
+  return _tplFonts;
+}
+
+// ── Drawing: ShPrint, in canvas pixels (u = 1 % of the width, as its cqw) ──
+function _tplFit(ctx, text, maxW, size, font) {
+  ctx.font = font(size);
+  const w = ctx.measureText(text).width;
+  if (w > maxW) ctx.font = font(size * maxW / w);
+}
+function _tplPhoto(ctx, p, x, y, w, h) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  const iw = p.img.width, ih = p.img.height, k = Math.max(w / iw, h / ih) * (p.zoom / 100);
+  ctx.translate(x + w / 2, y + h / 2);
+  ctx.rotate(p.rot * Math.PI / 180);
+  ctx.drawImage(p.img, -iw * k / 2, -ih * k / 2, iw * k, ih * k);
+  ctx.restore();
+}
+function _tplSlotPh(ctx, x, y, w, h, dark) {
+  ctx.save();
+  ctx.fillStyle = dark ? "#3b3b39" : "#d3d1cc";
+  ctx.fillRect(x, y, w, h);
+  const s = Math.min(w, h * 0.88) / 100;
+  ctx.translate(x + (w - 100 * s) / 2, y + h - 100 * s);
+  ctx.scale(s, s);
+  ctx.globalAlpha = 0.55;
+  ctx.fillStyle = dark ? "#565653" : "#b9b6b0";
+  ctx.beginPath();
+  ctx.arc(50, 42, 17, 0, Math.PI * 2);
+  ctx.moveTo(14, 100);
+  ctx.bezierCurveTo(14, 76, 30, 62, 50, 62);
+  ctx.bezierCurveTo(70, 62, 86, 76, 86, 100);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+function _tplHeart(ctx, x, y, w) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(w / 100, w / 100);
+  ctx.fillStyle = "#d61f26";
+  ctx.fill(new Path2D(TPL_HEART));
+  ctx.restore();
+}
+/** Letter-spaced text (canvas letterSpacing is not everywhere yet). align: left | center. */
+function _tplSpaced(ctx, text, x, y, gap, align) {
+  const chars = [...text];
+  const ws = chars.map((c) => ctx.measureText(c).width);
+  const total = ws.reduce((a, b) => a + b, 0) + gap * Math.max(0, chars.length - 1);
+  let cx = align === "center" ? x - total / 2 : x;
+  const prev = ctx.textAlign;
+  ctx.textAlign = "left";
+  chars.forEach((c, i) => { ctx.fillText(c, cx, y); cx += ws[i] + gap; });
+  ctx.textAlign = prev;
+}
+
+/**
+ * Draw template `id` for tee `t` into ctx, W px wide (the height is W × 4/3).
+ * ph: show the empty slots' placeholders (the editor and the cards), never on
+ * the print itself. Ink follows the garment: light ink on a dark tee (S07).
+ */
+function tplDraw(ctx, W, id, t, dark, ph) {
+  const T = TPLS[id], u = W / 100, ink = dark ? "#f6f6f2" : "#121212";
+  const up = (f) => { const v = String(t.tx[f] || ""); return TPL_RULES[f] && TPL_RULES[f].up ? v.toUpperCase() : v; };
+  const AB = (s) => `${s}px "Archivo Black", Archivo, sans-serif`;
+  const A8 = (s) => `800 ${s}px Archivo, sans-serif`;
+  ctx.clearRect(0, 0, W, W * 4 / 3);
+  ctx.fillStyle = ink;
+  ctx.strokeStyle = ink;
+  if (T.slots.length) {
+    const K = T.k;
+    // Sarlavha three times: filled, then two outlines.
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    _tplFit(ctx, up("hl"), 86.67 * u, K.hl * u, AB);
+    ctx.lineWidth = 0.3 * u;
+    for (let i = 0; i < 3; i++) {
+      const y = 3.3 * u + (i + 0.55) * 0.86 * K.hl * u;
+      if (i) ctx.strokeText(up("hl"), 50 * u, y); else ctx.fillText(up("hl"), 50 * u, y);
+    }
+    T.slots.forEach((r, i) => {
+      const [x, y, w, h] = r.map((v) => v / 3 * u);
+      const p = t.photos[i];
+      if (p) _tplPhoto(ctx, p, x, y, w, h);
+      else if (ph) _tplSlotPh(ctx, x, y, w, h, dark);
+    });
+    ctx.fillStyle = ink;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    _tplFit(ctx, up("nm"), 42 * u, K.nm * u, AB);
+    ctx.fillText(up("nm"), 6.67 * u, K.nmT * u);
+    _tplFit(ctx, "SINCE " + up("dt"), 42 * u, K.nm * u, AB);
+    ctx.fillText("SINCE " + up("dt"), 6.67 * u, K.dtT * u);
+    // The hatch bar.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(50.67 * u, K.hT * u, 42.67 * u, 2.7 * u);
+    ctx.clip();
+    ctx.lineWidth = 0.35 * u;
+    ctx.beginPath();
+    for (let x = 50.67 * u - 3 * u; x < 93.34 * u + 3 * u; x += 0.95 * u * Math.SQRT2) {
+      ctx.moveTo(x, K.hT * u + 2.7 * u);
+      ctx.lineTo(x + 2.7 * u, K.hT * u);
+    }
+    ctx.stroke();
+    ctx.restore();
+    ctx.font = A8(3.2 * u);
+    _tplSpaced(ctx, "×○×××", 6.67 * u, K.iT * u, 1.6 * u, "left");
+    ctx.textAlign = "right";
+    up("qt").split("\n").slice(0, 3).forEach((line, i) => {
+      _tplFit(ctx, line, 44 * u, 2.2 * u, A8);
+      ctx.fillText(line, 93.33 * u, K.qT * u + i * 2.75 * u);
+    });
+  } else if (id === "wifey") {
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+    ctx.font = AB(27 * u);
+    const wI = ctx.measureText("I").width, row = 27 * 0.9 * u;
+    const x0 = 50 * u - (wI + 3 * u + 22 * u) / 2;
+    ctx.fillText("I", x0, 13 * u + row / 2);
+    _tplHeart(ctx, x0 + wI + 3 * u, 13 * u + row / 2 - 22 * 0.44 * u, 22 * u);
+    ctx.textAlign = "center";
+    let y = 13 * u + row + 1 * u;
+    ctx.font = `${17 * u}px Pacifico, cursive`;
+    ctx.fillText("my", 50 * u, y + 17 * 1.15 * u / 2);
+    y += 17 * 1.15 * u;
+    _tplFit(ctx, up("wd"), 92 * u, 24 * u, (s) => `${s}px Pacifico, cursive`);
+    ctx.fillText(up("wd"), 50 * u, y + 24 * 1.2 * u / 2);
+    y += 24 * 1.2 * u - 1 * u;
+    const k = 64 * u / 200;
+    ctx.save();
+    ctx.translate(18 * u, y);
+    ctx.scale(k, k);
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(4, 14);
+    ctx.bezierCurveTo(60, 2, 140, 2, 196, 10);
+    ctx.stroke();
+    ctx.restore();
+    y += 6.4 * u + 4 * u;
+    ctx.textBaseline = "top";
+    _tplFit(ctx, up("ln"), 80 * u, 3.4 * u, A8);
+    _tplSpaced(ctx, up("ln"), 50 * u, y, 0.41 * u, "center");
+  } else {
+    const B = (s) => `900 ${s}px Bitter, Georgia, serif`;
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+    ctx.font = B(15 * u);
+    const a = ctx.measureText("I ").width, b = ctx.measureText(" MY").width, hw = 13.5 * u;
+    const x0 = 50 * u - (a + hw + b) / 2, yc = 16 * u + 7.5 * u;
+    ctx.fillText("I ", x0, yc);
+    _tplHeart(ctx, x0 + a, yc - hw * 0.44 + 0.06 * 15 * u, hw);
+    ctx.fillText(" MY", x0 + a + hw, yc);
+    ctx.textAlign = "center";
+    [up("a1"), up("a2"), up("who"), "SO PLEASE STAY", "AWAY FROM ME"].forEach((line, i) => {
+      _tplFit(ctx, line, 92 * u, 8.6 * u, B);
+      ctx.fillText(line, 50 * u, 16 * u + 15 * u + 4 * u + (i + 0.5) * 9.46 * u);
+    });
+  }
+}
+
+/** The finished print as a PNG blob: what goes on the garment. */
+function _tplRender(t) {
+  const c = document.createElement("canvas");
+  c.width = TPL_PX.w;
+  c.height = TPL_PX.h;
+  tplDraw(c.getContext("2d"), TPL_PX.w, _tpl.id, t, _tplDark(t.color), false);
+  return c;
+}
+
+// ── Markup ──
+function tplBuild() {
+  if (document.getElementById("tpl-ed")) return;
+  const span = (k, fb) => `<span data-i18n="${k}">${CT(k, fb)}</span>`;
+  const studio = document.querySelector(".studio") || document.body;
+  studio.insertAdjacentHTML("beforeend",
+    `<div class="tpl-pick" id="tpl-pick" role="dialog" aria-modal="true" aria-labelledby="tpl-pick-h" hidden><div class="tpl-pick-box">` +
+      `<button type="button" class="cfm-back tpl-x" id="tpl-pick-x" data-i18n-attr="aria-label:cfg.close" aria-label="${_esc(CT("cfg.close", "Закрыть"))}">${_cfmSvg("close", 20, 2.4)}</button>` +
+      `<h1 id="tpl-pick-h" data-i18n="tpl.pickTitle">${CT("tpl.pickTitle", "Готовые шаблоны")}</h1>` +
+      `<p class="tpl-sub" data-i18n="tpl.pickSub">${CT("tpl.pickSub", "Добавьте свои фото и имена")}</p>` +
+      `<button type="button" class="tpl-pairsw" id="tpl-pair" role="switch" aria-checked="false"><b>${span("tpl.pair", "Парный комплект")}${span("tpl.pairSub", "2 футболки, один заказ")}</b><i aria-hidden="true"></i></button>` +
+      '<div class="tpl-cards" id="tpl-cards"></div>' +
+    "</div></div>" +
+    '<div class="tpl-ed" id="tpl-ed" hidden>' +
+      `<div class="tpl-card" id="tpl-card"><canvas id="tpl-cv" aria-hidden="true"></canvas><div class="tpl-hits" id="tpl-hits"></div></div>` +
+      '<div class="tpl-st" id="tpl-st" aria-live="polite"></div>' +
+    "</div>" +
+    `<div class="tpl-seg" id="tpl-seg" role="group" data-i18n-attr="aria-label:tpl.view" aria-label="${_esc(CT("tpl.view", "Вид"))}" hidden>` +
+      `<button type="button" data-v="print" aria-pressed="true">${span("tpl.design", "Дизайн")}</button>` +
+      `<button type="button" data-v="place" aria-pressed="false">${span("tpl.onTee", "На футболке")}</button>` +
+    "</div>" +
+    `<div class="tpl-tabs" id="tpl-tabs" role="group" data-i18n-attr="aria-label:tpl.tees" aria-label="${_esc(CT("tpl.tees", "Футболки"))}" hidden>` +
+      '<button type="button" data-i="0" aria-pressed="true"><b></b><span></span></button><button type="button" data-i="1" aria-pressed="false"><b></b><span></span></button>' +
+    "</div>" +
+    `<div class="tpl-dlg" id="tpl-dlg" role="dialog" aria-modal="true" aria-labelledby="tpl-dlg-h" hidden><div class="tpl-dlg-box">` +
+      `<header><h2 id="tpl-dlg-h"></h2><button type="button" class="tpl-ib" id="tpl-dlg-x" data-i18n-attr="aria-label:cfg.close" aria-label="${_esc(CT("cfg.close", "Закрыть"))}">${_cfmSvg("close", 18, 2.2)}</button></header>` +
+      '<div class="tpl-dlg-body" id="tpl-dlg-body"><div class="tpl-dlg-side">' +
+        '<div class="tpl-dlg-tabs" id="tpl-dlg-tabs"></div>' +
+        `<button type="button" class="tpl-cell" id="tpl-c-img"><b>${_tplSvg("image", 18)}${span("tpl.photo", "Фото")}</b><span></span></button>` +
+        `<button type="button" class="tpl-cell" id="tpl-c-txt"><b>${_tplSvg("text", 18)}${span("tpl.text", "Текст")}</b><span data-i18n="tpl.textHint">${CT("tpl.textHint", "Имя, дата…")}</span></button>` +
+      "</div></div>" +
+      `<footer><button type="button" class="tpl-btn" id="tpl-dlg-cancel">${span("cfg.cancel", "Отмена")}</button><button type="button" class="tpl-btn tpl-go" id="tpl-dlg-ok"></button></footer>` +
+    "</div></div>" +
+    `<div class="tpl-sheet" id="tpl-sheet" role="dialog" aria-modal="true" aria-labelledby="tpl-sheet-h" hidden><div class="tpl-sheet-box">` +
+      '<label class="tpl-sheet-h" id="tpl-sheet-h" for="tpl-in"></label>' +
+      '<input class="tpl-in" id="tpl-in" type="text" autocomplete="off" spellcheck="false" aria-describedby="tpl-hint">' +
+      '<textarea class="tpl-in" id="tpl-ta" rows="3" spellcheck="false" aria-describedby="tpl-hint" hidden></textarea>' +
+      '<div class="tpl-sheet-row"><span id="tpl-hint"></span><b id="tpl-cnt"></b></div>' +
+      `<button type="button" class="tpl-btn tpl-go" id="tpl-ok">${span("tpl.done", "Готово")}</button>` +
+    "</div></div>" +
+    `<div class="tpl-offer" id="tpl-offer" role="dialog" aria-modal="true" aria-labelledby="tpl-offer-h" hidden><div class="tpl-offer-box">` +
+      `<canvas id="tpl-offer-cv" aria-hidden="true"></canvas>` +
+      `<h2 id="tpl-offer-h" data-i18n="tpl.teeReady">${CT("tpl.teeReady", "1-я футболка готова")}</h2>` +
+      `<button type="button" class="tpl-btn tpl-go" id="tpl-offer-new">${span("tpl.makeSecond", "Сделать 2-ю футболку")}</button>` +
+      `<button type="button" class="tpl-btn" id="tpl-offer-copy">${span("tpl.copyFirst", "Начать с копии 1-й")}</button>` +
+    "</div></div>" +
+    '<input type="file" id="tpl-file" accept="image/*" hidden>');
+  const $ = (id) => document.getElementById(id);
+  $("tpl-pick-x").addEventListener("click", tplPickClose);
+  $("tpl-pair").addEventListener("click", () => {
+    const b = $("tpl-pair");
+    b.setAttribute("aria-checked", String(b.getAttribute("aria-checked") !== "true"));
+  });
+  $("tpl-cards").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-tpl]");
+    if (b) tplStart(b.dataset.tpl, $("tpl-pair").getAttribute("aria-checked") === "true");
+  });
+  $("tpl-hits").addEventListener("click", tplHit);
+  $("tpl-st").addEventListener("click", tplStAct);
+  $("tpl-card").addEventListener("click", (e) => { if (e.target.id === "tpl-cv" || e.target.id === "tpl-hits") tplSelect(null); });
+  $("tpl-seg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) tplView(b.dataset.v); });
+  $("tpl-tabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) tplSwitch(+b.dataset.i); });
+  $("tpl-c-img").addEventListener("click", () => tplAddPhoto());
+  $("tpl-c-txt").addEventListener("click", () => tplText(_tplFirstField()));
+  $("tpl-dlg-x").addEventListener("click", tplDlgCancel);
+  $("tpl-dlg-cancel").addEventListener("click", tplDlgCancel);
+  $("tpl-dlg-ok").addEventListener("click", tplDlgOk);
+  $("tpl-file").addEventListener("change", tplFile);
+  [$("tpl-in"), $("tpl-ta")].forEach((f) => {
+    f.addEventListener("input", tplTextInput);
+    f.addEventListener("keydown", (e) => { if (e.key === "Enter" && f.tagName === "INPUT") { e.preventDefault(); tplTextDone(); } });
+  });
+  $("tpl-ok").addEventListener("click", tplTextDone);
+  $("tpl-sheet").addEventListener("click", (e) => { if (e.target.id === "tpl-sheet") tplTextDone(); });
+  $("tpl-offer-new").addEventListener("click", () => tplSecond(false));
+  $("tpl-offer-copy").addEventListener("click", () => tplSecond(true));
+  $("tpl-offer").addEventListener("click", (e) => { if (e.target.id === "tpl-offer") tplOfferClose(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (!$("tpl-sheet").hidden) return tplTextDone();
+    if (!$("tpl-offer").hidden) return tplOfferClose();
+    if (!$("tpl-pick").hidden) return tplPickClose();
+    if (!$("tpl-dlg").hidden) return tplDlgCancel();
+  });
+  window.addEventListener("loom:langchange", () => { tplPaintCards(); tplSync(); });
+  // The editor card keeps its 3:4 at any height; the canvas follows its size.
+  if (window.ResizeObserver) new ResizeObserver(() => tplPaint()).observe($("tpl-card"));
+}
+
+function _tplFirstField() { return _tpl && (TPLS[_tpl.id].tx.nm ? "nm" : Object.keys(TPLS[_tpl.id].tx)[0]); }
+
+// ── The picker (L405 / W106) ──
+function tplPickOpen(pair) {
+  if (_blankOnly) return;
+  if (!_tplIsTee()) { location.href = "configurator.html?slug=tshirt-regular&tpl" + (pair ? "&pair=1" : ""); return; }
+  tplBuild();
+  _tplLoadFonts();
+  const $ = (id) => document.getElementById(id);
+  $("tpl-pair").setAttribute("aria-checked", String(!!pair));
+  $("tpl-cards").innerHTML = Object.keys(TPLS).map((id) => {
+    const T = TPLS[id];
+    const meta = T.slots.length ? CT("tpl.photos", "{n} фото").replace("{n}", T.slots.length) : CT("tpl.textOnly", "Только текст");
+    return `<button type="button" class="tpl-opt" data-tpl="${id}"><span class="tpl-paper${_tplDark(T.color) ? " dark" : ""}"><canvas data-cv="${id}" aria-hidden="true"></canvas></span><b>${_esc(T.name)}</b><span>${_esc(meta)}</span></button>`;
+  }).join("");
+  $("tpl-pick").hidden = false;
+  document.documentElement.classList.add("tpl-pick-on");
+  tplPaintCards();
+  requestAnimationFrame(() => $("tpl-cards").querySelector("button").focus({ preventScroll: true }));
+}
+function tplPaintCards() {
+  document.querySelectorAll("#tpl-cards canvas[data-cv]").forEach((c) => {
+    const id = c.dataset.cv, w = c.clientWidth || 140, dpr = Math.min(2, window.devicePixelRatio || 1);
+    c.width = Math.round(w * dpr);
+    c.height = Math.round(w * dpr * 4 / 3);
+    tplDraw(c.getContext("2d"), c.width, id, { tx: TPLS[id].def, photos: TPLS[id].slots.map(() => null) }, _tplDark(TPLS[id].color), true);
+  });
+}
+function tplPickClose() {
+  const p = document.getElementById("tpl-pick");
+  if (!p || p.hidden) return;
+  p.hidden = true;
+  document.documentElement.classList.remove("tpl-pick-on");
+  // Opened from the page link (?tpl) with nothing chosen: the configurator stays as it was.
+  try { const u = new URL(location.href); u.searchParams.delete("tpl"); u.searchParams.delete("pair"); history.replaceState(null, "", u.toString()); } catch (e) { /* cosmetic */ }
+}
+function _tplIsTee() { return !!currentProduct && /^tshirt/.test(currentProduct.slug || ""); }
+
+/** A template chosen: on the phone the flow starts at Rang va o'lcham, on desktop the editor opens. */
+function tplStart(id, pair) {
+  if (!TPLS[id]) return;
+  tplBuild();
+  _tplLoadFonts();
+  const prev = _tpl;
+  _tpl = { id, pair: !!pair, cur: 0, tees: [_tplTee(id, false), null], view: "print", sel: null, undo: null };
+  if (pair) _tpl.tees[1] = _tplTee(id, true);
+  if (prev && prev.id) _tplDrop();
+  tplPickClose();
+  document.documentElement.classList.toggle("tpl-pair", !!pair);
+  const t = tplTee();
+  if (t.color) paintShirtColor(t.color);
+  trackStep("cfg_design_add");
+  tplPlace().then(() => {
+    if (cfmOn()) { if (_cfm.step) cfmGo(0); cfmSync(); } // Rang va o'lcham first, the print already on the tee
+    else tplDlgOpen();
+    tplSync();
+  });
+}
+
+// ── The print on the garment ──
+function _tplEl() {
+  for (const v of ["front", "back"]) {
+    const el = elementsOf(v).find((e) => e.tpl);
+    if (el) return [v, el];
+  }
+  return [null, null];
+}
+/** Take the template layer off the garment (another template, or the other tee comes in). */
+function _tplDrop() {
+  const [v, el] = _tplEl();
+  if (!el) return;
+  const st = designState[v];
+  st.elements.splice(st.elements.indexOf(el), 1);
+  if (st.selId === el.id) st.selId = null;
+  delete uploadedFileData[el.id];
+  delete _boxes[v][el.id];
+  drawTexture(v);
+}
+/** Remember where the customer put the print (Futbolkada) before it is redrawn. */
+function _tplStash() {
+  const t = tplTee(), [, el] = _tplEl();
+  if (!t || !el) return;
+  t.place = { nx: el.nx, ny: el.ny, scalePct: el.scalePct, rotation: el.rotation };
+}
+/**
+ * Draw the current tee's print and put it on its side as one image layer,
+ * at 30 cm wide and centred unless the customer moved or resized it.
+ */
+async function tplPlace() {
+  const t = tplTee();
+  if (!t) return;
+  _tplStash();
+  await _tplLoadFonts();
+  const c = _tplRender(t);
+  const data = c.toDataURL("image/png");
+  const img = new Image();
+  img.src = data;
+  try { await img.decode(); } catch (e) { return; }
+  if (tplTee() !== t) return; // the other tee came in meanwhile
+  _tplDrop();
+  const side = t.side || "back";
+  if (designState.activeView !== side) setActiveView(side, !flatMode);
+  const el = newImageElement({ nx: 0.5, ny: 0.5, img, name: TPLS[_tpl.id].name, tpl: _tpl.id });
+  designState[side].elements.push(el);
+  uploadedFileData[el.id] = { base64: data, name: _tpl.id + ".png", type: "image/png", size: Math.round(data.length * 0.75) };
+  if (t.place) Object.assign(el, t.place);
+  else {
+    el.scalePct = firstImageScale(img);
+    p3SetWidthCm(el, PLATEN_CM.w);
+  }
+  designState[side].selId = null;
+  drawTexture(side);
+  syncPanelFromState();
+  redrawActive();
+  updateViewToggleMarkers();
+  refreshPriceLabels();
+  if (typeof atdSync === "function") atdSync();
+}
+/** The garment colour changed: the ink follows it (S07), and the pair tee keeps its own. */
+let _tplColorT = 0;
+function tplOnColor() {
+  const t = tplTee();
+  if (!t || t.color === designState.shirtColor) return;
+  t.color = designState.shirtColor;
+  tplPaint();
+  clearTimeout(_tplColorT);
+  _tplColorT = setTimeout(() => tplPlace(), 120);
+}
+
+// ── Pair: the tee being edited comes in, the other is stashed ──
+async function tplSwitch(i) {
+  if (!_tpl || !_tpl.pair || i === _tpl.cur) return;
+  if (i === 1 && !_tpl.tees[1]) return tplOfferOpen();
+  const now = tplTee();
+  _tplStash();
+  now.color = designState.shirtColor;
+  now.size = selectedSize;
+  _tpl.cur = i;
+  _tpl.sel = null;
+  const t = tplTee();
+  selectedSize = t.size || null;
+  _tplPlacing = true;
+  paintShirtColor(t.color || designState.shirtColor);
+  _tplPlacing = false;
+  syncPickers();
+  await tplPlace();
+  tplSync();
+  if (_cfm) cfmSync();
+}
+
+function tplOfferOpen() {
+  const $ = (id) => document.getElementById(id);
+  const c = $("tpl-offer-cv"), t = _tpl.tees[0];
+  c.width = 240;
+  c.height = 320;
+  tplDraw(c.getContext("2d"), 240, _tpl.id, t, _tplDark(t.color), true);
+  c.className = _tplDark(t.color) ? "dark" : "";
+  $("tpl-offer").hidden = false;
+  $("tpl-offer-new").focus({ preventScroll: true });
+}
+function tplOfferClose() { document.getElementById("tpl-offer").hidden = true; }
+/** The second tee: fresh (its own names, canvas freshB) or a copy of the first with the second name. */
+function tplSecond(copy) {
+  tplOfferClose();
+  const a = _tpl.tees[0];
+  const b = _tplTee(_tpl.id, true);
+  if (copy) {
+    b.photos = a.photos.map((p) => p && Object.assign({}, p));
+    b.tx = Object.assign({}, a.tx, TPLS[_tpl.id].alt || {});
+    b.side = a.side;
+    b.place = a.place && Object.assign({}, a.place);
+  }
+  const was = _tpl.tees[1]; // its size and colour, picked on Rang va o'lcham, stay
+  b.color = was ? was.color : a.color;
+  b.size = was ? was.size : null;
+  _tpl.tees[1] = b;
+  tplSwitch(1).then(() => { if (copy) showToast(CT("tpl.copied", "Скопировано с 1-й: поменяйте имя")); });
+}
+
+// ── The editor ──
+function tplPaint() {
+  const t = tplTee(), c = document.getElementById("tpl-cv");
+  if (!t || !c) return;
+  const card = document.getElementById("tpl-card");
+  const w = card.clientWidth;
+  if (!w) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  c.width = Math.round(w * dpr);
+  c.height = Math.round(w * dpr * 4 / 3);
+  const dark = _tplDark(t.color || designState.shirtColor);
+  card.classList.toggle("dark", dark);
+  card.style.background = t.color || designState.shirtColor;
+  tplDraw(c.getContext("2d"), c.width, _tpl.id, t, dark, true);
+}
+
+/** The tap targets over the print: "+" on empty slots, the photos, the texts. */
+function tplHits() {
+  const box = document.getElementById("tpl-hits"), t = tplTee();
+  if (!box || !t) return;
+  const T = TPLS[_tpl.id];
+  const pos = (r) => `left:${r[0] / 3}%;top:${r[1] / 4}%;width:${r[2] / 3}%;height:${r[3] / 4}%`;
+  const f = (k, fb, n) => CT(k, fb).replace("{n}", n);
+  box.innerHTML = T.slots.map((r, i) => t.photos[i]
+    ? `<button type="button" class="tpl-hit tpl-ph${t.photos[i].low ? " low" : ""}" data-s="${i}" aria-pressed="${_tpl.sel === i}" style="${pos(r)}" aria-label="${_esc(f("tpl.photoN", "Фото {n}", i + 1) + (t.photos[i].low ? ", " + CT("tpl.low", "") : ""))}"></button>`
+    : `<button type="button" class="tpl-hit tpl-plus" data-s="${i}" style="${pos(r)}" aria-label="${_esc(f("tpl.addPhoto", "Добавить фото в место {n}", i + 1))}"><i>${_tplSvg("plus", 14)}</i></button>`).join("") +
+    Object.keys(T.tx).map((k) => {
+      const bad = _tplTextOk(k, t.tx[k]);
+      return `<button type="button" class="tpl-hit tpl-tx${bad ? " bad" : ""}" data-f="${k}" style="${pos(T.tx[k])}" aria-label="${_esc(CT("tpl.f." + k, k) + ": " + String(t.tx[k] || "").replace(/\n/g, " "))}"></button>`;
+    }).join("");
+}
+function tplHit(e) {
+  const b = e.target.closest(".tpl-hit");
+  if (!b) return;
+  if (b.dataset.f) return tplText(b.dataset.f);
+  const i = +b.dataset.s;
+  if (!tplTee().photos[i]) return tplAddPhoto(i);
+  tplSelect(_tpl.sel === i ? null : i);
+}
+function tplSelect(i) {
+  if (!_tpl) return;
+  _tpl.sel = i;
+  _tpl.undo = null;
+  tplSync();
+}
+
+/** The line under the print: a hint, the selected photo's tools, or the delete's undo. */
+function tplStatus() {
+  const st = document.getElementById("tpl-st"), t = tplTee();
+  if (!st || !t) return;
+  const n = _tplEmpty(t);
+  if (_tpl.undo) {
+    st.innerHTML = `<span>${_esc(CT("tpl.deleted", "Фото удалено"))}</span><button type="button" class="tpl-link" data-a="undo">${_esc(CT("cfg.undo", "Отменить"))}</button>`;
+    return;
+  }
+  const p = _tpl.sel != null && t.photos[_tpl.sel];
+  if (p) {
+    const b = (a, k, fb, extra) => `<button type="button" class="tpl-tool" data-a="${a}" aria-label="${_esc(CT(k, fb) + (extra || ""))}" title="${_esc(CT(k, fb))}">${_tplSvg(a, 18)}${a === "zoom" ? `<small>${p.zoom}%</small>` : ""}</button>`;
+    st.innerHTML = (p.low ? `<span class="tpl-low">${_esc(CT("tpl.low", "Низкое качество"))}</span>` : "") +
+      b("del", "tpl.del", "Удалить") + b("rot", "tpl.rot", "Повернуть", ", 15°") + b("zoom", "tpl.zoom", "Приблизить", ": " + p.zoom + "%") + b("replace", "tpl.replace", "Заменить");
+    return;
+  }
+  const T = TPLS[_tpl.id];
+  st.innerHTML = `<span>${_esc(T.slots.length ? (n ? CT("tpl.hintEmpty", "Пустых мест: {n}").replace("{n}", n) : CT("tpl.hintFull", "")) : CT("tpl.hintText", ""))}</span>`;
+}
+function tplStAct(e) {
+  const b = e.target.closest("[data-a]");
+  if (!b || !_tpl) return;
+  const t = tplTee(), i = _tpl.sel, a = b.dataset.a;
+  if (a === "undo") {
+    const u = _tpl.undo;
+    if (u && u.tee === t) { t.photos[u.i] = u.p; _tpl.sel = u.i; }
+    _tpl.undo = null;
+    return tplChanged();
+  }
+  const p = i != null && t.photos[i];
+  if (!p) return;
+  if (a === "del") { _tpl.undo = { tee: t, i, p }; t.photos[i] = null; _tpl.sel = null; tplChanged(); document.querySelector("#tpl-st [data-a='undo']").focus(); return; }
+  if (a === "rot") p.rot = (p.rot + 15) % 360;
+  if (a === "zoom") p.zoom = TPL_ZOOMS[(TPL_ZOOMS.indexOf(p.zoom) + 1) % TPL_ZOOMS.length];
+  if (a === "replace") return tplAddPhoto(i);
+  tplChanged();
+  const again = document.querySelector(`#tpl-st [data-a="${a}"]`);
+  if (again) again.focus();
+}
+
+/** Rasm: the slot asked for, or the first empty one. */
+let _tplSlot = null;
+function tplAddPhoto(i) {
+  const t = tplTee();
+  if (!t) return;
+  if (i == null) i = t.photos.indexOf(null);
+  if (i < 0 || !TPLS[_tpl.id].slots.length) {
+    if (TPLS[_tpl.id].slots.length) showToast(CT("tpl.noSlot", "Свободных мест нет"));
+    return;
+  }
+  _tplSlot = i;
+  const fi = document.getElementById("tpl-file");
+  fi.value = "";
+  fi.click();
+}
+async function tplFile() {
+  const fi = document.getElementById("tpl-file"), file = fi.files && fi.files[0], t = tplTee(), i = _tplSlot;
+  if (!file || !t || i == null) return;
+  let bmp;
+  try {
+    bmp = await createImageBitmap(file);
+  } catch (e) {
+    return showToast(CT("tpl.badFile", "Не удалось открыть фото"), "error");
+  }
+  // Keep at most 1600 px on the long edge: more never shows in a slot of a 1536 px print.
+  const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)); // low is judged on the original pixels
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * k);
+  c.height = Math.round(bmp.height * k);
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  if (bmp.close) bmp.close();
+  // Below 150 dpi at the slot's printed size it looks soft (canvas S03 "sifati past").
+  const r = TPLS[_tpl.id].slots[i], dpcm = 150 / 2.54;
+  const low = Math.max(r[2] / 10 * dpcm / c.width, r[3] / 10 * dpcm / c.height) > 1 / k;
+  t.photos[i] = { img: c, rot: 0, zoom: 100, low };
+  _tpl.sel = i;
+  _tpl.undo = null;
+  tplChanged();
+}
+
+// ── Text (Ism / Sana / Iqtibos): a sheet with the phone's own keyboard ──
+let _tplField = null;
+function tplText(f) {
+  const t = tplTee();
+  if (!t || !f) return;
+  _tplField = f;
+  const r = TPL_RULES[f] || { max: 20 };
+  const $ = (id) => document.getElementById(id);
+  const area = !!r.lines;
+  const fld = area ? $("tpl-ta") : $("tpl-in");
+  $("tpl-ta").hidden = !area;
+  $("tpl-in").hidden = area;
+  $("tpl-sheet-h").textContent = CT("tpl.f." + f, f);
+  $("tpl-sheet-h").htmlFor = fld.id;
+  fld.value = t.tx[f] || "";
+  fld.setAttribute("inputmode", r.date ? "decimal" : "text");
+  fld.setAttribute("autocapitalize", r.up ? "characters" : "sentences");
+  fld.placeholder = r.ph || TPLS[_tpl.id].def[f].split("\n")[0];
+  $("tpl-sheet").hidden = false;
+  tplTextInput();
+  fld.focus({ preventScroll: true });
+  fld.select();
+}
+function tplTextInput() {
+  const $ = (id) => document.getElementById(id), f = _tplField, t = tplTee();
+  if (!f || !t) return;
+  const r = TPL_RULES[f] || { max: 20 };
+  const fld = r.lines ? $("tpl-ta") : $("tpl-in");
+  let v = fld.value;
+  if (r.lines) v = v.split("\n").slice(0, r.lines).join("\n");
+  if (r.date) v = v.replace(/[^\d.]/g, "").replace(/^(\d{2})(\d)/, "$1.$2").replace(/^(\d{2}\.\d{2})(\d)/, "$1.$2");
+  if (v !== fld.value) fld.value = v;
+  t.tx[f] = v;
+  const bad = _tplTextOk(f, v), n = v.replace(/\n/g, "").length;
+  $("tpl-cnt").textContent = n + " / " + r.max;
+  $("tpl-cnt").classList.toggle("bad", n > r.max);
+  $("tpl-hint").textContent = bad === "long" ? CT("tpl.tooLong", "").replace("{n}", r.max)
+    : bad === "date" && n >= 8 ? CT("tpl.badDate", "Дата в виде ДД.ММ.ГГГГ")
+    : bad === "empty" ? CT("tpl.empty", "Не может быть пустым")
+    : r.lines ? CT("tpl.lines", "До {n} строк").replace("{n}", r.lines) : CT("tpl.live", "");
+  $("tpl-hint").classList.toggle("bad", !!bad && (bad !== "date" || n >= 8));
+  fld.setAttribute("aria-invalid", String(!!bad));
+  $("tpl-ok").disabled = !!bad;
+  tplPaint();
+}
+function tplTextDone() {
+  const t = tplTee(), f = _tplField;
+  if (!f || !t) return;
+  if (_tplTextOk(f, t.tx[f])) return; // Tayyor is off until it fits
+  _tplField = null;
+  document.getElementById("tpl-sheet").hidden = true;
+  tplChanged();
+  const b = document.querySelector(`#tpl-hits [data-f="${f}"]`);
+  if (b) b.focus({ preventScroll: true });
+}
+
+function tplChanged() { tplPaint(); tplSync(); if (_cfm) cfmSync(); }
+
+/** Dizayn (the editor) or Futbolkada (the print on the real garment, where it moves and turns). */
+function tplView(v) {
+  if (!_tpl || _tpl.view === v) return;
+  _tpl.view = v;
+  _tpl.sel = null;
+  if (v === "place") tplPlace().then(() => { tplSync(); if (_cfm) cfmSync(); });
+  else _tplStash();
+  tplSync();
+  if (_cfm) cfmSync();
+}
+
+// ── Desktop: the editor in a dialog over the stage (W106) ──
+let _tplDlgBack = null;
+function tplDlgOpen() {
+  if (!_tpl) return;
+  const $ = (id) => document.getElementById(id);
+  _tplDlgBack = document.activeElement;
+  $("tpl-dlg-body").prepend($("tpl-ed"));
+  $("tpl-dlg-tabs").append($("tpl-tabs"));
+  $("tpl-dlg").hidden = false;
+  _tpl.view = "print";
+  _tpl.dlg = true;
+  document.documentElement.classList.add("tpl-dlg-on");
+  tplSync();
+  requestAnimationFrame(() => { tplPaint(); $("tpl-c-img").focus({ preventScroll: true }); });
+}
+function _tplDlgClose() {
+  const $ = (id) => document.getElementById(id);
+  $("tpl-dlg").hidden = true;
+  _tpl.dlg = false;
+  document.documentElement.classList.remove("tpl-dlg-on");
+  (document.querySelector(".studio") || document.body).append($("tpl-tabs"));
+  tplSync();
+  if (_tplDlgBack && _tplDlgBack.focus) _tplDlgBack.focus({ preventScroll: true });
+}
+function tplDlgCancel() {
+  if (!_tpl) return;
+  _tplDlgClose();
+  tplPlace();
+}
+async function tplDlgOk() {
+  if (!_tpl) return;
+  const t = tplTee();
+  if (!tplReady(t)) return;
+  // The pair: the first tee done, the second starts (the offer), then both are on.
+  if (_tpl.pair && _tpl.cur === 0 && !(_tpl.tees[1] && tplReady(_tpl.tees[1]))) {
+    await tplPlace();
+    if (!_tpl.tees[1] || _tpl.tees[1].photos.every((p) => !p)) return tplOfferOpen();
+    return tplSwitch(1);
+  }
+  _tplDlgClose();
+  await tplPlace();
+}
+
+/** Keeps every template control in step with the state. */
+function tplSync() {
+  const $ = (id) => document.getElementById(id);
+  if (!$("tpl-ed")) return;
+  const root = document.documentElement;
+  const on = !!(_tpl && _tpl.id);
+  const phone = on && cfmOn();
+  const edit = on && (phone ? _cfm.step === 1 && _tpl.view === "print" : !!_tpl.dlg);
+  root.classList.toggle("tpl-on", on);
+  root.classList.toggle("tpl-edit", edit);
+  root.classList.toggle("tpl-pair", on && _tpl.pair);
+  $("tpl-ed").hidden = !edit;
+  $("tpl-seg").hidden = !(phone && _cfm.step === 1);
+  $("tpl-tabs").hidden = !(on && _tpl.pair && (phone ? _cfm.step < 3 : true));
+  if (!on) return;
+  const t = tplTee(), T = TPLS[_tpl.id];
+  $("tpl-seg").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === _tpl.view)));
+  // Pair tabs: the name on each tee (canvas pair 3D: ALINA | AZIZ), its size and colour.
+  $("tpl-tabs").querySelectorAll("button").forEach((b) => {
+    const i = +b.dataset.i, tee = _tpl.tees[i];
+    const nm = tee && String(tee.tx.nm || tee.tx.wd || tee.tx.who || "").trim();
+    const name = nm || CT("tpl.teeN", "{n}-я футболка").replace("{n}", i + 1);
+    const color = tee ? getColorName(i === _tpl.cur ? designState.shirtColor : tee.color) : "";
+    const size = tee ? (i === _tpl.cur ? selectedSize : tee.size) : "";
+    b.querySelector("b").textContent = name;
+    b.querySelector("span").textContent = tee ? [size, color].filter(Boolean).join(" · ") : "+";
+    b.setAttribute("aria-pressed", String(i === _tpl.cur));
+    b.setAttribute("aria-label", CT("tpl.teeN", "{n}-я футболка").replace("{n}", i + 1) + ": " + name + (b.querySelector("span").textContent !== "+" ? ", " + b.querySelector("span").textContent : ""));
+  });
+  if (edit) { tplHits(); tplStatus(); }
+  // Desktop dialog: title, Rasm n / 8, the button.
+  const n = _tplEmpty(t), slots = T.slots.length;
+  $("tpl-dlg-h").textContent = CT("tpl.title", "Шаблон {name}").replace("{name}", T.name);
+  $("tpl-c-img").hidden = !slots;
+  $("tpl-c-img").querySelector("span:last-child").textContent = n ? CT("tpl.slots", "{a} / {b}").replace("{a}", slots - n).replace("{b}", slots) : CT("tpl.allFull", "✓");
+  $("tpl-c-img").classList.toggle("need", !!n);
+  const ok = $("tpl-dlg-ok");
+  ok.disabled = !tplReady(t);
+  ok.textContent = n ? CT("tpl.need", "Добавьте ещё {n} фото").replace("{n}", n)
+    : _tpl.pair && _tpl.cur === 0 && !(_tpl.tees[1] && tplReady(_tpl.tees[1])) ? CT("tpl.next2", "Далее: 2-я футболка") : CT("tpl.done", "Готово");
+  const link = $("atd-tpl");
+  if (link) { link.dataset.i18n = "tpl.edit"; link.textContent = CT("tpl.edit", "Изменить шаблон"); }
+}
+
+/** Phone step 2's cells and button while a template is on (canvas S02: Rasm n / 8 joy | Matn; Futbolkada: Print eni | Tomon). */
+function tplCells() {
+  const t = tplTee(), T = TPLS[_tpl.id];
+  const img = document.getElementById("cfm-img"), txt = document.getElementById("cfm-txt");
+  const set = (b, icon, k, fb, hint, need) => {
+    b.querySelector("b").innerHTML = _tplSvg(icon, 18) + `<span>${_esc(CT(k, fb))}</span>`;
+    b.querySelector(".cfm-h").textContent = hint;
+    b.classList.toggle("need", !!need);
+    b.setAttribute("aria-pressed", "false");
+    b.disabled = false;
+  };
+  if (_tpl.view === "place") {
+    const [, el] = _tplEl();
+    const cm = el ? Math.round(p3WidthCm(el)) : 30;
+    set(img, "width", "tpl.width", "Ширина принта", cm + " " + CT("cfg.cm", "см"));
+    set(txt, "swap", "cfm.side", "Сторона", (t.side || "back") === "back" ? CT("cfg.viewBack", "Зад") : CT("cfg.viewFront", "Перед"));
+    return;
+  }
+  const n = _tplEmpty(t), slots = T.slots.length;
+  if (slots) set(img, "image", "tpl.photo", "Фото", n ? CT("tpl.slots", "").replace("{a}", slots - n).replace("{b}", slots) : CT("tpl.allFull", "✓"), n);
+  else { const k = Object.keys(T.tx)[0]; set(img, "text", "tpl.f." + k, k, String(t.tx[k] || "").slice(0, 12)); }
+  const k2 = slots ? null : Object.keys(T.tx)[1];
+  set(txt, "text", k2 ? "tpl.f." + k2 : "tpl.text", "Текст", k2 ? String(t.tx[k2] || "").slice(0, 12) : CT("tpl.textHint", "Имя, дата…"));
+}
+/** Phone cell taps while a template is on. */
+function tplCell(which) {
+  const t = tplTee(), T = TPLS[_tpl.id];
+  if (_tpl.view === "place") {
+    const [, el] = _tplEl();
+    if (which === "image" && el) {
+      const now = p3WidthCm(el);
+      const next = TPL_WIDTHS.find((w) => w < now - 0.5) || TPL_WIDTHS[0];
+      p3SetWidthCm(el, next);
+      _tplStash();
+    } else if (which === "text") {
+      _tplStash();
+      t.side = t.side === "front" ? "back" : "front";
+      t.place = null;
+      tplPlace().then(() => { cfmSync(); });
+    }
+    return cfmSync();
+  }
+  if (!T.slots.length) return tplText(Object.keys(T.tx)[which === "image" ? 0 : 1] || Object.keys(T.tx)[0]);
+  if (which === "image") return tplAddPhoto();
+  tplText(_tplFirstField());
+}
+
+/** The cart: a pair adds both tees, one line each, with their own size and colour. */
+async function tplAddPair(opts) {
+  _tplStash();
+  tplTee().size = selectedSize;
+  tplTee().color = designState.shirtColor;
+  const bad = _tpl.tees.findIndex((t) => !t || !tplReady(t) || !t.size);
+  if (bad >= 0) {
+    await tplSwitch(bad);
+    if (!tplReady()) {
+      showToast(CT("tpl.pairNeed", "Сначала заполните обе футболки"), "error");
+      if (cfmOn()) { if (_cfm.step !== 1) cfmGo(1); } else tplDlgOpen();
+    } else if (cfmOn()) { cfmGo(0); cfmWheelOpen("size"); } else sizeChosen(); // this tee's size
+    return false;
+  }
+  const back = _tpl.cur;
+  let ok = true;
+  for (const i of [0, 1]) {
+    await tplSwitch(i);
+    ok = await addToCart(Object.assign({}, opts, { _tplOne: true, onAdded: i ? opts.onAdded : () => {}, openDrawer: i ? opts.openDrawer : false }));
+    if (!ok) break;
+  }
+  if (_tpl.cur !== back) await tplSwitch(back);
+  return ok;
+}
+
+/** Phone step 2's button while a template is on (canvas S02, S04, J03, S10). */
+function tplCtaState(s) {
+  const t = tplTee();
+  if (s === 0) return _tpl.pair && !_tpl.cur && selectedSize
+    ? { label: CT("tpl.next2", "Далее: 2-я футболка"), kind: "next", on: true }
+    : { label: CT("cfm.next", "Далее"), kind: "next", on: true };
+  const n = _tplEmpty(t);
+  if (n) return { label: CT("tpl.need", "Добавьте ещё {n} фото").replace("{n}", n), kind: "off", on: false };
+  if (!tplReady(t)) return { label: CT("tpl.empty", "Не может быть пустым"), kind: "off", on: false };
+  if (_tpl.pair && !tplReady(_tpl.tees[1 - _tpl.cur])) {
+    return { label: _tpl.cur ? CT("cfm.next", "Далее") : CT("tpl.next2", "Далее: 2-я футболка"), kind: "next", on: true };
+  }
+  return { label: CT("tpl.to3d", "Смотреть в 3D"), kind: "next", on: true };
+}
+/** Step 2's button: the other tee of a pair (the offer, J01), or 3D. */
+function tplNext() {
+  if (!tplReady()) return;
+  if (_tpl.pair) {
+    const o = 1 - _tpl.cur, other = _tpl.tees[o];
+    if (!tplReady(other)) {
+      if (o === 1 && TPLS[_tpl.id].slots.length && other.photos.every((p) => !p)) return tplOfferOpen();
+      return tplSwitch(o);
+    }
+  }
+  cfmGo(2);
+}
+/** A tap on the template layer's Almashtirish: back to the editor. */
+function tplEdit() {
+  if (!_tpl || !_tpl.id) return;
+  if (cfmOn()) { _tpl.view = "print"; if (_cfm.step !== 1) cfmGo(1); cfmSync(); return; }
+  tplDlgOpen();
+}
+
+// The desktop link (W105 "Yoki tayyor shablondan boshlang"): over the stage on a
+// tee; another garment follows the link to the tee with ?tpl.
+document.addEventListener("click", (e) => {
+  const a = e.target.closest && e.target.closest("#atd-tpl");
+  if (!a || !_tplIsTee()) return;
+  e.preventDefault();
+  if (_tpl && _tpl.id) tplDlgOpen(); else tplPickOpen(false);
+});
+
+/** ?tpl (the hub, the desktop link, a shared link): the picker, or the template named. */
+function tplFromUrl() {
+  const q = new URLSearchParams(location.search);
+  if (!q.has("tpl") || q.has("item")) return;
+  const id = q.get("tpl"), pair = q.get("pair") === "1";
+  if (TPLS[id] && _tplIsTee()) tplStart(id, pair);
+  else tplPickOpen(pair);
 }
 
 // ── PRD-218: Atelye on desktop (LOOM_FLAGS.cfgAtelyeDesktop) ──
@@ -6619,8 +7571,8 @@ function atdBuild() {
             `<button type="button" class="atd-btn" id="atd-add-image">${_ATL_SVG(_ATD_D.plus, 16)}${span("cfg.railImage", "Картинка")}</button>` +
             `<button type="button" class="atd-btn" id="atd-add-text">${_ATL_SVG(_ATD_D.plus, 16)}${span("cfg.addText", "Текст")}</button>` +
           "</div>" +
-          // LOOM-400 (canvas W105): ready prints are on the market for now (template mode: LOOM-401)
-          `<a class="atd-tpl" id="atd-tpl" href="market.html" data-i18n="cfg.fromTemplate">${CT("cfg.fromTemplate", "Или начните с готового шаблона")}</a>`) +
+          // LOOM-401 (canvas W105 / W106): the templates open over the stage (tplPickOpen).
+          `<a class="atd-tpl" id="atd-tpl" href="configurator.html?slug=tshirt-regular&tpl" data-i18n="cfg.fromTemplate">${CT("cfg.fromTemplate", "Или начните с готового шаблона")}</a>`) +
       "</div>" +
       '<div class="atd-foot" id="atd-foot">' +
         `<p class="atd-total">${span("cfg.total", "Итого")}<b id="atd-price"></b></p>` +
@@ -8802,6 +9754,11 @@ async function _reserveModelKey() {
 }
 async function addToCart(opts) {
   opts = opts || {}; // { openDrawer=true } — buyNow() passes false and navigates itself
+  // LOOM-401: a pair adds its two tees; a template's print is on the garment before the proofs.
+  if (_tpl && _tpl.id && !opts._tplOne) {
+    if (_tpl.pair) return tplAddPair(opts);
+    if (!_tplEl()[1]) await tplPlace();
+  }
   if (!sizeChosen()) return false;
   const unsold = unsoldReason();
   if (unsold) { showToast(unsold, "error"); return false; }
@@ -9265,6 +10222,7 @@ function paintShirtColor(hex) {
   // pick a colour, so it has to repaint too — the 3D alone is not enough.
   renderFlatEditor();
   if (renderer && camera && scene && !flatMode) { updateStudioRig(); renderer.render(scene, camera); }
+  if (_tpl && !_tplPlacing) tplOnColor(); // LOOM-401: the template's ink follows the garment
 }
 
 // ================================================================
@@ -9374,6 +10332,7 @@ function printDpi(longEdgePx, scalePct) {
 /** Warn once each time a raster logo drops below MIN_PRINT_DPI. SVG is vector. */
 function checkPrintDpi(el) {
   if (!el || el.type !== "image" || !el.img) return;
+  if (el.tpl) { el._lowDpi = false; return; } // LOOM-401: each template photo is judged in its slot
   // LOOM-400: marketplace prints are curated and printed from the designer's
   // full-resolution original (artworkKey), so never warn about them.
   if (el.artworkId) { el._lowDpi = false; if (_atlMsg && _atlMsg.kind === "low" && _atlMsg.el === el) atlMsg(null); return; }

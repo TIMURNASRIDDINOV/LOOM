@@ -1591,3 +1591,167 @@ html:is(.cfg-atelye, .cfg-atelye-d) .loom-modal__phone-input:focus-visible { out
   font-size: 14px; font-weight: 400; line-height: 1.25;
 }
 :is(html.cfg-atelye, html.cfg-atelye-d) .atl-fbtn svg { flex: none; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   LOOM-401: ready templates and the matching pair (configurator.js tpl*).
+   Canvas Shablon (L405, S02–S12, J01–J09) on the phone, W106 / W106b on
+   desktop. The picker, the text sheet and the pair offer are one markup on
+   both layouts; the editor sits over the stage on the phone (step 2, under
+   Dizayn | Futbolkada) and in a dialog on desktop.
+   ═══════════════════════════════════════════════════════════════════ */
+.tpl-pick, .tpl-ed, .tpl-seg, .tpl-tabs, .tpl-dlg, .tpl-sheet, .tpl-offer { font-family: var(--f); color: var(--ink); }
+.tpl-pick[hidden], .tpl-ed[hidden], .tpl-seg[hidden], .tpl-tabs[hidden], .tpl-dlg[hidden], .tpl-sheet[hidden], .tpl-offer[hidden] { display: none !important; }
+html:not(.tpl-on) .tpl-seg, html:not(.tpl-on) .tpl-tabs { display: none; }
+
+/* The picker: full screen on the phone (as the hub), a dialog on desktop. */
+.tpl-pick { position: fixed; inset: 0; z-index: 90; overflow-y: auto; background: var(--surface); }
+.tpl-pick-box { box-sizing: border-box; max-width: 760px; margin: 0 auto; padding: calc(var(--atl-st, 0px) + 12px) 16px calc(var(--atl-sb, 0px) + 24px); }
+.tpl-pick h1 { margin: 12px 0 4px; font: 800 28px/1.05 var(--f); font-stretch: 112%; letter-spacing: -.01em; }
+.tpl-sub { margin: 0 0 14px; font: 400 15px/1.4 var(--f); color: var(--mut); }
+.tpl-x { all: unset; box-sizing: border-box; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: var(--surface2); color: var(--ink); cursor: pointer; }
+.tpl-pairsw {
+  all: unset; box-sizing: border-box; width: 100%; min-height: 64px; padding: 10px 14px; margin-bottom: 14px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  border-radius: 14px; background: #e8f1ff; color: #14171a; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.tpl-pairsw b { display: flex; flex-direction: column; gap: 2px; font: 800 16px/1.2 var(--f); }
+.tpl-pairsw b span + span { font: 400 13px/1.3 var(--f); color: #4a5260; }
+.tpl-pairsw i { position: relative; flex: none; width: 48px; height: 28px; border-radius: 14px; background: #c3c7ce; transition: background-color 200ms ease; }
+.tpl-pairsw i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(17, 20, 24, .25); transition: transform 220ms cubic-bezier(.34, 1.36, .64, 1); }
+.tpl-pairsw[aria-checked="true"] i { background: #16a34a; }
+.tpl-pairsw[aria-checked="true"] i::after { transform: translateX(20px); }
+.tpl-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.tpl-opt {
+  all: unset; box-sizing: border-box; min-width: 0; display: flex; flex-direction: column; gap: 3px; cursor: pointer;
+  transition: transform 140ms cubic-bezier(.22, 1, .36, 1); -webkit-tap-highlight-color: transparent;
+}
+.tpl-opt:active { transform: scale(.97); }
+.tpl-opt b { font: 800 15px/1.2 var(--f); }
+.tpl-opt > span:last-child { font: 400 13px/1.3 var(--f); color: var(--mut); }
+.tpl-paper { display: block; padding: 10%; margin-bottom: 6px; border-radius: 14px; background: #fff; box-shadow: inset 0 0 0 1px var(--ln); }
+.tpl-paper.dark { background: #161616; }
+.tpl-paper canvas { display: block; width: 100%; aspect-ratio: 3 / 4; }
+.tpl-pairsw:focus-visible, .tpl-opt:focus-visible, .tpl-x:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+@media (min-width: 640px) { .tpl-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 901px) {
+  .tpl-pick { inset: 0; display: grid; place-items: center; padding: 24px; background: rgba(14, 18, 24, .45); }
+  .tpl-pick-box { width: min(760px, 100%); padding: 20px 24px 24px; border-radius: var(--r-sheet, 14px); background: var(--surface); box-shadow: var(--e2); }
+  .tpl-x { float: right; }
+}
+
+/* The editor: the print at its 3:4, a tap target over every slot and text. */
+.tpl-card { position: relative; aspect-ratio: 3 / 4; max-width: 100%; border-radius: 4px; box-shadow: 0 1px 2px rgba(17, 20, 24, .08), 0 10px 28px rgba(17, 20, 24, .16); }
+.tpl-card canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tpl-hits { position: absolute; inset: 0; }
+.tpl-hit { all: unset; position: absolute; box-sizing: border-box; cursor: pointer; border-radius: 2px; -webkit-tap-highlight-color: transparent; }
+.tpl-plus { display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px rgba(17, 20, 24, .35); }
+.tpl-card.dark .tpl-plus { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .45); }
+.tpl-plus i { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--cta); color: #fff; box-shadow: 0 2px 6px rgba(217, 53, 41, .35); }
+.tpl-plus::before, .tpl-tx::before { content: ""; position: absolute; inset: -6px; } /* 44 px-ish targets on small slots */
+.tpl-tx { box-shadow: inset 0 0 0 1px rgba(17, 20, 24, .18); }
+.tpl-card.dark .tpl-tx { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
+.tpl-tx.bad { box-shadow: inset 0 0 0 2px var(--alert); }
+.tpl-ph[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
+.tpl-ph.low::after { content: "!"; position: absolute; top: 3px; right: 3px; width: 16px; height: 16px; display: grid; place-items: center; border-radius: 50%; background: #f59e0b; color: #14171a; font: 800 11px/1 var(--f); }
+.tpl-hit:focus-visible { outline: 2px solid var(--cta); outline-offset: 2px; }
+.tpl-st { min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; text-align: center; font: 500 13px/1.3 var(--f); color: var(--mut); }
+.tpl-tool { all: unset; box-sizing: border-box; min-width: 44px; height: 44px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; border-radius: 12px; background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--ln); cursor: pointer; }
+.tpl-tool small { font: 700 12px/1 var(--f); font-variant-numeric: tabular-nums; }
+.tpl-tool:active { transform: scale(.95); }
+.tpl-tool:focus-visible, .tpl-link:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.tpl-low { flex-basis: 100%; color: #b45309; font-weight: 600; }
+.tpl-link { all: unset; min-height: 44px; padding: 0 8px; display: inline-flex; align-items: center; font: 700 14px/1 var(--f); color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* Text: a sheet with the device keyboard (canvas S04–S04d: counter, hint, Tayyor). */
+.tpl-sheet { position: fixed; inset: 0; z-index: 95; display: flex; align-items: flex-end; justify-content: center; background: rgba(14, 18, 24, .32); }
+.tpl-sheet-box { box-sizing: border-box; width: min(520px, 100%); padding: 16px 16px calc(var(--atl-sb, 0px) + 16px); display: flex; flex-direction: column; gap: 8px; border-radius: 18px 18px 0 0; background: var(--surface); box-shadow: var(--e2); animation: tpl-up 220ms cubic-bezier(.22, 1, .36, 1); }
+.tpl-sheet-h { font: 700 13px/1.2 var(--f); color: var(--mut); }
+.tpl-in { box-sizing: border-box; width: 100%; min-height: 48px; padding: 10px 12px; border: 1.5px solid var(--ink); border-radius: 12px; background: var(--surface); color: var(--ink); font: 700 18px/1.3 var(--f); resize: none; }
+.tpl-in[aria-invalid="true"] { border-color: var(--alert); }
+.tpl-in:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.tpl-sheet-row { display: flex; justify-content: space-between; gap: 12px; font: 500 13px/1.3 var(--f); color: var(--mut); }
+.tpl-sheet-row b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.tpl-sheet-row .bad { color: var(--alert); }
+.tpl-btn { all: unset; box-sizing: border-box; min-height: 48px; padding: 0 18px; display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; background: var(--surface2); color: var(--ink); font: 800 16px/1.1 var(--f); text-align: center; cursor: pointer; }
+.tpl-go { background: var(--cta); color: var(--on-cta); }
+.tpl-btn:disabled { background: #c3c7ce; color: #fff; cursor: not-allowed; }
+.tpl-btn:not(:disabled):active { transform: scale(.97); }
+.tpl-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+@media (min-width: 901px) { .tpl-sheet { align-items: center; } .tpl-sheet-box { border-radius: var(--r-sheet, 14px); } }
+
+/* The pair offer (J01): 1-futbolka tayyor. */
+.tpl-offer { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 16px; background: rgba(14, 18, 24, .45); }
+.tpl-offer-box { box-sizing: border-box; width: min(360px, 100%); padding: 20px; display: flex; flex-direction: column; align-items: stretch; gap: 10px; border-radius: 18px; background: var(--surface); box-shadow: var(--e2); text-align: center; animation: tpl-in 220ms cubic-bezier(.22, 1, .36, 1); }
+.tpl-offer canvas { align-self: center; width: 96px; height: 128px; padding: 10px; border-radius: 10px; background: #fff; box-shadow: inset 0 0 0 1px var(--ln); }
+.tpl-offer canvas.dark { background: #161616; }
+.tpl-offer h2 { margin: 4px 0 6px; font: 800 20px/1.2 var(--f); }
+
+/* Pair tabs: the two tees by name, size and colour. */
+.tpl-tabs { display: flex; gap: 0; padding: 3px; border-radius: 12px; background: var(--surface); box-shadow: 0 0 0 1px var(--ln), 0 4px 16px rgba(17, 20, 24, .1); }
+.tpl-tabs button { all: unset; box-sizing: border-box; min-width: 0; flex: 1 1 0; min-height: 44px; padding: 4px 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 9px; cursor: pointer; text-align: center; }
+.tpl-tabs b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 14px/1.2 var(--f); letter-spacing: .02em; }
+.tpl-tabs span { font: 500 11px/1.2 var(--f); color: var(--mut); white-space: nowrap; }
+.tpl-tabs button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.tpl-tabs button[aria-pressed="true"] span { color: inherit; opacity: .75; }
+.tpl-tabs button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+@media (max-width: 900px) {
+  /* Under the header: the pair tabs, then Dizayn | Futbolkada, then the print. */
+  html.cfg-atelye.cfm .tpl-tabs { position: fixed; z-index: 58; left: 50%; top: calc(var(--atl-st) + 64px); width: min(320px, calc(100vw - 32px)); transform: translateX(-50%); }
+  html.cfg-atelye.cfm .tpl-seg {
+    position: fixed; z-index: 58; left: 50%; top: calc(var(--atl-st) + 64px); transform: translateX(-50%);
+    display: flex; padding: 3px; border-radius: 12px; background: var(--surface); box-shadow: 0 0 0 1px var(--ln), 0 4px 16px rgba(17, 20, 24, .1);
+  }
+  html.cfg-atelye.cfm.tpl-pair .tpl-seg, html.cfg-atelye.cfm.tpl-pair .cfm-face { top: calc(var(--atl-st) + 116px); }
+  html.cfg-atelye.cfm.tpl-pair .cfm-360 { top: calc(var(--atl-st) + 170px); }
+  html.cfg-atelye.cfm.tpl-pair .flat-stagebox { padding-top: calc(var(--atl-st) + 164px); }
+  html.cfg-atelye.cfm.tpl-pair #three-container { top: calc(var(--atl-st) + 116px); }
+  html.cfg-atelye.cfm .tpl-seg button { all: unset; box-sizing: border-box; min-width: 96px; height: 40px; padding: 0 14px; display: grid; place-items: center; border-radius: 9px; font: 700 14px/1 var(--f); cursor: pointer; }
+  html.cfg-atelye.cfm .tpl-seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+  html.cfg-atelye.cfm .tpl-seg button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  html.cfg-atelye.cfm .tpl-ed {
+    position: fixed; z-index: 57; left: 0; right: 0; top: calc(var(--atl-st) + 116px); bottom: calc(var(--atl-sb) + 186px);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 0 16px; background: var(--canvas);
+    container-type: size; animation: cfm-fade 200ms ease;
+  }
+  html.cfg-atelye.cfm.tpl-pair .tpl-ed { top: calc(var(--atl-st) + 168px); }
+  html.cfg-atelye.cfm .tpl-card { flex: none; width: min(100cqw - 32px, (100cqh - 48px) * 3 / 4); }
+  html.cfg-atelye.cfm.tpl-edit .flat-editor, html.cfg-atelye.cfm.tpl-edit .atl-strip { visibility: hidden; }
+  html.cfg-atelye .cfm-add.need { border-color: var(--cta); }
+  html.cfg-atelye.tpl-pick-on .cfm-top, html.cfg-atelye.tpl-pick-on .cfm-cta { visibility: hidden; }
+}
+
+/* Desktop: the editor in a dialog over the stage (W106); pair tabs on the stage. */
+.tpl-dlg { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 24px; background: rgba(14, 18, 24, .45); }
+.tpl-dlg-box { box-sizing: border-box; width: min(880px, 100%); max-height: 100%; display: flex; flex-direction: column; border-radius: var(--r-sheet, 14px); background: var(--surface); box-shadow: var(--e2); overflow: hidden; animation: tpl-in 220ms cubic-bezier(.22, 1, .36, 1); }
+.tpl-dlg-box header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px 6px 24px; }
+.tpl-dlg-box h2 { margin: 0; font: 800 22px/1.2 var(--f); }
+.tpl-ib { all: unset; box-sizing: border-box; width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--r-btn, 8px); cursor: pointer; }
+.tpl-ib:hover { background: var(--surface2); }
+.tpl-ib:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.tpl-dlg-body { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 24px; padding: 8px 24px 16px; min-height: 0; }
+.tpl-dlg .tpl-ed { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px; border-radius: 12px; background: var(--canvas); }
+.tpl-dlg .tpl-card { width: calc(min(560px, 100vh - 280px) * 3 / 4); }
+.tpl-dlg-side { display: flex; flex-direction: column; gap: 8px; }
+.tpl-dlg-side .tpl-tabs { position: static; transform: none; width: auto; margin-bottom: 4px; }
+.tpl-cell { all: unset; box-sizing: border-box; min-height: 74px; padding: 10px 14px; display: flex; flex-direction: column; justify-content: center; gap: 3px; border-radius: 12px; background: var(--surface2); border: 1.5px solid transparent; cursor: pointer; }
+.tpl-cell[hidden] { display: none; }
+.tpl-cell b { display: inline-flex; align-items: center; gap: 8px; font: 800 16px/1.1 var(--f); }
+.tpl-cell > span { font: 500 13px/1.2 var(--f); color: var(--mut); }
+.tpl-cell.need { border-color: var(--cta); }
+.tpl-cell:hover { border-color: var(--ln); }
+.tpl-cell:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.tpl-dlg-box footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 24px 20px; border-top: 1px solid var(--ln); }
+@media (min-width: 901px) {
+  html.cfg-atelye-d .studio > .tpl-tabs { position: absolute; z-index: 30; top: calc(var(--nav-h) + 80px); left: calc(var(--stage-l) + 24px); width: 300px; }
+}
+@media (max-width: 900px) {
+  .tpl-dlg-body { grid-template-columns: 1fr; }
+}
+
+@keyframes tpl-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes tpl-up { from { transform: translateY(24px); opacity: .4; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .tpl-sheet-box, .tpl-offer-box, .tpl-dlg-box, html.cfg-atelye.cfm .tpl-ed { animation: none !important; }
+  .tpl-pairsw i, .tpl-pairsw i::after, .tpl-opt { transition: none !important; }
+}
