@@ -1822,23 +1822,6 @@ async function fetchDefaultProduct() {
  */
 const PENDING_ART_KEY = "loom_pending_art";
 
-/**
- * LOOM-405: "large print" = a picture, not a strip: its long edge is at least
- * 1200 px and its short edge at least 60 % of the long one. Such a print fills
- * the 30 × 40 cm area and goes on the back by default (the fighter portraits,
- * 1171–1386 × 1500 px). Wordmarks and banners (The Beatles 1707 × 537, Kill
- * Bill 1718 × 776) and small images stay on the front.
- */
-const LARGE_PRINT_PX = 1200, LARGE_PRINT_RATIO = 0.6;
-async function _isLargePrint(blob) {
-  try {
-    const bmp = await createImageBitmap(blob);
-    const l = Math.max(bmp.width, bmp.height), sh = Math.min(bmp.width, bmp.height);
-    if (bmp.close) bmp.close();
-    return l >= LARGE_PRINT_PX && sh >= LARGE_PRINT_RATIO * l;
-  } catch (e) { return false; } // unreadable here: handleImageFile reports it
-}
-
 async function applyPendingArtwork() {
   let art = null;
   try {
@@ -1855,8 +1838,6 @@ async function applyPendingArtwork() {
     const blob = await res.blob();
     const name = (art.title || "artwork").replace(/[^\w\-. ]+/g, "_").slice(0, 60) + ".png";
     const file = new File([blob], name, { type: blob.type || "image/png" });
-    // LOOM-405: a large print opens on the back; the Old / Orqa control moves it.
-    if (designState.back.elements.length === 0 && await _isLargePrint(blob)) setActiveView("back");
     _pendingLogoIsNew = true;
     handleImageFile(file, {
       artworkId: art.id,
