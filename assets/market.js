@@ -84,7 +84,7 @@
       : ''
     const card = '<div class="atl-pc">' +
       '<button type="button" class="atl-mk-try" data-try="' + esc(a.id) + '">' +
-        teeArt(a.image_url) +
+        teeArt(a.thumb_url || a.image_url) +
         '<span class="atl-pc-nm">' + esc(a.title) + '</span>' +
         (teePrice ? '<span class="atl-pc-pr">' + esc(money(teePrice + Number(a.markup || 0))) + '</span>'
           : a.markup ? '<span class="atl-pc-pr">+ ' + esc(money(a.markup)) + '</span>' : '') +
