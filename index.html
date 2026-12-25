@@ -214,7 +214,9 @@
     .hm-pair-s img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     .hm-pair-s::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(17, 20, 24, .55) 0, rgba(17, 20, 24, 0) 38%, rgba(17, 20, 24, 0) 58%, rgba(17, 20, 24, .72) 100%); }
     .hm-pair-s b { position: absolute; z-index: 1; left: 14px; right: 28px; bottom: 12px; font: 800 16px/1.15 var(--f); }
-    .hm-pair-h { position: absolute; left: 14px; top: 14px; right: 28px; font: 800 18px/1.1 var(--f); }
+    .hm-pair-h { position: absolute; left: 14px; top: 14px; right: 28px; display: flex; flex-direction: column; gap: 4px; }
+    .hm-pair-h b { font: 800 18px/1.1 var(--f); }
+    .hm-pair-h span { font: 600 15px/1.25 var(--f); }
     .hm-pair-dots { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 4px; }
     .hm-pair-dots i { width: 5px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .5); transition: height 200ms var(--hm-ease); }
     .hm-pair-dots i.is-on { height: 14px; background: #fff; }
@@ -230,6 +232,8 @@
     .hm-chips::-webkit-scrollbar { display: none; }
     .hm-chips a { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font: 700 16px var(--f); color: var(--ink); text-decoration: none; }
 
+    .hm-tpl h2 { padding: 22px 0 10px; font: 800 22px/1.15 var(--f); }
+    .hm-tpl .atl-gtile { padding: 4%; }
     .hm-rec-h { padding: 22px 0 10px; font: 800 22px/1.15 var(--f); }
     .hm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 8px; }
     .hm-more { position: relative; margin-top: -80px; padding-top: 12px; background: var(--page); }
@@ -305,7 +309,7 @@
       .hm-duo { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; }
       .hm-pair, .hm-make { height: 320px; border-radius: 14px; }
       .hm-pair:active, .hm-make:active { transform: none; }
-      .hm-pair-h, .hm-make-tx b { font-size: 24px; font-stretch: 112%; line-height: 1.08; }
+      .hm-pair-h b, .hm-make-tx b { font-size: 24px; font-stretch: 112%; line-height: 1.08; }
       .hm-pair-h { left: 28px; top: 26px; right: 48px; }
       .hm-pair-s b { left: 28px; right: 48px; bottom: 24px; font-size: 20px; }
       .hm-pair-dots { right: 14px; gap: 5px; }
@@ -321,6 +325,8 @@
       .hm-sec-h { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 16px; }
       .hm-sec-h h2, .hm-sec > h2 { font: 700 26px/1.15 var(--f); }
       .hm-sec-h h2 { flex: 1 1 360px; }
+      .hm-tpl h2 { padding: 0; font: 700 26px/1.15 var(--f); }
+      .hm-tpl .atl-hscroll { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; }
       .hm-all { height: 44px; padding: 0 14px; border-radius: var(--r-btn); display: inline-flex; align-items: center; gap: 6px; font: 600 14.5px var(--f); color: var(--ink); text-decoration: none; }
       .hm-all:hover { background: var(--surface2); }
       .hm-all svg, .hm-path-go svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -331,7 +337,6 @@
       .hm-path b { position: relative; max-width: 220px; font: 700 22px/1.15 var(--f); }
       .hm-path-go { position: relative; margin-top: auto; width: 44px; height: 44px; border-radius: 50%; background: #fff; color: #14171a; display: grid; place-items: center; box-shadow: 0 0 0 1px rgba(20, 23, 26, .16); transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
       a.hm-path:hover .hm-path-go { background: #14171a; color: #fff; }
-      .hm-path-soon { position: relative; margin-top: auto; height: 28px; padding: 0 12px; border-radius: 14px; background: #fff; color: #4b5058; font: 700 13px var(--f); display: inline-flex; align-items: center; }
       .hm-trust { margin-top: 56px; }
       .hm-rec-h { padding: 24px 0 16px; font-size: 30px; letter-spacing: -.01em; }
       .hm-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 32px 24px; }
@@ -388,14 +393,13 @@
     <!-- White sheet: slides over the banner on phones. -->
     <div class="hm-sheet">
       <div class="hm-duo">
-        <!-- TODO(redesign templates PR): link to the couple templates page once it exists. -->
-        <a class="hm-pair" id="hm-pair" href="catalog.html">
+        <a class="hm-pair" id="hm-pair" href="configurator.html?slug=tshirt-regular&amp;tpl&amp;pair=1">
           <span class="hm-pair-track" id="hm-pair-track">
-            <span class="hm-pair-s"><img src="images/home/pair-only-you.webp" width="720" height="814" alt="" loading="lazy" decoding="async" style="object-position: 50% 44%"><b data-i18n="atl.home.pair1">Худи Only You</b></span>
-            <span class="hm-pair-s" aria-hidden="true"><img src="images/home/pair-hoodies.webp" width="900" height="506" alt="" loading="lazy" decoding="async" style="object-position: 72% 46%"><b data-i18n="atl.home.pair2">Парные худи</b></span>
+            <span class="hm-pair-s"><img src="images/home/pair-only-you.webp" width="720" height="814" alt="" loading="lazy" decoding="async" style="object-position: 50% 44%"><b data-i18n="atl.home.pair1">Only You для двоих</b></span>
+            <span class="hm-pair-s" aria-hidden="true"><img src="images/home/pair-hoodies.webp" width="900" height="506" alt="" loading="lazy" decoding="async" style="object-position: 72% 46%"><b data-i18n="atl.home.pair2">Одинаковые на двоих</b></span>
             <span class="hm-pair-s" aria-hidden="true"><img src="images/home/pair-only-you-black.webp" width="720" height="796" alt="" loading="lazy" decoding="async" style="object-position: 50% 40%"><b data-i18n="atl.home.pair3">Only You, чёрная пара</b></span>
           </span>
-          <b class="hm-pair-h" data-i18n="atl.home.pairs">Парные комплекты</b>
+          <span class="hm-pair-h"><b data-i18n="atl.home.pairs">Парные комплекты</b><span class="atl-only-d" data-i18n="tpl.pairSub">2 футболки, один заказ</span></span>
           <span class="hm-pair-dots" aria-hidden="true"><i class="is-on"></i><i></i><i></i></span>
         </a>
         <a class="hm-make" href="configurator.html">
@@ -413,18 +417,29 @@
         <a href="catalog.html"><svg viewBox="0 0 256 256" width="20" height="20" fill="#f97316" aria-hidden="true"><path d="M243.31,136,144,36.69A15.86,15.86,0,0,0,132.69,32H40a8,8,0,0,0-8,8v92.69A15.86,15.86,0,0,0,36.69,144L136,243.31a16,16,0,0,0,22.63,0l84.68-84.68a16,16,0,0,0,0-22.63ZM84,96A12,12,0,1,1,96,84,12,12,0,0,1,84,96Z"/></svg><span data-i18n="atl.home.chipSale">скидки</span></a>
         <!-- newest designer prints live in the market -->
         <a href="market.html"><svg viewBox="0 0 256 256" width="20" height="20" fill="#eab308" aria-hidden="true"><path d="M208,144a15.78,15.78,0,0,1-10.42,14.94L146,178l-19,51.62a15.92,15.92,0,0,1-29.88,0L78,178l-51.62-19a15.92,15.92,0,0,1,0-29.88L78,110l19-51.62a15.92,15.92,0,0,1,29.88,0L146,110l51.62,19A15.78,15.78,0,0,1,208,144ZM152,48h16V64a8,8,0,0,0,16,0V48h16a8,8,0,0,0,0-16H184V16a8,8,0,0,0-16,0V32H152a8,8,0,0,0,0,16Zm88,32h-8V72a8,8,0,0,0-16,0v8h-8a8,8,0,0,0,0,16h8v8a8,8,0,0,0,16,0V96h8a8,8,0,0,0,0-16Z"/></svg><span data-i18n="atl.home.chipNew">новинки</span></a>
-        <!-- TODO(redesign templates PR): couple templates; catalog until then. -->
-        <a href="catalog.html"><svg viewBox="0 0 256 256" width="20" height="20" fill="#a855f7" aria-hidden="true"><path d="M164.47,195.63a8,8,0,0,1-6.7,12.37H10.23a8,8,0,0,1-6.7-12.37,95.83,95.83,0,0,1,47.22-37.71,60,60,0,1,1,66.5,0A95.83,95.83,0,0,1,164.47,195.63Zm87.91-.15a95.87,95.87,0,0,0-47.13-37.56A60,60,0,0,0,144.7,54.59a4,4,0,0,0-1.33,6A75.83,75.83,0,0,1,147,150.53a4,4,0,0,0,1.07,5.53,112.32,112.32,0,0,1,29.85,30.83,23.92,23.92,0,0,1,3.65,16.47,4,4,0,0,0,3.95,4.64h60.3a7.73,7.73,0,0,0,6.57-3.5A8,8,0,0,0,252.38,195.48Z"/></svg><span data-i18n="atl.home.chipPair">парные</span></a>
+        <a href="configurator.html?slug=tshirt-regular&amp;tpl&amp;pair=1"><svg viewBox="0 0 256 256" width="20" height="20" fill="#a855f7" aria-hidden="true"><path d="M164.47,195.63a8,8,0,0,1-6.7,12.37H10.23a8,8,0,0,1-6.7-12.37,95.83,95.83,0,0,1,47.22-37.71,60,60,0,1,1,66.5,0A95.83,95.83,0,0,1,164.47,195.63Zm87.91-.15a95.87,95.87,0,0,0-47.13-37.56A60,60,0,0,0,144.7,54.59a4,4,0,0,0-1.33,6A75.83,75.83,0,0,1,147,150.53a4,4,0,0,0,1.07,5.53,112.32,112.32,0,0,1,29.85,30.83,23.92,23.92,0,0,1,3.65,16.47,4,4,0,0,0,3.95,4.64h60.3a7.73,7.73,0,0,0,6.57-3.5A8,8,0,0,0,252.38,195.48Z"/></svg><span data-i18n="atl.home.chipPair">парные</span></a>
       </nav>
 
-      <!-- W101 "Qanday kiyim kerak?" (desktop): three ways in. Templates
-           wait for LOOM-391, so that card says "Tez orada" and links nowhere. -->
+      <!-- W101 "Qanday kiyim kerak?" (desktop): three ways in. -->
       <section class="hm-sec atl-only-d" aria-labelledby="hm-paths-h">
         <h2 id="hm-paths-h" data-i18n="atl.home.paths">Какая вещь вам нужна?</h2>
         <div class="hm-paths">
           <a class="hm-path" href="configurator.html" style="--pb:#e9ecef"><img src="images/catalog/blank-tee.webp" alt="" loading="lazy" decoding="async" style="right:-30px;bottom:-56px;width:230px;transform:rotate(-7deg)"><b data-i18n="atl.home.path1">Чистая вещь — нарисую сам</b><span class="hm-path-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
-          <div class="hm-path" aria-disabled="true" style="--pb:#f1e6e2"><img src="images/catalog/pair-tees.webp" alt="" loading="lazy" decoding="async" style="right:-40px;bottom:-30px;width:300px"><b data-i18n="atl.home.path2">Шаблон, который можно изменить</b><span class="hm-path-soon" data-i18n="atl.cat.soon">Скоро</span></div>
+          <a class="hm-path" href="configurator.html?slug=tshirt-regular&amp;tpl" style="--pb:#f1e6e2"><img src="images/catalog/pair-tees.webp" alt="" loading="lazy" decoding="async" style="right:-40px;bottom:-30px;width:300px"><b data-i18n="atl.home.path2">Шаблон, который можно изменить</b><span class="hm-path-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
           <a class="hm-path" href="market.html" style="--pb:#e4e7ea"><img src="images/home/hero-khabib-tee-v1.webp" alt="" loading="lazy" decoding="async" style="right:-36px;bottom:-56px;width:250px;transform:rotate(6deg)"><b data-i18n="atl.home.path3">Готовый дизайн</b><span class="hm-path-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
+        </div>
+      </section>
+
+      <!-- W101 "Tahrirlanadigan shablonlar" (LOOM-406): the ready templates of
+           configurator.js (TPLS), each opens its own. assets/home.js refreshes
+           the price; tools/check-static-prices.mjs checks data-from. -->
+      <section class="hm-sec hm-tpl" aria-labelledby="hm-tpl-h">
+        <div class="hm-sec-h"><h2 id="hm-tpl-h" data-i18n="atl.cat.tpl">Шаблоны, которые можно изменить</h2><a class="hm-all atl-only-d" href="configurator.html?slug=tshirt-regular&amp;tpl"><span data-i18n="atl.cat.tplAll">Все шаблоны</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></div>
+        <div class="atl-hscroll atl-pgrid-r" id="home-tpl">
+          <a class="atl-pc" href="configurator.html?slug=tshirt-regular&amp;tpl=only-you"><span class="atl-cv atl-gtile"><img src="images/templates/only-you-v1.webp" width="640" height="640" alt="" loading="lazy" decoding="async"></span><span class="atl-pc-nm">Only You</span><span class="atl-pc-pr" data-slug="tshirt-regular" data-from="220000">от 220&nbsp;000 сум</span></a>
+          <a class="atl-pc" href="configurator.html?slug=tshirt-regular&amp;tpl=girlfriend"><span class="atl-cv atl-gtile"><img src="images/templates/girlfriend-v1.webp" width="640" height="640" alt="" loading="lazy" decoding="async"></span><span class="atl-pc-nm">Girlfriend</span><span class="atl-pc-pr" data-slug="tshirt-regular" data-from="220000">от 220&nbsp;000 сум</span></a>
+          <a class="atl-pc" href="configurator.html?slug=tshirt-regular&amp;tpl=wifey"><span class="atl-cv atl-gtile"><img src="images/templates/wifey-v1.webp" width="640" height="640" alt="" loading="lazy" decoding="async"></span><span class="atl-pc-nm">I ♥ my Wifey</span><span class="atl-pc-pr" data-slug="tshirt-regular" data-from="220000">от 220&nbsp;000 сум</span></a>
+          <a class="atl-pc" href="configurator.html?slug=tshirt-regular&amp;tpl=super-hot"><span class="atl-cv atl-gtile"><img src="images/templates/super-hot-v1.webp" width="640" height="640" alt="" loading="lazy" decoding="async"></span><span class="atl-pc-nm">Super Hot Girlfriend</span><span class="atl-pc-pr" data-slug="tshirt-regular" data-from="220000">от 220&nbsp;000 сум</span></a>
         </div>
       </section>
 
@@ -490,7 +505,7 @@
   </div>
 
   <script src="assets/config.js?v=11"></script>
-  <script src="assets/i18n.js?v=87"></script>
+  <script src="assets/i18n.js?v=88"></script>
   <script src="assets/auth.js?v=7"></script>
   <script src="assets/sheet-drag.js?v=1"></script>
   <script src="assets/tma.js?v=7"></script>
@@ -498,7 +513,7 @@
   <script src="assets/toast.js?v=2"></script>
   <script src="assets/fav.js?v=3"></script>
   <script src="assets/cart.js?v=18"></script>
-  <script src="assets/home.js?v=12"></script>
+  <script src="assets/home.js?v=13"></script>
   <script src="assets/track.js?v=6"></script>
   <script src="assets/analytics.js?v=5"></script>
 </body>
