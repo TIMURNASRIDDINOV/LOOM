@@ -45,7 +45,6 @@
     .ct-tiles-o { grid-auto-rows: 118px; }
     .ct-tile { position: relative; grid-column: span 2; min-width: 0; border-radius: 20px; background: var(--tb, #f4f5f7); color: #14171a; padding: 10px; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; text-decoration: none; }
     .ct-w { grid-column: span 4; }
-    .ct-h { grid-column: span 3; }
     .ct-tile-img { position: absolute; left: 6px; bottom: 4px; width: calc(100% - 12px); height: calc(100% - 66px); object-fit: contain; object-position: right bottom; mix-blend-mode: multiply; }
     .ct-tiles-o .ct-tile-img { height: calc(100% - 44px); }
     .ct-w .ct-tile-img, .ct-tiles-o .ct-w .ct-tile-img { left: 52%; width: 46%; height: calc(100% - 12px); }
@@ -136,9 +135,10 @@
       .ct-coll-t { position: relative; height: 240px; border-radius: 14px; background: #f3d6d2; color: #14171a; overflow: hidden; text-decoration: none; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 32px; }
       .ct-coll-t img { position: absolute; right: 0; top: 0; width: 58%; height: 100%; object-fit: cover; -webkit-mask-image: linear-gradient(to right, transparent 0, #000 26%); mask-image: linear-gradient(to right, transparent 0, #000 26%); }
       .ct-coll-t b { position: relative; max-width: 44%; font: 800 30px/1.05 var(--f); font-stretch: 112%; }
+      .ct-coll-s { position: relative; font: 600 15px var(--f); }
       .ct-coll-cta { position: relative; margin-top: auto; height: 44px; padding: 0 18px; border-radius: 8px; background: #14171a; color: #fff; display: inline-flex; align-items: center; font: 700 15px var(--f); }
-      .ct-coll-dk { background: #17181f; color: #fff; }
-      .ct-coll-dk .ct-coll-cta { background: #fff; color: #14171a; }
+      .ct-coll-pr { background: #e9ecef; }
+      .ct-coll-pr img { object-fit: contain; padding: 14px 20px 14px 0; -webkit-mask-image: none; mask-image: none; }
       .ct-band { position: relative; min-height: 112px; border-radius: 14px; background: var(--cta); color: #fff; overflow: hidden; padding: 24px 36px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; }
       .ct-band img { position: absolute; right: 0; top: 0; width: 46%; height: 100%; object-fit: cover; object-position: 66% 40%; -webkit-mask-image: linear-gradient(to right, transparent 0, #000 30%); mask-image: linear-gradient(to right, transparent 0, #000 30%); }
       .ct-band h2 { position: relative; font: 800 30px/1.05 var(--f); font-stretch: 112%; }
@@ -224,12 +224,11 @@
         <h2 class="ct-h2" id="ct-o-h" data-i18n="atl.cat.own">Свой дизайн</h2>
         <div class="ct-tiles ct-tiles-o">
           <a class="ct-tile ct-w" href="configurator.html" style="--tb:#ffe3df"><img class="ct-tile-img" src="images/catalog/blank-tee.webp" alt="" loading="lazy" decoding="async"><b class="ct-tile-t" data-i18n="atl.cat.ownCfg">Конструктор: дизайн на чистой вещи</b></a>
-          <!-- TODO(redesign templates PR): the templates page; designer prints in the market until then. -->
-          <a class="ct-tile" href="market.html" style="--tb:#e8f1ff"><img class="ct-tile-img" src="images/home/hero-khabib-tee-v1.webp" alt="" loading="lazy" decoding="async"><b class="ct-tile-t" data-i18n="atl.cat.ownTpl">Готовые дизайны</b></a>
-          <!-- TODO(redesign templates PR): couple templates; the configurator until then. -->
-          <a class="ct-tile ct-h" href="configurator.html" style="--tb:#fff1ef"><img class="ct-tile-img" src="images/catalog/pair-tees.webp" alt="" loading="lazy" decoding="async"><b class="ct-tile-t" data-i18n="atl.cat.ownPair">Парный комплект</b></a>
+          <a class="ct-tile" href="configurator.html?slug=tshirt-regular&amp;tpl" style="--tb:#e8f1ff"><img class="ct-tile-img" src="images/templates/only-you-v1.webp" alt="" loading="lazy" decoding="async"><b class="ct-tile-t" data-i18n="tpl.pickTitle">Готовые шаблоны</b></a>
+          <a class="ct-tile" href="configurator.html?slug=tshirt-regular&amp;tpl&amp;pair=1" style="--tb:#fff1ef"><img class="ct-tile-img" src="images/catalog/pair-tees.webp" alt="" loading="lazy" decoding="async"><b class="ct-tile-t" data-i18n="atl.cat.ownPair">Парный комплект</b></a>
+          <a class="ct-tile" href="market.html" style="--tb:#f3eee8"><img class="ct-tile-img" src="images/home/hero-khabib-tee-v1.webp" alt="" loading="lazy" decoding="async"><b class="ct-tile-t" data-i18n="atl.cat.ready">Готовые дизайны</b></a>
           <!-- My designs = order mockups on the profile (LOOM-384); a saved-designs page needs a backend table. -->
-          <a class="ct-tile ct-h" href="account.html#designs" style="--tb:#eef6ef"><img class="ct-tile-img" src="images/catalog/my-designs.webp" alt="" loading="lazy" decoding="async"><b class="ct-tile-t" data-i18n="atl.cat.ownMine">Мои дизайны</b></a>
+          <a class="ct-tile" href="account.html#designs" style="--tb:#eef6ef"><img class="ct-tile-img" src="images/catalog/my-designs.webp" alt="" loading="lazy" decoding="async"><b class="ct-tile-t" data-i18n="atl.cat.ownMine">Мои дизайны</b></a>
         </div>
       </section>
 
@@ -256,9 +255,8 @@
       <section class="ct-row" aria-labelledby="ct-c-h">
         <h2 class="ct-h2" id="ct-c-h" data-i18n="atl.cat.coll">Пары и подарки</h2>
         <div class="ct-coll">
-          <!-- TODO(redesign templates PR): couple and gift templates; the configurator until then. -->
-          <a class="ct-coll-t ct-coll-dk" href="configurator.html"><img src="images/home/pair-hoodies.webp" width="900" height="506" alt="" loading="lazy" decoding="async"><b data-i18n="atl.home.pairs">Парные комплекты</b><span class="ct-coll-cta" data-i18n="atl.cat.collPairCta">Создать пару</span></a>
-          <a class="ct-coll-t" href="configurator.html"><img src="images/home/season-newyear.webp" width="1200" height="675" alt="" loading="lazy" decoding="async"><b data-i18n="atl.cat.collGift">Подарок со своим дизайном</b><span class="ct-coll-cta" data-i18n="atl.cat.collGiftCta">Создать подарок</span></a>
+          <a class="ct-coll-t ct-coll-pr" href="configurator.html?slug=tshirt-regular&amp;tpl&amp;pair=1"><img src="images/catalog/pair-tees.webp" width="700" height="479" alt="" loading="lazy" decoding="async"><b data-i18n="atl.home.pairs">Парные комплекты</b><span class="ct-coll-s" data-i18n="tpl.pairSub">2 футболки, один заказ</span><span class="ct-coll-cta" data-i18n="atl.cat.collPairCta">Создать пару</span></a>
+          <a class="ct-coll-t" href="configurator.html?slug=tshirt-regular&amp;tpl"><img src="images/home/season-newyear.webp" width="1200" height="675" alt="" loading="lazy" decoding="async"><b data-i18n="atl.cat.collGift">Подарок со своим дизайном</b><span class="ct-coll-cta" data-i18n="atl.cat.collGiftCta">Создать подарок</span></a>
         </div>
       </section>
       <section class="ct-band" aria-labelledby="ct-b-h">
@@ -292,7 +290,7 @@
   </footer>
 
   <script src="assets/config.js?v=11"></script>
-  <script src="assets/i18n.js?v=87"></script>
+  <script src="assets/i18n.js?v=88"></script>
   <script src="assets/auth.js?v=7"></script>
   <script src="assets/sheet-drag.js?v=1"></script>
   <script src="assets/tma.js?v=7"></script>
@@ -302,6 +300,6 @@
   <script src="assets/cart.js?v=18"></script>
   <script defer src="assets/track.js?v=6"></script>
   <script defer src="assets/analytics.js?v=5"></script>
-  <script src="products-catalog.js?v=21"></script>
+  <script src="products-catalog.js?v=22"></script>
 </body>
 </html>

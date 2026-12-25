@@ -6940,7 +6940,7 @@ function _tplFirstField() { return _tpl && (TPLS[_tpl.id].tx.nm ? "nm" : Object.
 
 // ── The picker (L405 / W106) ──
 function tplPickOpen(pair) {
-  if (_blankOnly) return;
+  if (_blankOnly || productUnavailable) return;
   if (!_tplIsTee()) { location.href = "configurator.html?slug=tshirt-regular&tpl" + (pair ? "&pair=1" : ""); return; }
   tplBuild();
   _tplLoadFonts();
@@ -6972,7 +6972,8 @@ function tplPickClose() {
   // Opened from the page link (?tpl) with nothing chosen: the configurator stays as it was.
   try { const u = new URL(location.href); u.searchParams.delete("tpl"); u.searchParams.delete("pair"); history.replaceState(null, "", u.toString()); } catch (e) { /* cosmetic */ }
 }
-function _tplIsTee() { return !!currentProduct && /^tshirt/.test(currentProduct.slug || ""); }
+/** No product (GET /api/products/<slug> failed or timed out): the page's own ?slug= says it, or ?tpl would reload forever. */
+function _tplIsTee() { return /^tshirt/.test((currentProduct ? currentProduct.slug : new URLSearchParams(location.search).get("slug")) || ""); }
 
 /** A template chosen: on the phone the flow starts at Rang va o'lcham, on desktop the editor opens. */
 function tplStart(id, pair) {
@@ -7517,6 +7518,7 @@ function tplFromUrl() {
   const q = new URLSearchParams(location.search);
   if (!q.has("tpl") || q.has("item")) return;
   const id = q.get("tpl"), pair = q.get("pair") === "1";
+  if (productUnavailable) return; // the tee is off sale: the page says so
   if (TPLS[id] && _tplIsTee()) tplStart(id, pair);
   else tplPickOpen(pair);
 }
