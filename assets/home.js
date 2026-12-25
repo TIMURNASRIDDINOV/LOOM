@@ -331,7 +331,7 @@
     });
     function work(a) {
       /* a print on the oversize tee: garment price + the designer's markup */
-      return { href: 'configurator.html?slug=tshirt-regular', art: a.id, img: a.image_url, name: a.title, price: tee ? Number(tee.price) + Number(a.markup || 0) : 0, fav: ['artwork', a.id] };
+      return { href: 'configurator.html?slug=tshirt-regular', art: a.id, img: a.thumb_url || a.image_url, name: a.title, price: tee ? Number(tee.price) + Number(a.markup || 0) : 0, fav: ['artwork', a.id] };
     }
     var top = pinned.map(work);
     pool = pool.concat(works.map(work));

@@ -17,6 +17,7 @@ import {
   isOwnUpload,
   isArtworkKey,
 } from '../db/queries'
+import { artworkThumbUrl } from '../lib/r2'
 import type { BaseEnv, UserEnv } from '../types'
 
 // The designer marketplace: opting in, uploading artwork, and the public list
@@ -61,6 +62,7 @@ function publicArtwork(
     width: a.width,
     height: a.height,
     image_url: artworkUrl(requestUrl, a.image_key),
+    thumb_url: artworkThumbUrl(requestUrl, a.image_key),
     // The R2 key travels with the artwork so a buyer's order can reference the
     // exact file the print shop must fetch (design_json image `key`).
     image_key: a.image_key,
@@ -196,6 +198,7 @@ me.get('/artworks', async (c) => {
       status: a.status,
       reject_note: a.reject_note,
       image_url: artworkUrl(c.req.url, a.image_key),
+      thumb_url: artworkThumbUrl(c.req.url, a.image_key),
       image_key: a.image_key,
       sold: sold[a.id] ?? 0,
       created_at: a.created_at,

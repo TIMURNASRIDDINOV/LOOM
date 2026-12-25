@@ -27,7 +27,7 @@ All request/response bodies are `application/json` unless noted. Admin endpoints
 
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | `/api/me/favourites` | `{ items[] }` newest first, at most 200. A product item: `{ type: 'product', id, slug, name_ru, name_uz, name_en, price, thumbnail_url, created_at }`; an artwork item: `{ type: 'artwork', id, title, markup, image_url, image_key, created_at }`. Off-sale products and unapproved artworks are left out. |
+| GET | `/api/me/favourites` | `{ items[] }` newest first, at most 200. A product item: `{ type: 'product', id, slug, name_ru, name_uz, name_en, price, thumbnail_url, created_at }`; an artwork item: `{ type: 'artwork', id, title, markup, image_url, thumb_url, image_key, created_at }`. Off-sale products and unapproved artworks are left out. |
 | PUT | `/api/me/favourites/:type/:id` | Save; `:type` is `product` or `artwork`. Saving twice is a no-op. `400 invalid_item` bad type or id, `404 invalid_item` no such active product / approved artwork, `409 favourites_full` at 200, `429` over 60 writes a minute. |
 | DELETE | `/api/me/favourites/:type/:id` | Remove; removing twice is a no-op. |
 
@@ -48,6 +48,7 @@ All three need a signed-in account (Bearer or `user_token` cookie): `401` signed
 |--------|------|-------------|
 | GET | `/api/files/models/:key` | Serve GLB/thumbnail (public, immutable cache, `Access-Control-Allow-Origin: *`) |
 | GET | `/api/files/artwork/:key` | Serve designer artwork from `loom-uploads` (public, immutable, CORS `*`). Only keys that belong to an artwork row. |
+| GET | `/api/files/thumb/v1/:key` | Small WebP (at most 400 x 534) of a designer artwork, for cards. `:key` is the artwork's key. Made on the first request, then kept in `loom-uploads` under `thumbs/v1/`. Redirects to the original when it cannot be made. |
 | GET | `/api/files/instagram/:name` | Serve an Instagram post image (`instagram/<uuid>.jpg` in `loom-uploads`; public, immutable). Meta fetches it from this URL at publish time. |
 | GET | `/api/files/avatars/:key` | Serve a user avatar (public, 24 h cache) |
 | POST | `/api/files/track` | Funnel analytics event (`session_id`, `page`, `event`, device fields). Allow-listed events only. |
@@ -56,7 +57,7 @@ All three need a signed-in account (Bearer or `user_token` cookie): `401` signed
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| GET | `/api/artworks` | — | Approved artwork, newest first. Each item carries `image_url`, `image_key` (R2 key for the print shop), `author`, `markup`, `sold`. |
+| GET | `/api/artworks` | — | Approved artwork, newest first. Each item carries `image_url` (original), `thumb_url` (small WebP for cards), `image_key` (R2 key for the print shop), `author`, `markup`, `sold`. |
 | GET | `/api/designers/:handle` | — | A designer's public page: `handle`, `name`, `bio`, `avatar_url`, `since`, `works[]`, `units_sold`. |
 | POST | `/api/designer/apply` | Bearer | `{ handle, bio? }` — opt in as a designer (also edits handle/bio). |
 | GET | `/api/designer/artworks` | Bearer | The designer's own works in every moderation state, with `sold` counts. |

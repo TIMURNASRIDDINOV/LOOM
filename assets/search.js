@@ -94,7 +94,7 @@
     /* a designer print opens on the tee in the configurator, as in the catalogue */
     return list.concat(arts.map(function (a) {
       return {
-        a: a, name: a.title, by: a.author, img: a.image_url,
+        a: a, name: a.title, by: a.author, img: a.thumb_url || a.image_url,
         href: tee ? 'configurator.html?slug=' + encodeURIComponent(tee.slug) : 'market.html',
         price: tee ? Number(tee.price) + Number(a.markup || 0) : 0,
         hay: norm([a.title, a.tags, a.author].join(' '))
