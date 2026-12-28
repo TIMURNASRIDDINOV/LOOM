@@ -185,7 +185,7 @@
     } else {
       name = it.title;
       href = 'configurator.html?slug=tshirt-regular';
-      img = it.image_url;
+      img = it.thumb_url || it.image_url;
       pr = it.markup ? '+ ' + money(it.markup) : '';
       art = ' data-fav-art="' + esc(it.id) + '"';
     }

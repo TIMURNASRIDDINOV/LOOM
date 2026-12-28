@@ -31,6 +31,43 @@ files.get('/artwork/:key{.+}', async (c) => {
   return serveObject(object, key, 'public, max-age=31536000, immutable')
 })
 
+// ─── GET /api/files/thumb/:key  (public, long-cached) ────────────────────────
+// Small WebP of a designer artwork for cards; `key` is the artwork's own key.
+// Made once from the original and kept in the bucket under thumbs/, so Images
+// runs once per artwork. The original is never changed: the configurator,
+// orders and print files keep using /api/files/artwork/. A new size or quality
+// needs a new folder here and in artworkThumbUrl (lib/r2.ts), because browsers
+// keep these URLs for a year.
+
+files.get('/thumb/v1/:key{.+}', async (c) => {
+  const key = c.req.param('key')
+  if (!(await isArtworkKey(c.env.DB, key, true))) return c.json({ error: 'Not found' }, 404)
+  const thumbKey = `thumbs/v1/${key}.webp`
+  const cache = 'public, max-age=31536000, immutable'
+  const saved = await c.env.LOOM_UPLOADS.get(thumbKey)
+  if (saved) return serveObject(saved, thumbKey, cache)
+
+  const original = await c.env.LOOM_UPLOADS.get(key)
+  if (!original) return c.json({ error: 'Not found' }, 404)
+  try {
+    const result = await c.env.IMAGES
+      .input(original.body)
+      .transform({ width: 400, height: 534, fit: 'scale-down' })
+      .output({ format: 'image/webp', quality: 75 })
+    const bytes = await result.response().arrayBuffer()
+    await c.env.LOOM_UPLOADS.put(thumbKey, bytes, { httpMetadata: { contentType: 'image/webp' } })
+    const made = await c.env.LOOM_UPLOADS.get(thumbKey)
+    if (!made) throw new Error('thumbnail was not stored')
+    return serveObject(made, thumbKey, cache)
+  } catch (err) {
+    // Images is down, over quota or not bound (staging): the card still gets
+    // its print, and nothing caches the detour.
+    console.error(`[files/thumb] ${key}:`, err instanceof Error ? err.message : String(err))
+    c.header('cache-control', 'no-store')
+    return c.redirect(`/api/files/artwork/${key}`, 302)
+  }
+})
+
 // ─── GET /api/files/instagram/:name  (public, long-cached) ───────────────────
 // Images uploaded for Instagram posts (LOOM-269). Meta fetches them from this
 // URL at publish time, so they are public by design; keys are random UUIDs

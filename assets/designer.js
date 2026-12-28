@@ -150,7 +150,7 @@
           ? '<p class="dz-work-note">' + esc(a.reject_note) + '</p>'
           : ''
         return '<div class="dz-work">' +
-          '<img class="dz-work-thumb" src="' + esc(a.image_url) + '" alt="" loading="lazy" />' +
+          '<img class="dz-work-thumb" src="' + esc(a.thumb_url || a.image_url) + '" alt="" loading="lazy" />' +
           '<div class="dz-work-body">' +
             '<p class="dz-work-title">' + esc(a.title) + ' ' + badge(a.status) + '</p>' +
             '<p class="dz-work-meta">' +

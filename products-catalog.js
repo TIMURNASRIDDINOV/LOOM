@@ -105,7 +105,7 @@
     var cs = colors(p), L = lang();
     var thumbs = ty.k === 'tee' && works.length
       ? '<span class="ct-thumbs" aria-hidden="true">' + works.slice(0, 3).map(function (a) {
-        return '<span>' + teeArt(a.image_url) + '</span>';
+        return '<span>' + teeArt(a.thumb_url || a.image_url) + '</span>';
       }).join('') + '</span>' : '';
     return '<a class="' + cls + '" href="' + CAT + '?type=' + ty.k + '" style="--tb:' + ty.bg + '">' + head +
       '<span class="ct-tile-pr">' + esc(from(p.price)) + '</span>' +
@@ -135,7 +135,7 @@
   /* a designer print on garment p: garment price + the designer's markup */
   function workCard(a, p) {
     return fw('<a class="atl-pc" href="configurator.html?slug=' + encodeURIComponent(p.slug) + '" data-art="' + esc(a.id) + '">' +
-      teeArt(a.image_url, p) +
+      teeArt(a.thumb_url || a.image_url, p) +
       '<span class="atl-pc-nm">' + esc(a.title) + '</span>' +
       '<span class="atl-pc-pr">' + esc(price(Number(p.price) + Number(a.markup || 0))) + '</span></a>', 'artwork', a.id, a.title);
   }
@@ -199,7 +199,7 @@
     var slug = p ? p.slug : '';
     var cfg = 'configurator.html' + (slug ? '?slug=' + encodeURIComponent(slug) : '');
     var garment = p ? artOf(p) || ty.img : ty.img;
-    var print = works[0] ? works[0].image_url : 'images/home/hero-print-suzani-v1.png';
+    var print = works[0] ? works[0].thumb_url || works[0].image_url : 'images/home/hero-print-suzani-v1.png';
     var step = function (key, fb, extra) {
       return '<li><a href="' + cfg + '"><span class="ct-step-art"><img src="' + esc(garment) + '" alt="" decoding="async">' + extra + '</span>' +
         '<span>' + esc(t(key, fb)) + '</span></a></li>';

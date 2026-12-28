@@ -13,7 +13,7 @@ export interface AiBinding {
 
 export interface ImagesTransformer {
   transform(t: Record<string, unknown>): ImagesTransformer
-  output(o: { format: string }): Promise<{ response(): Response }>
+  output(o: { format: string; quality?: number }): Promise<{ response(): Response }>
 }
 
 export interface LoomImagesBinding {
