@@ -163,7 +163,7 @@
      that will serve this list from the API. One entry per holiday:
      month (0-based), day, i18n key part, background, text colour,
      photo, photo x-position, CTA (create = configurator, pair/gift =
-     templates). */
+     the configurator's ready templates, for a couple or one tee). */
   var SEASONS = [
     { m: 0, d: 1, k: 'ny', bg: '#25463b', fg: '#ffffff', img: 'images/home/season-newyear.webp', x: '55%', cta: 'create' },
     { m: 0, d: 14, k: 'jan14', bg: '#284361', fg: '#ffffff', img: 'images/home/season-jan14.webp', x: '70%', cta: 'create' },
@@ -211,8 +211,7 @@
     setKey($('hm-ban-name'), pre + 'name', '');
     setKey($('hm-ban-date'), pre + 'date', '');
     setKey($('hm-ban-cta'), h.cta === 'create' ? 'atl.nav.create' : 'atl.home.sea.cta' + (h.cta === 'pair' ? 'Pair' : 'Gift'), '');
-    /* TODO(redesign templates PR): pair/gift go to the templates page once it exists. */
-    a.href = h.cta === 'create' ? 'configurator.html' : 'catalog.html';
+    a.href = h.cta === 'create' ? 'configurator.html' : 'configurator.html?slug=tshirt-regular&tpl' + (h.cta === 'pair' ? '&pair=1' : '');
 
     function tick() {
       var l = Math.max(0, s.at - Date.now());
@@ -378,6 +377,16 @@
     if (list.length) box.innerHTML = list.map(blankCard).join('');
   }
   window.addEventListener('loom:langchange', renderBlanks);
+  /* the ready templates are static cards in index.html, printed on the tee: its live price */
+  function renderTplPrice() {
+    if (!garments) return;
+    var tee = garments.filter(function (p) { return p.slug === 'tshirt-regular'; })[0];
+    if (!tee) { $('home-tpl').parentNode.hidden = true; return; } /* tee off sale */
+    [].forEach.call(document.querySelectorAll('#home-tpl .atl-pc-pr'), function (el) {
+      el.textContent = t('atl.land.from', '{price}').replace('{price}', money(tee.price));
+    });
+  }
+  window.addEventListener('loom:langchange', renderTplPrice);
 
   function loadRec() {
     var base = api();
@@ -395,6 +404,7 @@
       works = all.filter(function (a) { return pinned.indexOf(a) === -1; }).slice(0, 12);
       renderRec();
       renderBlanks();
+      renderTplPrice();
     }).catch(function () { /* the static cards from index.html stay */ });
   }
   window.addEventListener('loom:langchange', renderRec);

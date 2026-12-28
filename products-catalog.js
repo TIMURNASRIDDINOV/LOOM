@@ -7,7 +7,7 @@
                            gifts, the create band and delivery/payment.
    catalog.html?type=tee   one garment: section tabs (desktop, W102),
                            the create card (3 ways into the
-                           configurator), editable templates (none yet),
+                           configurator), editable templates (tee only),
                            ready designer prints on that garment, the
                            blank garment (Dizayn qo‘shish / Dizaynsiz
                            olish) and the garments coming soon.
@@ -140,6 +140,19 @@
       '<span class="atl-pc-pr">' + esc(price(Number(p.price) + Number(a.markup || 0))) + '</span></a>', 'artwork', a.id, a.title);
   }
 
+  /* The configurator's ready templates (configurator.js TPLS), printed on the
+     back of the tee: template mode works on the tee only (_tplIsTee), so other
+     garments have no such section. Pictures: tplDraw on the configurator's own
+     2D tee. The same cards are static in index.html. */
+  var TPL = 'configurator.html?slug=tshirt-regular&amp;tpl';
+  var TPLS = [['only-you', 'Only You'], ['girlfriend', 'Girlfriend'], ['wifey', 'I ♥ my Wifey'], ['super-hot', 'Super Hot Girlfriend']];
+  function tplCard(x, p) {
+    return '<a class="atl-pc" href="' + TPL + '=' + x[0] + '"><span class="atl-cv atl-gtile" style="padding:4%">' +
+      '<img src="images/templates/' + x[0] + '-v1.webp" width="640" height="640" alt="" loading="lazy" decoding="async"></span>' +
+      '<span class="atl-pc-nm">' + esc(x[1]) + '</span>' +
+      (p ? '<span class="atl-pc-pr">' + esc(price(p.price)) + '</span>' : '') + '</a>';
+  }
+
   /* blank garment card (shared .atl-blank in assets/atelye.css): colours
      and sizes come from the API, nothing else is claimed */
   function blankCard(p) {
@@ -182,8 +195,9 @@
     /* off-sale garments (polo, cap, joggers, zip hoodie): no notify button, there is no backend for it */
     var soonList = products ? TYPES.filter(function (x) { return !liveOf(x.k); }) : [];
     var hasWorks = !!(p && works.length);
-    /* section tabs (W102); Shablonlar waits for LOOM-391 */
-    var tabs = [['#ct-type', 'atl.cat.all', 'Hammasi'], hasWorks && ['#ct-rd', 'atl.cat.ready', 'Tayyor dizaynlar'],
+    /* section tabs (W102) */
+    var hasTpl = ty.k === 'tee';
+    var tabs = [['#ct-type', 'atl.cat.all', 'Hammasi'], hasTpl && ['#ct-tp', 'atl.cat.tplTab', 'Shablonlar'], hasWorks && ['#ct-rd', 'atl.cat.ready', 'Tayyor dizaynlar'],
       p && ['#ct-bl', 'atl.cat.optBlank', 'Bo‘sh kiyim'], soonList.length && ['#ct-soon', 'atl.cat.soon', 'Tez orada']].filter(Boolean);
     if (p) {
       head += '<nav class="ct-tabs atl-only-d" aria-label="' + esc(t('atl.cat.tabsAria', 'Sahifa bo‘limlari')) + '">' + tabs.map(function (x, i) {
@@ -214,9 +228,12 @@
           step('atl.cat.optImg', 'Rasm qo‘ying', '<span class="ct-step-pr ct-step-up"><img src="' + esc(print) + '" alt=""></span>') +
           step('atl.cat.optReady', 'Tayyor', '<span class="ct-step-pr"><img src="' + esc(print) + '" alt=""></span>') +
         '</ol>' +
-      '</section>' +
-      '<section class="ct-sec" aria-labelledby="ct-tp"><h2 class="ct-h2" id="ct-tp">' + esc(t('atl.cat.tpl', 'Tahrirlanadigan shablonlar')) + '</h2>' +
-        '<p class="ct-empty">' + esc(t('atl.cat.tplSoon', 'Shablonlar tez orada')) + '</p></section>';
+      '</section>';
+    if (hasTpl) {
+      html += '<section class="ct-sec" aria-labelledby="ct-tp"><div class="ct-row-h"><h2 class="ct-h2" id="ct-tp">' + esc(t('atl.cat.tpl', 'Tahrirlanadigan shablonlar')) + '</h2>' +
+        '<a class="ct-all" href="' + TPL + '"><span>' + esc(t('atl.cat.tplAll', 'Barcha shablonlar')) + '</span>' + ARROW + '</a></div>' +
+        '<div class="atl-pgrid atl-pgrid-r ct-grid4">' + TPLS.map(function (x) { return tplCard(x, p); }).join('') + '</div></section>';
+    }
     if (hasWorks) {
       html += '<section class="ct-sec" id="ct-rd" aria-labelledby="ct-rd-h"><div class="ct-row-h"><h2 class="ct-h2" id="ct-rd-h">' + esc(t('atl.cat.ready', 'Tayyor dizaynlar')) + '</h2>' +
         '<a class="ct-all" href="market.html"><span>' + esc(t('atl.cat.readyAll', 'Barcha dizaynlar')) + '</span>' + ARROW + '</a></div>' +
