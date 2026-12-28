@@ -59,6 +59,12 @@ export function generateLogoKey(ext: string): string {
   return `logos/${crypto.randomUUID()}.${ext}`
 }
 
+/** Small card image of a designer artwork (GET /api/files/thumb/v1/:key). */
+export function artworkThumbUrl(requestUrl: string, key: string): string {
+  const { protocol, host } = new URL(requestUrl)
+  return `${protocol}//${host}/api/files/thumb/v1/${key}`
+}
+
 const TYPE_BY_EXT: Record<string, string> = {
   png: 'image/png',
   jpg: 'image/jpeg',

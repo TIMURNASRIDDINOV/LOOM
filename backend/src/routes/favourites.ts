@@ -3,6 +3,7 @@ import { requireAuth } from '../middleware/requireAuth'
 import { getUserById } from '../db/queries'
 import { isGuest } from './guest-auth'
 import { isRateLimited, TOO_MANY } from '../lib/rateLimit'
+import { artworkThumbUrl } from '../lib/r2'
 import type { UserEnv } from '../types'
 
 // Favourites on the account (LOOM-388, migration 0034).
@@ -70,7 +71,8 @@ router.get('/', async (c) => {
         ? { type: 'product', id: r.item_id, slug: r.slug, name_ru: r.name_ru, name_uz: r.name_uz, name_en: r.name_en,
             price: r.price, thumbnail_url: fileUrl(url, 'models', r.thumbnail_key), created_at: r.created_at }
         : { type: 'artwork', id: r.item_id, title: r.title, markup: r.markup,
-            image_url: fileUrl(url, 'artwork', r.image_key), image_key: r.image_key, created_at: r.created_at },
+            image_url: fileUrl(url, 'artwork', r.image_key),
+            thumb_url: r.image_key ? artworkThumbUrl(url, r.image_key) : null, image_key: r.image_key, created_at: r.created_at },
     ),
   })
 })
