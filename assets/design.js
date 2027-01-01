@@ -51,6 +51,12 @@
     var ny = Math.min((TOP - BOX.y) / (BOX.w * r.h / r.w) + ih / 2, 1 - ih / 2);
     return { scalePct: pct, nx: 0.5, ny: +ny.toFixed(5), iw: iw, ih: ih };
   }
+  /* Prints sold on the white tee only. A JPG has no transparency, so black
+     fabric shows its box; the listed fighters have a black signature. Fixed the
+     file? Take the id out (a JPG becomes a PNG by uploading it again). */
+  var BLACK_INK = [10, 11, 12, 13, 14, 15, 17, 18, 19];
+  function whiteOnly(a) { return /\.jpe?g$/i.test(a.image_key || '') || BLACK_INK.indexOf(a.id) >= 0; }
+
   /** design_json v2, the keys and order of configurator.js _buildDesignJson. */
   function designJson(a, dims, color, size, pa) {
     var R = rects(pa), p = place(dims.w, dims.h, R.front);
@@ -69,7 +75,7 @@
       back: { printRect: box(R.back), elements: [] }
     });
   }
-  window.LOOM_DESIGN = { rects: rects, place: place, designJson: designJson };
+  window.LOOM_DESIGN = { rects: rects, place: place, designJson: designJson, whiteOnly: whiteOnly };
 
   /* ── page ─────────────────────────────────────────────────────── */
   var $ = function (id) { return document.getElementById(id); };
@@ -106,7 +112,7 @@
   var S = { state: 'loading', a: null, p: null, list: [], dims: null, color: 0, size: '', view: 'tee', need: false, busy: false, files: {} };
 
   function colors() {
-    return ((S.p.config && S.p.config.colors) || []).filter(function (c) { return c && c.available !== false && /^#[0-9a-f]{6}$/i.test(c.hex || ''); });
+    return ((S.p.config && S.p.config.colors) || []).filter(function (c) { return c && c.available !== false && /^#[0-9a-f]{6}$/i.test(c.hex || '') && !(whiteOnly(S.a) && tint(c.hex).k > 0); });
   }
   function color() { return colors()[S.color] || { hex: '#FFFFFF' }; }
   function colorName(c) { return c['name_' + window.LOOM_I18N.getLang()] || c.name_ru || c.hex; }

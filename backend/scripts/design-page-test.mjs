@@ -44,6 +44,10 @@ for (const [w, h] of [[1275, 1500], [1707, 537], [1536, 1024], [3307, 4459], [30
   assert.ok(p.ny - p.ih / 2 > 0 && p.ny + p.ih / 2 <= 1 && p.iw <= 1, `${w}x${h} stays inside the print area`)
 }
 
+// white tee only: a JPG (its box shows on black) or a listed black signature
+for (const [id, image_key, want] of [[3, 'logos/a.jpg', true], [99, 'logos/a.JPEG', true], [15, 'logos/a.png', true], [16, 'logos/a.png', false], [28, 'logos/a.png', false]])
+  assert.equal(page.whiteOnly({ id, image_key }), want, `whiteOnly ${id}`)
+
 // ── 2. cart: the page's payload through the real Worker ─────────────────────
 const require = createRequire(join(root, 'package.json'))
 const { build } = require('esbuild')
