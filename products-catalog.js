@@ -18,7 +18,7 @@
 
    A designer print opens the configurator on that garment with the
    print placed, through the same sessionStorage hand-off as the market
-   (assets/market.js tryOn; the configurator reads loom_pending_art).
+   (the configurator reads loom_pending_art); on the tee it opens /design/<id>.
 ================================================================ */
 'use strict';
 (function () {
@@ -134,7 +134,9 @@
   }
   /* a designer print on garment p: garment price + the designer's markup */
   function workCard(a, p) {
-    return fw('<a class="atl-pc" href="configurator.html?slug=' + encodeURIComponent(p.slug) + '" data-art="' + esc(a.id) + '">' +
+    // the tee has a page per print; other garments open the configurator
+    return fw('<a class="atl-pc" ' + (p.slug === 'tshirt-regular' ? 'href="/design/' + esc(a.id) + '">'
+      : 'href="configurator.html?slug=' + encodeURIComponent(p.slug) + '" data-art="' + esc(a.id) + '">') +
       teeArt(a.thumb_url || a.image_url, p) +
       '<span class="atl-pc-nm">' + esc(a.title) + '</span>' +
       '<span class="atl-pc-pr">' + esc(price(Number(p.price) + Number(a.markup || 0))) + '</span></a>', 'artwork', a.id, a.title);
@@ -267,7 +269,7 @@
     render(); /* the create card works before the API answers */
   }
 
-  /* designer print: hand the artwork to the configurator (assets/market.js) */
+  /* designer print on a hoodie or sweatshirt: hand the artwork to the configurator */
   document.addEventListener('click', function (e) {
     var tab = e.target.closest && e.target.closest('.ct-tabs a');
     if (tab) [].forEach.call(tab.parentNode.children, function (x) { x.setAttribute('aria-current', String(x === tab)); });

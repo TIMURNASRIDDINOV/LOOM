@@ -79,7 +79,7 @@
   /* popular chips: the garments, then designer searches that have hits today */
   var POPULAR = ['Khabib', 'UFC', 'Tarantino'];
 
-  var items = null, works = [], failed = false;
+  var items = null, failed = false;
   function build(products, arts) {
     var tee = products.filter(function (p) { return p.slug === 'tshirt-regular'; })[0] || products[0];
     var list = products.map(function (p) {
@@ -90,12 +90,11 @@
         hay: norm([p.slug, p.name_ru, p.name_uz, p.name_en, ty ? ty.words : ''].join(' '))
       };
     });
-    works = arts;
-    /* a designer print opens on the tee in the configurator, as in the catalogue */
+    /* a designer print opens its own page, on the tee */
     return list.concat(arts.map(function (a) {
       return {
         a: a, name: a.title, by: a.author, img: a.thumb_url || a.image_url,
-        href: tee ? 'configurator.html?slug=' + encodeURIComponent(tee.slug) : 'market.html',
+        href: '/design/' + a.id,
         price: tee ? Number(tee.price) + Number(a.markup || 0) : 0,
         hay: norm([a.title, a.tags, a.author].join(' '))
       };
@@ -138,7 +137,7 @@
     var I = window.LOOM_I18N;
     var name = it.p ? ((I && I.productName ? I.productName(it.p) : it.p.name_ru) || it.p.slug) : it.name;
     var F = window.LOOM_FAV;
-    var h = '<a class="atl-pc" href="' + esc(it.href) + '"' + (it.a ? ' data-art="' + esc(it.a.id) + '"' : '') + '>' +
+    var h = '<a class="atl-pc" href="' + esc(it.href) + '">' +
       (it.a ? teeArt(it.img) : '<span class="atl-cv atl-gtile">' + (it.img ? '<img src="' + esc(it.img) + '" alt="" loading="lazy" decoding="async">' : '') + '</span>') +
       '<span class="atl-pc-nm">' + esc(name) + '</span>' +
       (it.by ? '<span class="sr-by">' + esc(it.by) + '</span>' : '') +
@@ -229,18 +228,7 @@
       focusInput();
       return;
     }
-    /* a result: remember the query; a designer print goes to the
-       configurator through the market's hand-off (assets/market.js) */
-    remember(query());
-    var id = el.getAttribute('data-art');
-    var w = id && works.filter(function (x) { return String(x.id) === id; })[0];
-    if (!w) return;
-    try {
-      sessionStorage.setItem('loom_pending_art', JSON.stringify({
-        id: w.id, title: w.title, image_url: w.image_url, image_key: w.image_key,
-        markup: w.markup || 0, author: w.author || null
-      }));
-    } catch (err) { /* private mode: the configurator just opens empty */ }
+    remember(query()); // a result
   });
   window.addEventListener('loom:langchange', render);
 

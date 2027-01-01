@@ -171,12 +171,11 @@
     toggle(b);
   });
 
-  /* account.html list: a garment opens its page, a print opens the
-     configurator on the tee (same hand-off as the market). */
+  /* account.html list: a garment and a print each open their own page. */
   function card(it) {
     var I = window.LOOM_I18N;
     var money = function (n) { return I && I.formatPrice ? I.formatPrice(n) : Number(n).toLocaleString('ru-RU') + ' so‘m'; };
-    var name, href, img, pr, art = '';
+    var name, href, img, pr;
     if (it.type === 'product') {
       name = (I && I.productName ? I.productName(it) : it.name_ru) || it.slug;
       href = 'product.html?slug=' + encodeURIComponent(it.slug);
@@ -184,27 +183,15 @@
       pr = money(it.price);
     } else {
       name = it.title;
-      href = 'configurator.html?slug=tshirt-regular';
+      href = '/design/' + it.id;
       img = it.thumb_url || it.image_url;
       pr = it.markup ? '+ ' + money(it.markup) : '';
-      art = ' data-fav-art="' + esc(it.id) + '"';
     }
-    return wrap('<a class="atl-pc" href="' + esc(href) + '"' + art + '>' +
+    return wrap('<a class="atl-pc" href="' + esc(href) + '">' +
       '<span class="atl-cv atl-gtile">' + (img ? '<img src="' + esc(img) + '" alt="" loading="lazy" decoding="async">' : '') + '</span>' +
       '<span class="atl-pc-nm">' + esc(name) + '</span>' +
       (pr ? '<span class="atl-pc-pr">' + esc(pr) + '</span>' : '') + '</a>', it.type, it.id, name);
   }
-  document.addEventListener('click', function (e) {
-    var a = e.target.closest && e.target.closest('[data-fav-art]');
-    var w = a && (items || []).filter(function (x) { return x.type === 'artwork' && String(x.id) === a.getAttribute('data-fav-art'); })[0];
-    if (!w) return;
-    try {
-      sessionStorage.setItem('loom_pending_art', JSON.stringify({
-        id: w.id, title: w.title, image_url: w.image_url, image_key: w.image_key, markup: w.markup || 0, author: null
-      }));
-    } catch (err) { /* private mode: the configurator just opens empty */ }
-  });
-
   function on(type, id) { return !!set[type + ':' + id]; }
 
   window.LOOM_FAV = { wrap: wrap, heart: heart, load: load, card: card, on: on };
