@@ -5,19 +5,21 @@ import type { Capability } from './lib/permissions'
 // Narrow structural types for the Workers AI + Images bindings. Declared here
 // rather than leaning on the ambient `Ai` / `ImagesBinding` globals so a bump
 // of @cloudflare/workers-types cannot break the build over surface we do not
-// use. This is exactly the subset routes/admin-ai.ts and routes/ai-cutout.ts
-// call, and it is what the live service was probed against.
+// use. This is the subset routes/admin-ai.ts, routes/ai-cutout.ts and
+// routes/files.ts call, and it is what the live service was probed against.
 export interface AiBinding {
   run(model: string, input: Record<string, unknown>): Promise<unknown>
 }
 
 export interface ImagesTransformer {
   transform(t: Record<string, unknown>): ImagesTransformer
-  output(o: { format: string; quality?: number }): Promise<{ response(): Response }>
+  draw(image: ImagesTransformer, o: { top: number; left: number }): ImagesTransformer
+  output(o: { format: string; quality?: number; background?: string }): Promise<{ response(): Response }>
 }
 
 export interface LoomImagesBinding {
   input(stream: ReadableStream): ImagesTransformer
+  info(stream: ReadableStream): Promise<{ format: string; width?: number; height?: number }>
 }
 
 export type Bindings = {

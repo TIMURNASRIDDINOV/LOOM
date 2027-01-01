@@ -68,6 +68,55 @@ files.get('/thumb/v1/:key{.+}', async (c) => {
   }
 })
 
+// ─── GET /api/files/share/v1/:key  (public, long-cached) ─────────────────────
+// Link-preview picture of /design/<id> (functions/design/[id].js): the print on
+// the white tee, an opaque 1200 x 1200 JPEG. The artwork itself is black ink on
+// transparency, which messengers show as a black square. Approved artworks
+// only. Made once, kept under share/v1/; a new look needs a new folder here and
+// in the Function.
+
+const SHARE_TEE = 'https://loomdesign.uz/images/home/hero-tee-v1.webp' // 1200 x 1200
+const SHARE_FALLBACK = 'https://loomdesign.uz/images/og-image.jpg'
+
+files.get('/share/v1/:key{.+}', async (c) => {
+  const key = c.req.param('key')
+  if (!(await isArtworkKey(c.env.DB, key))) return c.json({ error: 'Not found' }, 404)
+  const shareKey = `share/v1/${key}.jpg`
+  const cache = 'public, max-age=31536000, immutable'
+  const saved = await c.env.LOOM_UPLOADS.get(shareKey)
+  if (saved) return serveObject(saved, shareKey, cache)
+
+  const original = await c.env.LOOM_UPLOADS.get(key)
+  if (!original) return c.json({ error: 'Not found' }, 404)
+  try {
+    const art = await original.arrayBuffer()
+    const stream = () => new Response(art).body as ReadableStream
+    const { width, height } = await c.env.IMAGES.info(stream())
+    if (!width || !height) throw new Error('artwork has no size')
+    const tee = await fetch(SHARE_TEE, { signal: AbortSignal.timeout(5000) })
+    if (!tee.ok || !tee.body) throw new Error(`tee picture: HTTP ${tee.status}`)
+    // Same place as on the page (assets/design.js BOX, TOP, place): 28 of the
+    // 30 x 40 cm print area, which is 39% of the picture wide and centred at
+    // 50.3%; the print starts 18.5% down.
+    const f = Math.min((1200 * 0.39 * 28) / 30 / width, (1200 * 0.52 * 28) / 30 / height)
+    const w = Math.round(width * f)
+    const h = Math.round(height * f)
+    const result = await c.env.IMAGES
+      .input(tee.body)
+      .draw(c.env.IMAGES.input(stream()).transform({ width: w, height: h }), { top: 222, left: Math.round(1200 * 0.503 - w / 2) })
+      .output({ format: 'image/jpeg', quality: 85, background: '#F2F0EB' })
+    const bytes = await result.response().arrayBuffer()
+    await c.env.LOOM_UPLOADS.put(shareKey, bytes, { httpMetadata: { contentType: 'image/jpeg' } })
+    const made = await c.env.LOOM_UPLOADS.get(shareKey)
+    if (!made) throw new Error('share picture was not stored')
+    return serveObject(made, shareKey, cache)
+  } catch (err) {
+    console.error(`[files/share] ${key}:`, err instanceof Error ? err.message : String(err))
+    c.header('cache-control', 'no-store')
+    return c.redirect(SHARE_FALLBACK, 302)
+  }
+})
+
 // ─── GET /api/files/instagram/:name  (public, long-cached) ───────────────────
 // Images uploaded for Instagram posts (LOOM-269). Meta fetches them from this
 // URL at publish time, so they are public by design; keys are random UUIDs

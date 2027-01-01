@@ -7,15 +7,10 @@
      designers.html → GET /api/designers (the directory)
      designer.html  → GET /api/designers/:handle (one designer's prints)
 
-   Choosing a print does not add it to a cart. It stashes the artwork in
-   sessionStorage and opens the configurator, which refetches the image and
-   places it as a normal layer carrying `artworkId` — the field checkout reads
-   to credit the designer (backend/src/routes/cart.ts).
+   A print opens its own page, /design/<id> (design.html, assets/design.js).
 ================================================================ */
 'use strict'
 ;(function () {
-  const HANDOFF_KEY = 'loom_pending_art'
-
   function T(key, fb) {
     try {
       const s = window.LOOM_I18N && window.LOOM_I18N.t(key)
@@ -83,12 +78,12 @@
       ? '<a class="atl-sm atl-mk-by" href="designer.html?handle=' + encodeURIComponent(h) + '">@' + esc(h) + '</a>'
       : ''
     const card = '<div class="atl-pc">' +
-      '<button type="button" class="atl-mk-try" data-try="' + esc(a.id) + '">' +
+      '<a class="atl-mk-try" href="/design/' + esc(a.id) + '">' +
         teeArt(a.thumb_url || a.image_url) +
         '<span class="atl-pc-nm">' + esc(a.title) + '</span>' +
         (teePrice ? '<span class="atl-pc-pr">' + esc(money(teePrice + Number(a.markup || 0))) + '</span>'
           : a.markup ? '<span class="atl-pc-pr">+ ' + esc(money(a.markup)) + '</span>' : '') +
-      '</button>' + author +
+      '</a>' + author +
     '</div>'
     return window.LOOM_FAV ? window.LOOM_FAV.wrap(card, 'artwork', a.id, a.title) : card
   }
@@ -110,36 +105,12 @@
     return box
   }
 
-  function tryOn(a) {
-    try {
-      sessionStorage.setItem(HANDOFF_KEY, JSON.stringify({
-        id: a.id,
-        title: a.title,
-        image_url: a.image_url,
-        image_key: a.image_key,
-        markup: a.markup || 0,
-        author: a.author || null,
-      }))
-    } catch (e) { /* private mode: the configurator just opens empty */ }
-    window.location.href = 'configurator.html'
-  }
-
-  function bindGrid(grid, byId) {
-    grid.addEventListener('click', (e) => {
-      const b = e.target.closest && e.target.closest('[data-try]')
-      const a = b && byId[b.getAttribute('data-try')]
-      if (a) tryOn(a)
-    })
-  }
-
   // ── market.html ───────────────────────────────────────────────────────────
 
   function initMarket() {
     const grid = $('mk-grid'), more = $('mk-more'), cats = $('mk-cats')
     const empty = $('mk-empty'), err = $('mk-err')
-    const byId = {}
     let page = 1, request = 0, category = ''
-    bindGrid(grid, byId)
     loadTee()
 
     function chip(id, label) {
@@ -177,7 +148,6 @@
         grid.hidden = false
         grid.setAttribute('aria-busy', 'true')
         grid.innerHTML = skeletons(8)
-        Object.keys(byId).forEach((id) => delete byId[id])
       }
       try {
         const res = await fetch(API() + '/api/artworks?page=' + p +
@@ -187,7 +157,6 @@
         await loadTee()
         if (version !== request) return
         const items = data.items || [], total = data.total || 0
-        items.forEach((a) => { byId[a.id] = a })
         const html = items.map((a) => printCard(a, true)).join('')
         grid.removeAttribute('aria-busy')
         if (append) grid.insertAdjacentHTML('beforeend', html)
@@ -203,7 +172,7 @@
           cats.hidden = true
         }
         page = p
-        more.hidden = grid.querySelectorAll('[data-try]').length >= total
+        more.hidden = grid.querySelectorAll('.atl-mk-try').length >= total
       } catch (e) {
         if (version !== request) return
         grid.removeAttribute('aria-busy')
@@ -317,9 +286,7 @@
   function initDesigner() {
     const grid = $('dz-grid'), head = $('dz-head'), missing = $('dz-missing')
     const raw = handleOf(new URLSearchParams(window.location.search).get('handle') || '')
-    const byId = {}
     let d = null
-    bindGrid(grid, byId)
     loadTee()
 
     function notFound() {
@@ -342,7 +309,6 @@
       const bio = $('dz-bio')
       bio.textContent = d.bio || ''
       bio.hidden = !d.bio
-      works.forEach((a) => { byId[a.id] = a })
       grid.removeAttribute('aria-busy')
       grid.innerHTML = works.length
         ? works.map((a) => printCard(a, false)).join('')

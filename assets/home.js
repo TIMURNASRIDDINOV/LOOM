@@ -284,8 +284,8 @@
   /* Garments (GET /api/products) and designer prints (GET /api/artworks),
      shuffled and repeated up to 30 cards. The last row is veiled under
      the catalogue button: inert, so out of reach for taps, focus and
-     readers. A designer print is shown on the tee (teeArt) and a tap hands
-     it to the configurator, as assets/market.js tryOn. */
+     readers. A designer print is shown on the tee (teeArt) and opens its
+     own page, /design/<id>. */
   function productName(p) {
     return I() && I().productName ? I().productName(p) : (p.name_ru || p.slug || '');
   }
@@ -310,7 +310,7 @@
   }
   function card(c) {
     var F = window.LOOM_FAV;
-    var h = '<a class="atl-pc" href="' + esc(c.href) + '"' + (c.art ? ' data-art="' + esc(c.art) + '"' : '') + '>' +
+    var h = '<a class="atl-pc" href="' + esc(c.href) + '">' +
       (c.art ? teeArt(c.img) : '<span class="atl-cv atl-gtile">' + (c.img ? '<img src="' + esc(c.img) + '" alt="" loading="lazy" decoding="async">' : '') + '</span>') +
       '<span class="atl-pc-nm">' + esc(c.name) + '</span>' +
       (c.price ? '<span class="atl-pc-pr">' + esc(money(c.price)) + '</span>' : '') + '</a>';
@@ -330,7 +330,7 @@
     });
     function work(a) {
       /* a print on the oversize tee: garment price + the designer's markup */
-      return { href: 'configurator.html?slug=tshirt-regular', art: a.id, img: a.thumb_url || a.image_url, name: a.title, price: tee ? Number(tee.price) + Number(a.markup || 0) : 0, fav: ['artwork', a.id] };
+      return { href: '/design/' + a.id, art: true, img: a.thumb_url || a.image_url, name: a.title, price: tee ? Number(tee.price) + Number(a.markup || 0) : 0, fav: ['artwork', a.id] };
     }
     var top = pinned.map(work);
     pool = pool.concat(works.map(work));
@@ -399,8 +399,7 @@
         return p.active !== false && (p.product_type || 'custom') !== 'ready';
       });
       var all = ((res[1] && res[1].items) || []).filter(function (a) { return a.image_url; });
-      all.forEach(function (a) { arts[a.id] = a; });
-      pinned = PIN.map(function (id) { return arts[id]; }).filter(Boolean);
+      pinned = PIN.map(function (id) { return all.filter(function (a) { return a.id === id; })[0]; }).filter(Boolean);
       works = all.filter(function (a) { return pinned.indexOf(a) === -1; }).slice(0, 12);
       renderRec();
       renderBlanks();
@@ -408,20 +407,6 @@
     }).catch(function () { /* the static cards from index.html stay */ });
   }
   window.addEventListener('loom:langchange', renderRec);
-  /* a print card hands the artwork to the configurator (assets/market.js tryOn) */
-  var arts = {};
-  var recBox = $('home-rec');
-  if (recBox) recBox.addEventListener('click', function (e) {
-    var el = e.target.closest && e.target.closest('[data-art]');
-    var a = el && arts[el.getAttribute('data-art')];
-    if (!a) return;
-    try {
-      sessionStorage.setItem('loom_pending_art', JSON.stringify({
-        id: a.id, title: a.title, image_url: a.image_url, image_key: a.image_key,
-        markup: a.markup || 0, author: a.author || null
-      }));
-    } catch (err) { /* private mode: the configurator just opens empty */ }
-  });
   if (window.matchMedia) {
     ['(min-width: 600px)', '(min-width: 900px)'].forEach(function (m) {
       var mq = matchMedia(m);
