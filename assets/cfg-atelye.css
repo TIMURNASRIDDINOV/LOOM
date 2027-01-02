@@ -70,6 +70,8 @@
   html.cfg-atelye .loading-overlay {
     position: fixed; inset: 0; width: auto; height: auto; min-height: 0;
   }
+  html.cfg-atelye .loading-overlay { background: var(--canvas); }
+  html.cfg-atelye :is(.loading-text, #loading-pct) { font-family: var(--f); }
   /* The garment is drawn between the top row and the action bar. */
   html.cfg-atelye .flat-stagebox {
     padding: calc(var(--atl-st) + 56px) 12px calc(var(--atl-sb) + var(--atl-bar) + 8px);
@@ -404,8 +406,9 @@
   }
   html.cfg-atelye .atl-sh-more .atl-gtile { font-size: 11.5px; gap: 4px; padding: 4px 5px; }
   html.cfg-atelye .atl-gtile svg { flex: none; }
+  html.cfg-atelye.cfm .atl-gtile svg { display: none; } /* the same picture three times: the room goes to the name */
   html.cfg-atelye .atl-gtile span { display: flex; flex-direction: column; min-width: 0; }
-  html.cfg-atelye .atl-gtile b { font-weight: 600; overflow-wrap: anywhere; }
+  html.cfg-atelye .atl-gtile b { font-weight: 600; overflow-wrap: anywhere; hyphens: auto; }
   html.cfg-atelye .atl-gtile i { font-style: normal; font-size: 10.5px; font-weight: 400; color: var(--mut); }
   html.cfg-atelye .atl-gtile[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--ink); }
   html.cfg-atelye .atl-gtile[aria-disabled="true"] { opacity: .38; cursor: default; }
@@ -551,7 +554,7 @@
    upload messages, above the card. Layout and motion follow the canvas;
    colour and type are the Atelye tokens above.
    ═══════════════════════════════════════════════════════════════════ */
-.cfm-top, .cfm-360, .cfm-card, .cfm-cta, .cfm-shade, .cfm-wheel, .cfm-flash, .cfm-hub, .cfm-face, .cfm-move { display: none; }
+.cfm-top, .cfm-360, .cfm-card, .cfm-cta, .cfm-shade, .cfm-wheel, .cfm-wa, .cfm-flash, .cfm-hub, .cfm-face, .cfm-move { display: none; }
 
 @media (max-width: 900px) {
   html.cfg-atelye.cfm { --atl-bar: 180px; --ok: #16a34a; --ok-ink: #15803d; --off: #c3c7ce; }
@@ -559,7 +562,7 @@
   html.cfg-atelye.cfm .atl-col, html.cfg-atelye.cfm .atl-tag,
   html.cfg-atelye.cfm .flat-empty { display: none !important; }
   html.cfg-atelye.cfm .flat-stagebox { padding-top: calc(var(--atl-st) + 112px); } /* header + Old / Orqa (LOOM-405) */
-  html.cfg-atelye.cfm #three-container { top: calc(var(--atl-st) + 64px); bottom: calc(var(--atl-sb) + 180px); }
+  html.cfg-atelye.cfm #three-container { top: calc(var(--atl-st) + 64px); bottom: calc(var(--atl-sb) + var(--atl-bar) - 44px); } /* the line lies over its empty floor */
   html.cfg-atelye.cfm .flat-editor { transition: opacity 500ms ease, transform 600ms var(--ease-out); }
   html.cfg-atelye.cfm-to3d .flat-editor { opacity: 0; transform: scale(.94); }
   html.cfg-atelye.cfm #three-container { animation: cfm-in 700ms var(--ease-out); }
@@ -590,8 +593,9 @@
   html.cfg-atelye .cfm-segs { width: 100%; max-width: 190px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
   html.cfg-atelye .cfm-seg { position: relative; height: 16px; padding: 0; border: 0; background: transparent; cursor: pointer; }
   html.cfg-atelye .cfm-seg:disabled { cursor: default; }
-  /* a taller hit area than the 16 px bar */
-  html.cfg-atelye .cfm-seg::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; bottom: -14px; }
+  /* 44 px to hit: up over the title, clear of Old / Orqa below */
+  html.cfg-atelye .cfm-seg::before { content: ""; position: absolute; left: 0; right: 0; top: -20px; bottom: -8px; }
+  html.cfg-atelye.cfm :is(.cfm-face, .tpl-seg) button::before { content: ""; position: absolute; inset: -2px 0; }
   html.cfg-atelye .cfm-seg i { position: absolute; left: 0; right: 0; top: 6px; height: 4px; border-radius: 2px; background: rgba(20, 23, 26, .13); overflow: hidden; }
   html.cfg-atelye[data-theme="dark"] .cfm-seg i { background: rgba(255, 255, 255, .16); }
   html.cfg-atelye .cfm-seg b {
@@ -600,6 +604,28 @@
   }
   html.cfg-atelye .cfm-seg[data-st="now"] b { width: 14%; }
   html.cfg-atelye .cfm-seg[data-st="done"] b { width: 100%; background: var(--ok); }
+
+  /* One line between the garment and the card: what it is and costs, the templates, what is being bought. */
+  html.cfg-atelye.cfm { --atl-bar: 224px; } /* the card's 180 and this line */
+  html.cfg-atelye.cfm .cfm-line {
+    position: fixed; z-index: 57; left: 12px; right: 12px; bottom: calc(var(--atl-sb) + var(--atl-bar) - 42px); height: 44px;
+    display: flex; align-items: center; justify-content: center; pointer-events: none;
+    color: var(--ink); font: 500 14px/1.25 var(--f);
+  }
+  html.cfg-atelye.cfm .cfm-line > * { max-width: 100%; min-width: 0; margin: 0; animation: cfm-fade 220ms ease; }
+  html.cfg-atelye.cfm .cfm-line > [hidden] { display: none; }
+  html.cfg-atelye.cfm .cfm-line button {
+    all: unset; box-sizing: border-box; max-width: 100%; height: 44px; padding: 0 10px; border-radius: var(--r-chip);
+    display: inline-flex; align-items: center; gap: 8px; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent;
+  }
+  html.cfg-atelye.cfm .cfm-line button[hidden] { display: none; }
+  html.cfg-atelye.cfm .cfm-line button:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+  html.cfg-atelye .cfm-gar b { min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  html.cfg-atelye .cfm-gar span { flex: none; font-variant-numeric: tabular-nums; }
+  html.cfg-atelye .cfm-gar svg { flex: none; }
+  html.cfg-atelye.cfm .cfm-line .cfm-tpl { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+  html.cfg-atelye .cfm-what { text-align: center; }
+  html.cfg-atelye.cfm.tpl-edit { --atl-bar: 180px; } /* the template's own status line is there */
 
   html.cfg-atelye.cfm .cfm-360 {
     position: fixed; z-index: 58; left: 50%; top: calc(var(--atl-st) + 118px); transform: translateX(-50%);
@@ -618,7 +644,7 @@
   }
   html.cfg-atelye.cfm .cfm-face[hidden], html.cfg-atelye.cfm .cfm-move[hidden] { display: none; }
   html.cfg-atelye.cfm .cfm-face button {
-    all: unset; box-sizing: border-box; height: 40px; min-width: 72px; padding: 0 14px;
+    all: unset; position: relative; box-sizing: border-box; height: 40px; min-width: 72px; padding: 0 14px;
     display: inline-flex; align-items: center; justify-content: center; gap: 7px;
     border-radius: 5px; color: var(--mut); cursor: pointer; -webkit-tap-highlight-color: transparent;
     font: 700 13.5px var(--f); transition: background 160ms ease, color 160ms ease;
@@ -690,7 +716,7 @@
     display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 12px; overflow: hidden;
     border: 0; border-radius: 14px; background: var(--cta); color: var(--on-cta);
     font: 800 18px/1.1 var(--f); cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
-    box-shadow: 0 6px 18px rgba(217, 53, 41, .28);
+    box-shadow: 0 6px 18px rgba(17, 20, 24, .22);
     transition: transform 140ms var(--ease-out), background-color 300ms ease, box-shadow 300ms ease;
   }
   html.cfg-atelye.cfm .cfm-cta:active:not(:disabled) { transform: scale(.96); }
@@ -726,8 +752,8 @@
   html.cfg-atelye.cfm.tma-atl .cfm-top { justify-content: flex-end; }
   html.cfg-atelye.cfm.tma-atl .cfm-prog { margin-left: 44px; }
   html.cfg-atelye.cfm.tma-atl .cfm-card { bottom: calc(var(--atl-sb) + 16px); }
-  html.cfg-atelye.cfm.tma-atl { --atl-bar: 108px; }
-  html.cfg-atelye.cfm.tma-atl #three-container { bottom: calc(var(--atl-sb) + 108px); }
+  html.cfg-atelye.cfm.tma-atl { --atl-bar: 152px; }
+  html.cfg-atelye.cfm.tma-atl.tpl-edit { --atl-bar: 108px; }
 
   /* The wheel (M02): rises out of the cell, sinks back into it. */
   html.cfg-atelye.cfm .cfm-shade { display: block; position: fixed; inset: 0; z-index: 63; background: rgba(17, 20, 24, .1); animation: cfm-fade 220ms ease; }
@@ -740,6 +766,19 @@
   }
   html.cfg-atelye.cfm .cfm-wheel.out { animation: cfm-sink 250ms cubic-bezier(.55, 0, .7, .2) both; pointer-events: none; }
   html.cfg-atelye.cfm .cfm-wheel[hidden] { display: none; }
+  /* Beside the size wheel: what to do, and the size table. */
+  html.cfg-atelye.cfm .cfm-wa {
+    display: block; position: fixed; z-index: 64; box-sizing: border-box; max-width: calc(50vw - 8px); padding: 10px 14px 0;
+    border-radius: 14px; background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--ln), 0 4px 16px rgba(17, 20, 24, .1);
+    font: 700 14px/1.25 var(--f); animation: cfm-fade 220ms ease;
+  }
+  html.cfg-atelye.cfm .cfm-wa[hidden] { display: none; }
+  html.cfg-atelye .cfm-wa b { display: block; font-weight: 700; }
+  html.cfg-atelye .cfm-wa button {
+    all: unset; box-sizing: border-box; min-height: 44px; display: inline-flex; align-items: center; cursor: pointer;
+    font: 600 13px/1.2 var(--f); text-decoration: underline; text-underline-offset: 3px; -webkit-tap-highlight-color: transparent;
+  }
+  html.cfg-atelye .cfm-wa button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   html.cfg-atelye .cfm-wf { position: absolute; left: 6px; right: 6px; top: 104px; height: 40px; border-radius: 10px; background: var(--surface2); }
   html.cfg-atelye .cfm-wg { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, var(--surface) 0%, transparent 34%, transparent 66%, var(--surface) 100%); }
   html.cfg-atelye .cfm-row {
@@ -794,7 +833,7 @@
 @keyframes cfm-blink { 0% { opacity: 0; } 35% { opacity: 1; } 55% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes cfm-nudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(6px); } }
 @keyframes cfm-wiggle { 0%, 70%, 100% { transform: rotate(0); } 76% { transform: rotate(-14deg); } 84% { transform: rotate(12deg); } 92% { transform: rotate(-6deg); } }
-@keyframes cfm-breath { 0%, 100% { box-shadow: 0 6px 18px rgba(217, 53, 41, .28); } 50% { box-shadow: 0 8px 26px rgba(217, 53, 41, .46); } }
+@keyframes cfm-breath { 0%, 100% { box-shadow: 0 6px 18px rgba(17, 20, 24, .22); } 50% { box-shadow: 0 8px 26px rgba(17, 20, 24, .36); } }
 @keyframes cfm-shine { 0% { transform: translateX(0); } 40%, 100% { transform: translateX(560px); } }
 
 @media (max-width: 900px) and (prefers-reduced-motion: reduce) {
@@ -1031,9 +1070,8 @@
   html.cfg-atelye-d .atd-side i:empty { display: none; }
   html.cfg-atelye-d .atd-side button[aria-pressed="true"] i { background: var(--surface); }
   /* The 3D button spins while the model loads (LOOM-312). */
-  html.cfg-atelye-d .surface-toggle .surface-btn.atl-busy { position: relative; color: transparent; }
   html.cfg-atelye-d .surface-toggle .surface-btn.atl-busy::after {
-    content: ""; position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px;
+    content: ""; width: 14px; height: 14px;
     box-sizing: border-box; border-radius: 50%; border: 2px solid var(--ink); border-right-color: transparent;
     animation: atl-spin .8s linear infinite;
   }
@@ -1084,7 +1122,7 @@
      touches the print. Hidden from the keyboard and the pointer while shut. */
   html.cfg-atelye-d .atd-bar {
     position: fixed; z-index: 46; left: 0; top: 0; box-sizing: border-box;
-    display: flex; align-items: center; padding: 4px; white-space: nowrap;
+    display: flex; flex-direction: column; align-items: center; padding: 4px; white-space: nowrap;
     border-radius: var(--r-panel); background: var(--surface); color: var(--ink);
     box-shadow: var(--e1); font-family: var(--f);
     transform-origin: top center; transform: scale(.97); opacity: 0;
@@ -1116,9 +1154,13 @@
   html.cfg-atelye-d .atd-cm { min-width: 56px; text-align: center; font: 700 13.5px var(--f); font-variant-numeric: tabular-nums; }
   html.cfg-atelye-d .atd-sep { flex: none; width: 1px; height: 24px; margin: 0 4px; background: var(--ln); }
   html.cfg-atelye-d .atd-low {
-    display: inline-flex; align-items: center; gap: 5px; height: 28px; margin: 0 4px 0 6px; padding: 0 8px;
-    border-radius: 4px; background: var(--alert-bg); color: var(--alert); font: 700 12.5px var(--f);
+    /* as wide as the tools under it, never wider */
+    width: 0; min-width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 8px; margin-bottom: 4px; padding: 4px 4px 4px 10px;
+    border-radius: 4px; background: var(--alert-bg); color: var(--alert); font: 600 13px/1.3 var(--f); white-space: normal;
   }
+  html.cfg-atelye-d .atd-low svg { flex: none; }
+  html.cfg-atelye-d .atd-low > span { flex: 1; }
+  html.cfg-atelye-d .atd-low .atd-tb { flex: none; white-space: nowrap; background: var(--surface); }
   html.cfg-atelye-d .atd-tin {
     box-sizing: border-box; width: 190px; height: 40px; margin: 0; padding: 0 10px;
     border: 0; border-radius: var(--r-chip); outline: none;
@@ -1359,7 +1401,11 @@
      page must not load whole (class names collide with the phone block), so
      the few it needs are repeated here. Move them to one shared file when
      the configurator header becomes the Atelye header. */
+  /* A display of its own beats the hidden attribute: the closed panel stayed open. */
+  html.cfg-atelye-d :is(.atl-drw, .atl-drw-dim, .atl-drw *)[hidden] { display: none !important; }
   html.cfg-atelye-d.atl-drw-open { overflow: hidden; }
+  html.cfg-atelye-d .loading-overlay { background: var(--canvas); }
+  html.cfg-atelye-d :is(.loading-text, #loading-pct) { font-family: var(--f); }
   html.cfg-atelye-d .atl-drw-dim { position: fixed; inset: 0; z-index: 9200; background: rgba(10, 12, 14, .38); }
   html.cfg-atelye-d .atl-drw {
     position: fixed; top: 0; right: 0; bottom: 0; z-index: 9201; width: 460px; max-width: 100%;
@@ -1646,10 +1692,12 @@ html:not(.tpl-on) .tpl-seg, html:not(.tpl-on) .tpl-tabs { display: none; }
 .tpl-hit { all: unset; position: absolute; box-sizing: border-box; cursor: pointer; border-radius: 2px; -webkit-tap-highlight-color: transparent; }
 .tpl-plus { display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px rgba(17, 20, 24, .35); }
 .tpl-card.dark .tpl-plus { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .45); }
-.tpl-plus i { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--cta); color: #fff; box-shadow: 0 2px 6px rgba(217, 53, 41, .35); }
+.tpl-plus i { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--cta); color: #fff; box-shadow: 0 2px 6px rgba(17, 20, 24, .28); }
 .tpl-plus::before, .tpl-tx::before { content: ""; position: absolute; inset: -6px; } /* 44 px-ish targets on small slots */
 .tpl-tx { box-shadow: inset 0 0 0 1px rgba(17, 20, 24, .18); }
 .tpl-card.dark .tpl-tx { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
+.tpl-tx.sample { box-shadow: none; border: 1.5px dashed rgba(17, 20, 24, .6); } /* still the template's own name or date */
+.tpl-card.dark .tpl-tx.sample { box-shadow: none; border-color: rgba(255, 255, 255, .7); }
 .tpl-tx.bad { box-shadow: inset 0 0 0 2px var(--alert); }
 .tpl-ph[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
 .tpl-ph.low::after { content: "!"; position: absolute; top: 3px; right: 3px; width: 16px; height: 16px; display: grid; place-items: center; border-radius: 50%; background: #f59e0b; color: #14171a; font: 800 11px/1 var(--f); }
@@ -1706,11 +1754,11 @@ html:not(.tpl-on) .tpl-seg, html:not(.tpl-on) .tpl-tabs { display: none; }
   html.cfg-atelye.cfm.tpl-pair .cfm-360 { top: calc(var(--atl-st) + 170px); }
   html.cfg-atelye.cfm.tpl-pair .flat-stagebox { padding-top: calc(var(--atl-st) + 164px); }
   html.cfg-atelye.cfm.tpl-pair #three-container { top: calc(var(--atl-st) + 116px); }
-  html.cfg-atelye.cfm .tpl-seg button { all: unset; box-sizing: border-box; min-width: 96px; height: 40px; padding: 0 14px; display: grid; place-items: center; border-radius: 9px; font: 700 14px/1 var(--f); cursor: pointer; }
+  html.cfg-atelye.cfm .tpl-seg button { all: unset; position: relative; box-sizing: border-box; min-width: 96px; height: 40px; padding: 0 14px; display: grid; place-items: center; border-radius: 9px; font: 700 14px/1 var(--f); cursor: pointer; }
   html.cfg-atelye.cfm .tpl-seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
   html.cfg-atelye.cfm .tpl-seg button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   html.cfg-atelye.cfm .tpl-ed {
-    position: fixed; z-index: 57; left: 0; right: 0; top: calc(var(--atl-st) + 116px); bottom: calc(var(--atl-sb) + 186px);
+    position: fixed; z-index: 57; left: 0; right: 0; top: calc(var(--atl-st) + 116px); bottom: calc(var(--atl-sb) + var(--atl-bar) + 6px);
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 0 16px; background: var(--canvas);
     container-type: size; animation: cfm-fade 200ms ease;
   }
@@ -1731,7 +1779,7 @@ html:not(.tpl-on) .tpl-seg, html:not(.tpl-on) .tpl-tabs { display: none; }
 .tpl-ib:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .tpl-dlg-body { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 24px; padding: 8px 24px 16px; min-height: 0; }
 .tpl-dlg .tpl-ed { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px; border-radius: 12px; background: var(--canvas); }
-.tpl-dlg .tpl-card { width: calc(min(560px, 100vh - 280px) * 3 / 4); }
+.tpl-dlg .tpl-card { width: calc(min(560px, 100vh - 372px) * 3 / 4); }
 .tpl-dlg-side { display: flex; flex-direction: column; gap: 8px; }
 .tpl-dlg-side .tpl-tabs { position: static; transform: none; width: auto; margin-bottom: 4px; }
 .tpl-cell { all: unset; box-sizing: border-box; min-height: 74px; padding: 10px 14px; display: flex; flex-direction: column; justify-content: center; gap: 3px; border-radius: 12px; background: var(--surface2); border: 1.5px solid transparent; cursor: pointer; }
@@ -1755,3 +1803,20 @@ html:not(.tpl-on) .tpl-seg, html:not(.tpl-on) .tpl-tabs { display: none; }
   .tpl-sheet-box, .tpl-offer-box, .tpl-dlg-box, html.cfg-atelye.cfm .tpl-ed { animation: none !important; }
   .tpl-pairsw i, .tpl-pairsw i::after, .tpl-opt { transition: none !important; }
 }
+
+html:not(.cfm) .cfm-line { display: none; }
+
+/* The unfinished design from the last visit: an offer at the top of the stage, never over the buttons. */
+.cfg-draft {
+  position: fixed; z-index: 58; left: 50%; top: calc(var(--atl-st, 0px) + 116px); transform: translateX(-50%);
+  box-sizing: border-box; width: max-content; max-width: calc(100vw - 24px); padding: 4px 4px 4px 14px;
+  display: flex; align-items: center; gap: 4px; border-radius: var(--r-panel, 12px);
+  background: var(--surface); color: var(--ink); box-shadow: var(--e1); font: 600 14px/1.25 var(--f);
+}
+.cfg-draft span { margin-right: 6px; }
+.cfg-draft button { all: unset; box-sizing: border-box; flex: none; height: 44px; padding: 0 12px; display: inline-flex; align-items: center; border-radius: var(--r-chip, 8px); font-weight: 700; cursor: pointer; }
+.cfg-draft button[data-a="yes"] { background: var(--ink); color: var(--surface); }
+.cfg-draft button[data-a="no"] { color: var(--mut); }
+.cfg-draft button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+html.tpl-on .cfg-draft { display: none; }
+@media (min-width: 901px) { .cfg-draft { position: absolute; left: var(--stage-cx, 50%); top: calc(var(--nav-h, 64px) + 80px); } }

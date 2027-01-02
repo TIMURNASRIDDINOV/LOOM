@@ -10,7 +10,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#f4f2ed" />
     <title>Создай футболку или худи со своим принтом — LOOM</title>
-    <meta name="description" content="Загрузите рисунок или напишите текст и посмотрите принт на футболке, худи или свитшоте в 3D. Футболка от 265 000 сум, доставка по Узбекистану." />
+    <meta name="description" content="Загрузите рисунок или напишите текст и посмотрите принт на футболке, худи или свитшоте в 3D. Футболка от 220 000 сум, доставка по Узбекистану." />
 
     <!-- SEO -->
     <link rel="canonical" href="https://loomdesign.uz/configurator" />
@@ -18,7 +18,7 @@
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="LOOM" />
     <meta property="og:title" content="Создай футболку или худи со своим принтом — LOOM" />
-    <meta property="og:description" content="Загрузите рисунок или напишите текст и посмотрите принт на футболке, худи или свитшоте в 3D. Футболка от 265 000 сум, доставка по Узбекистану." />
+    <meta property="og:description" content="Загрузите рисунок или напишите текст и посмотрите принт на футболке, худи или свитшоте в 3D. Футболка от 220 000 сум, доставка по Узбекистану." />
     <meta property="og:url" content="https://loomdesign.uz/configurator" />
     <meta property="og:image" content="https://loomdesign.uz/images/og-image.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -29,11 +29,11 @@
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Inter+Tight:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Pacifico&display=swap" rel="stylesheet" />
 
     <!-- Design system -->
-    <link rel="stylesheet" href="assets/theme.css?v=12" />
+    <link rel="stylesheet" href="assets/theme.css?v=35" />
     <link rel="stylesheet" href="assets/nav.css?v=13" />
     <link rel="stylesheet" href="assets/auth.css?v=13" />
     <link rel="stylesheet" href="assets/login-modal.css?v=7" />
-    <link rel="stylesheet" href="assets/cfg-atelye.css?v=22" />
+    <link rel="stylesheet" href="assets/cfg-atelye.css?v=25" />
     <script src="assets/boot.js?v=11"></script>
     <!-- Flags first, without defer: the Atelye layout is decided below, before first paint. -->
     <script src="assets/config.js?v=11"></script>
@@ -68,18 +68,18 @@
          garment were being paid for on every load by everyone, including the
          people who never opened the preview. Page scripts stay deferred so
          none of them blocks the parser. -->
-    <script defer src="assets/i18n.js?v=89"></script>
-    <script defer src="assets/auth.js?v=7"></script>
+    <script defer src="assets/i18n.js?v=92"></script>
+    <script defer src="assets/auth.js?v=9"></script>
     <script defer src="assets/sheet-drag.js?v=1"></script>
     <script defer src="assets/tma.js?v=7"></script>
     <script defer src="assets/login-modal.js?v=4"></script>
     <!-- LOOM-338: the Atelye site header, as on every other page (styles in cfg-atelye.css) -->
-    <script defer src="assets/shell.js?v=11"></script>
+    <script defer src="assets/shell.js?v=13"></script>
     <script defer src="assets/track.js?v=6"></script>
     <script defer src="assets/analytics.js?v=5"></script>
     <script defer src="assets/toast.js?v=2"></script>
-    <script defer src="assets/cart.js?v=18"></script>
-    <script defer src="configurator.js?v=127"></script>
+    <script defer src="assets/cart.js?v=20"></script>
+    <script defer src="configurator.js?v=130"></script>
 
     <style>
       /* ============================================================
@@ -2522,7 +2522,7 @@
       <div id="three-container"></div>
 
       <!-- ===== Flat face editor — the primary editing surface ===== -->
-      <div id="flat-editor" class="flat-editor" data-i18n-attr="aria-label:cfg.designEditor" aria-label="Редактор дизайна">
+      <div id="flat-editor" class="flat-editor" role="group" data-i18n-attr="aria-label:cfg.designEditor" aria-label="Редактор дизайна">
         <div class="flat-stagebox">
           <canvas id="flat-canvas" class="flat-canvas"></canvas>
           <button type="button" id="flat-empty" class="flat-empty" style="display:none">
@@ -2560,7 +2560,7 @@
             <li data-i18n="lab.f2">Автоматическое удаление фона</li>
             <li data-i18n="lab.f3">Готовое к печати разрешение</li>
           </ul>
-          <a href="lab.html" class="dock-pill primary lab-card__cta" data-i18n="lab.more">Что это будет →</a>
+          <a href="lab.html" class="dock-pill primary lab-card__cta" data-i18n="lab.more">Что это будет</a>
           <button type="button" class="dock-pill lab-card__close" id="lab-sheet-close" data-i18n="cfg.close">Закрыть</button>
         </div>
       </div>
@@ -2640,7 +2640,7 @@
           <p class="sheet-eyebrow" data-i18n="cfg.eyebrow">Конфигуратор</p>
           <div class="sheet-headline">
             <p class="sheet-product" id="sheet-product-name" data-i18n="cfg.panelProduct">Создайте свой дизайн</p>
-            <p class="sheet-price"><span id="sheet-price-num">265 000</span> <span data-i18n="cfg.currency">сум</span></p>
+            <p class="sheet-price"><span id="sheet-price-num">—</span> <span data-i18n="cfg.currency">сум</span></p>
           </div>
         </div>
 
@@ -2799,7 +2799,7 @@
       <aside class="studio-panel" data-i18n-attr="aria-label:cfg.settingsPanel" aria-label="Панель настройки">
         <div class="panel-head">
           <p class="panel-product" id="panel-product-name" data-i18n="cfg.panelProduct">Создайте свой дизайн</p>
-          <p class="panel-price"><span id="panel-price">265 000</span> <span data-i18n="cfg.currency">сум</span></p>
+          <p class="panel-price"><span id="panel-price">—</span> <span data-i18n="cfg.currency">сум</span></p>
         </div>
 
         <nav class="tab-nav" role="tablist">
@@ -2838,7 +2838,7 @@
                 <svg class="sg-caret" width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M2 3.5l3 3 3-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
               </button>
               <div class="size-guide-body" id="sizeGuideBody" hidden>
-                <p class="size-guide-intro" data-i18n="sg.intro">Не понимаете обозначения XS–XL? Ниже — таблица международных размеров и как снять мерки.</p>
+                <p class="size-guide-intro" data-i18n="sg.intro">Не понимаете обозначения S, M, L? Ниже — таблица международных размеров и как снять мерки.</p>
                 <p class="size-guide-sub" data-i18n="sg.intl">Международные стандарты</p>
                 <div class="size-guide-scroll">
                   <table class="size-guide-table">
@@ -2901,7 +2901,7 @@
         <div class="panel-foot">
           <div class="foot-price-row">
             <span class="foot-price-label" data-i18n="cfg.total">Итого</span>
-            <span class="foot-price"><span id="foot-price-num">265 000</span> <span data-i18n="cfg.currency">сум</span></span>
+            <span class="foot-price"><span id="foot-price-num">—</span> <span data-i18n="cfg.currency">сум</span></span>
           </div>
           <!-- On steps 1 and 2 the only button is the one that moves you
                forward. Offering "add to cart" on step 1 asked people to
