@@ -38,11 +38,13 @@
     uz: { pending: 'Tekshiruvda', approved: 'Tasdiqlangan', rejected: 'Rad etilgan' },
     en: { pending: 'In review', approved: 'Approved', rejected: 'Rejected' },
   }
-  const STATUS_COLOR = { pending: '#a16207', approved: '#15803d', rejected: '#d6382d' }
+  const STATUS_TONE = { approved: ' atl-pill-ok', rejected: ' atl-pill-no' }
 
   let API = ''
   let user = null
   let pending = null // { key, width, height, name }
+  let keepPct = null // LOOM's share of the markup, from /stats
+  let tee = 0        // tee price, for the live "you earn" line
 
   // ── Fetch helpers ─────────────────────────────────────────────────────────
   // Both auth styles are live on this site: Bearer for email accounts, cookie
@@ -61,13 +63,34 @@
     let data = null
     try { data = await res.json() } catch (e) { /* 204 or non-JSON */ }
     if (!res.ok) {
-      const err = new Error((data && data.error) || 'HTTP ' + res.status)
+      const err = new Error('HTTP ' + res.status)
       err.status = res.status
       err.code = data && data.code
-      if (err.code && /^artwork_(title|markup|tags|category)$/.test(err.code)) err.message = T(err.code, err.message)
       throw err
     }
     return data
+  }
+
+  // The server's own text is Russian or English only, so it is never shown:
+  // known codes have a translated message, everything else gets a neutral one.
+  function errText(e) {
+    if (e.code && /^artwork_(title|markup|tags|category)$/.test(e.code)) return T(e.code, '')
+    if (e.code === 'invalid_file_key') return T('dz.badFile', 'Этот файл не подошёл. Загрузите PNG, JPG или WebP.')
+    if (e.status === 429) return T('dz.tooMany', 'Слишком много попыток. Попробуйте чуть позже.')
+    if (navigator.onLine === false) return T('atl.login.errNet', 'Нет интернета. Проверьте подключение и попробуйте снова.')
+    return T('atl.state.errT', 'Что-то пошло не так') + '. ' + T('atl.acc.failLead', 'Проверьте интернет и попробуйте ещё раз.')
+  }
+
+  // The message sits at its own field; the first wrong field gets the focus.
+  function fieldErr(id, text) {
+    const err = $(id + '-err')
+    const el = $(id === 'dz-file' ? 'dz-drop' : id)
+    err.hidden = !text
+    err.textContent = text || ''
+    if (id === 'dz-file') el.toggleAttribute('data-err', !!text)
+    else if (text) el.setAttribute('aria-invalid', 'true')
+    else el.removeAttribute('aria-invalid')
+    if (text) el.focus()
   }
 
   function flash(okId, errId, okText, errText) {
@@ -86,6 +109,20 @@
       const n = $(id)
       if (n) n.style.display = isDesigner ? '' : 'none'
     })
+  }
+
+  // Editing uses the application form without the "become a designer" pitch.
+  function setEditing(on) {
+    const label = (id, key) => { $(id).setAttribute('data-i18n', key); $(id).textContent = T(key, '') }
+    $('dz-intro').style.display = on ? '' : 'none'
+    $('dz-studio').style.display = on ? 'none' : ''
+    $('dz-pitch').hidden = on
+    $('dz-edit-cancel').hidden = !on
+    label('dz-intro-h', on ? 'atl.acc.editTitle' : 'dz.becomeTitle')
+    label('dz-apply-btn', on ? 'dz.saveProfile' : 'dz.apply')
+    fieldErr('dz-handle', '')
+    $('dz-apply-err').textContent = ''
+    $(on ? 'dz-handle' : 'dz-edit-btn').focus()
   }
 
   function renderIdentity() {
@@ -112,23 +149,34 @@
       set('dz-stat-works', String(s.works_approved || 0) + ' / ' + String(s.works_total || 0))
       set('dz-stat-sold', String(s.units_sold || 0))
       set('dz-stat-earned', money(s.earned || 0))
+      keepPct = s.commission_pct != null ? s.commission_pct : 30
+      paintEarn()
       const note = $('dz-commission-note')
       if (note) {
         note.textContent = T('dz.commission', 'С каждой продажи LOOM удерживает {pct}% вашей наценки, остальное — ваше.')
-          .replace('{pct}', String(s.commission_pct != null ? s.commission_pct : 30))
+          .replace('{pct}', String(keepPct))
       }
     } catch (e) {
       if (e.code !== 'not_designer') console.warn('[LOOM] designer stats:', e.message)
     }
   }
 
+  // What the typed markup means: the shop price and the designer's part of it
+  // (rounded as in the backend's sales ledger).
+  function paintEarn() {
+    const out = $('dz-earn'), raw = $('dz-markup').value, m = Number(raw)
+    const ok = raw && Number.isInteger(m) && m >= 0 && m <= 200000 && tee && keepPct != null
+    out.textContent = ok
+      ? T('dz.earn', 'Цена футболки с принтом: {price}. Вам с каждой продажи: {you}.')
+        .replace('{price}', money(tee + m)).replace('{you}', money(Math.round((m * (100 - keepPct)) / 100)))
+      : ''
+  }
+
   // ── Submissions ───────────────────────────────────────────────────────────
 
   function badge(status) {
     const label = (STATUS[lang()] || STATUS.ru)[status] || status
-    const c = STATUS_COLOR[status] || '#6b7280'
-    return '<span class="status-badge" style="background:' + c + '22;color:' + c +
-      ';border:1px solid ' + c + '55">' + esc(label) + '</span>'
+    return '<span class="atl-pill' + (STATUS_TONE[status] || '') + '">' + esc(label) + '</span>'
   }
 
   async function loadWorks() {
@@ -136,10 +184,12 @@
     if (!box) return
     try {
       const data = await api('/api/designer/artworks')
-      const items = data.items || []
+      // A rejected work needs the designer, so it comes first.
+      const items = (data.items || []).slice().sort((a, b) => (b.status === 'rejected') - (a.status === 'rejected'))
       if (!items.length) {
         box.innerHTML = '<p class="empty-state">' +
           esc(T('dz.noWorks', 'Вы пока ничего не загрузили. Начните с формы выше.')) + '</p>'
+        $('dz-upload-card').open = true
         return
       }
       box.innerHTML = items.map((a) => {
@@ -150,7 +200,7 @@
           ? '<p class="dz-work-note">' + esc(a.reject_note) + '</p>'
           : ''
         return '<div class="dz-work">' +
-          '<img class="dz-work-thumb" src="' + esc(a.thumb_url || a.image_url) + '" alt="" loading="lazy" />' +
+          '<img class="dz-work-thumb" src="' + esc(a.thumb_url || a.image_url) + '" alt="" width="64" height="64" loading="lazy" />' +
           '<div class="dz-work-body">' +
             '<p class="dz-work-title">' + esc(a.title) + ' ' + badge(a.status) + '</p>' +
             '<p class="dz-work-meta">' +
@@ -161,7 +211,14 @@
       }).join('')
     } catch (e) {
       if (e.code === 'not_designer') return
-      box.innerHTML = '<p class="empty-state">' + esc(e.message) + '</p>'
+      box.innerHTML = '<p class="empty-state" role="alert">' + esc(T('dz.worksErr', 'Не удалось загрузить ваши работы.')) + '</p>' +
+        '<button type="button" class="atl-btn" style="margin-top:12px">' + esc(T('atl.co.retry', 'Попробовать снова')) + '</button>'
+      box.querySelector('button').addEventListener('click', () => {
+        box.innerHTML = '<p class="empty-state" tabindex="-1">' + esc(T('atl.loading', 'Загрузка')) + '</p>'
+        box.firstChild.focus()
+        loadStats()
+        loadWorks()
+      })
     }
   }
 
@@ -173,11 +230,13 @@
     btn.addEventListener('click', async () => {
       const raw = ($('dz-handle').value || '').trim().replace(/^@/, '')
       if (!/^[a-zA-Z0-9_.]{3,24}$/.test(raw)) {
-        flash('dz-apply-msg', 'dz-apply-err', '', T('dz.handleBad', 'Ник: 3–24 символа, латиница, цифры, точка или подчёркивание.'))
+        fieldErr('dz-handle', T('dz.handleBad', 'Ник: 3–24 символа, латиница, цифры, точка или подчёркивание.'))
         return
       }
+      const editing = !!user.is_designer
       btn.disabled = true
-      flash('dz-apply-msg', 'dz-apply-err', '', '')
+      fieldErr('dz-handle', '')
+      $('dz-apply-err').textContent = ''
       try {
         const bio = ($('dz-bio').value || '').trim()
         const out = await api('/api/designer/apply', {
@@ -191,28 +250,24 @@
         // The nav and other tabs read this cached copy; a stale one would keep
         // showing the pitch after a successful application.
         try { sessionStorage.setItem('loom_user', JSON.stringify(user)) } catch (e) {}
-        flash('dz-apply-msg', 'dz-apply-err', T('dz.applied', 'Готово! Теперь вы дизайнер LOOM.'), '')
         showState(true)
         renderIdentity()
+        window.dispatchEvent(new CustomEvent('loom:designer', { detail: user }))
+        setEditing(false)
+        if (window.LOOM_TOAST) window.LOOM_TOAST(editing ? T('atl.saved', 'Сохранено!') : T('dz.applied', 'Готово! Теперь вы дизайнер LOOM.'), 'success')
         loadStats()
         loadWorks()
       } catch (e) {
-        flash('dz-apply-msg', 'dz-apply-err', '', e.message)
+        if (e.status === 409) fieldErr('dz-handle', T('dz.handleTaken', 'Этот ник уже занят. Выберите другой.'))
+        else $('dz-apply-err').textContent = errText(e)
       } finally {
         btn.disabled = false
       }
     })
 
-    // "Изменить" reopens the same form, prefilled.
-    const edit = $('dz-edit-btn')
-    if (edit) edit.addEventListener('click', () => {
-      const intro = $('dz-intro')
-      if (!intro) return
-      intro.style.display = ''
-      const b = $('dz-apply-btn')
-      if (b) { b.removeAttribute('data-i18n'); b.textContent = T('dz.saveProfile', 'Сохранить') }
-      intro.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    })
+    $('dz-edit-btn').addEventListener('click', () => setEditing(true))
+    $('dz-edit-cancel').addEventListener('click', () => { renderIdentity(); setEditing(false) })
+    $('dz-handle').addEventListener('input', () => fieldErr('dz-handle', ''))
   }
 
   async function loadCategories() {
@@ -252,17 +307,19 @@
     const info = $('dz-file-info')
     const drop = $('dz-drop')
     flash('dz-submit-msg', 'dz-submit-err', '', '')
+    fieldErr('dz-file', '')
+    if (file.size > 15 * 1024 * 1024) { fieldErr('dz-file', T('dz.tooBig', 'Файл должен быть не больше 15 МБ.')); return }
 
     const dims = await readImageSize(file)
     if (!dims) {
-      flash('dz-submit-msg', 'dz-submit-err', '', T('dz.notImage', 'Это не похоже на картинку.'))
+      fieldErr('dz-file', T('dz.notImage', 'Это не похоже на картинку.'))
       return
     }
     const long = Math.max(dims.width, dims.height)
     // Refuse here rather than after the upload: the server rejects it anyway,
     // and a wasted upload on a phone connection is a bad way to find out.
     if (long < MIN_LONG_EDGE) {
-      flash('dz-submit-msg', 'dz-submit-err', '',
+      fieldErr('dz-file',
         T('dz.tooSmall', 'Минимум {n} px по длинной стороне — у вас {w}×{h}.')
           .replace('{n}', MIN_LONG_EDGE).replace('{w}', dims.width).replace('{h}', dims.height))
       URL.revokeObjectURL(dims.url)
@@ -277,9 +334,6 @@
         Math.round(file.size / 1024) + ' KB'
     }
     pending = { file: file, width: dims.width, height: dims.height, name: file.name, key: null }
-
-    const t = $('dz-title')
-    if (t && !t.value) t.value = file.name.replace(/\.[a-z0-9]+$/i, '').slice(0, 80)
   }
 
   function bindUpload() {
@@ -301,23 +355,26 @@
       if (f) acceptFile(f)
     })
 
+    $('dz-markup').addEventListener('input', paintEarn)
+    ;['dz-title', 'dz-markup', 'dz-category'].forEach((id) => $(id).addEventListener('input', () => fieldErr(id, '')))
+
     const submit = $('dz-submit-btn')
     if (!submit) return
     submit.addEventListener('click', async () => {
       const title = ($('dz-title').value || '').trim()
       if (!pending) {
-        flash('dz-submit-msg', 'dz-submit-err', '', T('dz.needFile', 'Сначала выберите файл.'))
+        fieldErr('dz-file', T('dz.needFile', 'Сначала выберите файл.'))
         return
       }
       if (!title || title.length > 80) {
-        flash('dz-submit-msg', 'dz-submit-err', '', T('artwork_title', 'Название должно содержать от 1 до 80 символов.'))
+        fieldErr('dz-title', T('artwork_title', 'Название должно содержать от 1 до 80 символов.'))
         return
       }
       const categoryId = Number($('dz-category').value)
-      if (!categoryId) { flash('dz-submit-msg', 'dz-submit-err', '', T('artwork_category', 'Выберите действующую категорию.')); return }
+      if (!categoryId) { fieldErr('dz-category', T('artwork_category', 'Выберите действующую категорию.')); return }
       const markup = Number($('dz-markup').value)
       if (!$('dz-markup').value || !Number.isInteger(markup) || markup < 0 || markup > 200000) {
-        flash('dz-submit-msg', 'dz-submit-err', '', T('artwork_markup', 'Наценка — целое число от 0 до 200 000 сум.')); return
+        fieldErr('dz-markup', T('artwork_markup', 'Наценка — целое число от 0 до 200 000 сум.')); return
       }
       submit.disabled = true
       const original = submit.textContent
@@ -332,8 +389,9 @@
           const up = await fetch(API + '/api/uploads', {
             method: 'POST', body: fd, credentials: 'include', headers: authHeaders(),
           })
+          // 400 here is always about the file itself (type or content)
+          if (!up.ok) throw Object.assign(new Error('HTTP ' + up.status), { status: up.status, code: up.status === 400 ? 'invalid_file_key' : '' })
           const upData = await up.json()
-          if (!up.ok) throw new Error(upData.error || 'Upload failed')
           pending.key = upData.key
         }
         await api('/api/designer/artworks', {
@@ -355,7 +413,9 @@
         loadWorks()
         loadStats()
       } catch (e) {
-        flash('dz-submit-msg', 'dz-submit-err', '', e.message)
+        const at = { artwork_title: 'dz-title', artwork_markup: 'dz-markup', artwork_category: 'dz-category', invalid_file_key: 'dz-file' }[e.code]
+        if (at) fieldErr(at, errText(e))
+        else flash('dz-submit-msg', 'dz-submit-err', '', errText(e))
         if (e.code === 'artwork_category') loadCategories()
       } finally {
         submit.disabled = false
@@ -373,6 +433,7 @@
     const category = $('dz-category'); if (category) category.value = ''
     ;['dz-title', 'dz-tags'].forEach((id) => { const n = $(id); if (n) n.value = '' })
     const m = $('dz-markup'); if (m) m.value = '0'
+    paintEarn()
     const info = $('dz-file-info'); if (info) info.textContent = ''
     const file = $('dz-file'); if (file) file.value = ''
   }
@@ -401,12 +462,7 @@
       loadWorks()
     }
 
-    if (window.location.hash === '#designer') {
-      setTimeout(() => {
-        const btn = document.querySelector('[data-tab="designer"]')
-        if (btn) btn.click()
-      }, 60)
-    }
+    if (window.LOOM_FAV) window.LOOM_FAV.tee().then((n) => { tee = n; paintEarn() })
 
     window.addEventListener('loom:langchange', () => {
       loadCategories()

@@ -12,7 +12,8 @@
 
    Public API: window.LOOM_CART = { load, sync, add, remove, removeLater,
    setQty, uploadModel, open, state, updateBadge, openDrawer(from,
-   {added}), drawerOn, more(box, opts), deliveryFee, reorder(orderId) }
+   {added}), drawerOn, more(box, opts), deliveryFee, reorder(orderId),
+   products(), plainInto(img, item) }
 
    state = { items, total (items only), delivery, payable (items +
    delivery), failed (true when the last load could not reach the
@@ -31,7 +32,7 @@
   var EMPTY = function () { return { items: [], total: 0, delivery: 0, payable: 0 }; };
   var state = EMPTY();
   var thumbCache = {};   // itemId → objectURL (authenticated blob fetch)
-  var qtyTimers = {};    // itemId → debounce timer for PATCH
+  var want = {};         // itemId → quantity change the server has not confirmed yet
 
   function api() {
     if (window.LOOM_CONFIG && window.LOOM_CONFIG.API_BASE) return window.LOOM_CONFIG.API_BASE;
@@ -105,12 +106,18 @@
     updateBadge();
     return state;
   }
-  async function load() {
+  /* keep: a failed reload leaves the lines on screen (after a failed change) */
+  async function load(keep) {
+    keep = keep === true;
     try {
       var res = await fetch(api() + '/api/cart', { headers: authHeaders(false), credentials: 'include' });
-      if (res.ok) state = hidePending(await res.json());
-      else { state = EMPTY(); state.failed = res.status !== 401; }
-    } catch (e) { state = EMPTY(); state.failed = true; }
+      if (res.ok) {
+        var json = await res.json();
+        // a colour we have no name for: the product list knows it
+        if ((json.items || []).some(function (i) { var h = hexOf(i); return h && !colorName(h); })) await products();
+        state = hidePending(json);
+      } else if (!keep) { state = EMPTY(); state.failed = res.status !== 401; }
+    } catch (e) { if (!keep) { state = EMPTY(); state.failed = true; } }
     updateBadge();
     return state;
   }
@@ -151,13 +158,23 @@
     else toast(t('atl.reorder.done', 'Savatga qayta qo‘shildi'), 'success');
   }
   async function remove(id) {
+    if (want[id]) { clearTimeout(want[id].timer); delete want[id]; }
     try {
       var res = await fetch(api() + '/api/cart/' + encodeURIComponent(id), {
         method: 'DELETE', headers: authHeaders(false), credentials: 'include',
         keepalive: true, // a delayed removal may be sent while the page closes
       });
-      if (res.ok) sync(await res.json());
-    } catch (e) { /* keep current state */ }
+      if (res.ok || res.status === 404) { // 404: already gone, in another tab
+        if (res.ok) sync(await res.json()); else await load(true);
+        return true;
+      }
+    } catch (e) { /* said below */ }
+    changeFailed();
+    return false;
+  }
+  function changeFailed() {
+    toast(t('atl.cart.saveErr', 'Savat o‘zgarmadi. Internetni tekshirib, qayta urinib ko‘ring.'), 'error');
+    load(true);
   }
   function retotal() {
     state.total = state.items.reduce(function (s, i) { return s + i.unit_price * i.quantity; }, 0);
@@ -166,19 +183,49 @@
   function setQty(id, qty) {
     qty = Math.max(1, Math.min(99, qty | 0));
     var item = state.items.find(function (i) { return i.id === id; });
-    if (item) item.quantity = qty; // optimistic
+    if (!item) return;
+    var w = want[id] || (want[id] = { was: item.quantity });
+    item.quantity = w.qty = qty; // optimistic
     retotal();
     updateBadge();
-    clearTimeout(qtyTimers[id]);
-    qtyTimers[id] = setTimeout(async function () {
-      try {
-        var res = await fetch(api() + '/api/cart/' + id, {
-          method: 'PATCH', headers: authHeaders(true), credentials: 'include',
-          body: JSON.stringify({ quantity: qty }),
-        });
-        if (res.ok) sync(await res.json());
-      } catch (e) { /* next load reconciles */ }
-    }, 350);
+    clearTimeout(w.timer);
+    w.timer = setTimeout(function () { sendQty(id); }, 350);
+  }
+  /* One PATCH at a time per line, always with the newest quantity. Resolves
+     true once the server has it; on a failure the line goes back to the last
+     quantity the server confirmed. now: the page is closing, do not wait for
+     the PATCH on its way. */
+  function sendQty(id, now) {
+    var w = want[id];
+    if (!w) return Promise.resolve(true);
+    clearTimeout(w.timer);
+    if (w.busy && !now) return w.busy.then(function (ok) { return ok && sendQty(id); });
+    var sent = w.qty;
+    w.busy = fetch(api() + '/api/cart/' + encodeURIComponent(id), {
+      method: 'PATCH', headers: authHeaders(true), credentials: 'include', keepalive: true,
+      body: JSON.stringify({ quantity: sent }),
+    }).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    }).then(function (json) {
+      w.busy = null;
+      w.was = sent;
+      if (want[id] === w && w.qty === sent) delete want[id];
+      sync(json);
+      return true;
+    }).catch(function () {
+      w.busy = null;
+      if (want[id] !== w) return true; // the line was removed meanwhile
+      clearTimeout(w.timer);
+      delete want[id];
+      var item = state.items.find(function (i) { return String(i.id) === String(id); });
+      if (item) item.quantity = w.was;
+      retotal();
+      updateBadge();
+      changeFailed();
+      return false;
+    });
+    return w.busy;
   }
 
   /* ── remove with Undo (LOOM-382) ──────────────────────────────
@@ -187,8 +234,10 @@
      page, or going to checkout, sends the waiting deletes first. */
   var pending = {}; // itemId → send()
   function hidePending(json) {
-    if (json && Array.isArray(json.items) && Object.keys(pending).length) {
+    if (json && Array.isArray(json.items) && Object.keys(pending).length + Object.keys(want).length) {
       json.items = json.items.filter(function (i) { return !pending[i.id]; });
+      // an older answer must not undo a newer tap
+      json.items.forEach(function (i) { if (want[i.id]) i.quantity = want[i.id].qty; });
       json.total = json.items.reduce(function (s, i) { return s + i.unit_price * i.quantity; }, 0);
       json.payable = json.total + (json.delivery || 0);
     }
@@ -197,40 +246,69 @@
   function removeLater(id) {
     var at = state.items.findIndex(function (i) { return String(i.id) === String(id); });
     if (at < 0 || !window.LOOM_TOAST) return remove(id); // no toast, no Undo
-    var item = state.items.splice(at, 1)[0], key = item.id, dismiss = null;
+    var item = state.items.splice(at, 1)[0], key = item.id, dismiss = null, sent = null;
+    if (want[key]) clearTimeout(want[key].timer); // a waiting quantity goes only with Undo
     retotal();
     updateBadge();
     var timer = setTimeout(send, 5000);
+    function back() {
+      delete pending[key];
+      if (!state.items.some(function (i) { return i.id === key; })) state.items.splice(Math.min(at, state.items.length), 0, item);
+      retotal();
+      updateBadge();
+    }
     function send() {
       clearTimeout(timer);
-      if (!pending[key]) return Promise.resolve();
-      delete pending[key];
+      if (sent) return sent;
+      if (!pending[key]) return Promise.resolve(true);
+      if (want[key]) item.quantity = want[key].was;
       if (dismiss) dismiss();
-      return remove(key);
+      sent = remove(key).then(function (ok) {
+        if (ok) delete pending[key]; else back();
+        return ok;
+      });
+      return sent;
     }
     pending[key] = send;
     dismiss = window.LOOM_TOAST(t('atl.cart.removed', 'Savatdan olib tashlandi'), 'info', 5000, {
       label: t('atl.cart.undo', 'Qaytarish'),
       run: function () {
-        if (!pending[key]) return;
+        if (!pending[key] || sent) return;
         clearTimeout(timer);
-        delete pending[key];
-        state.items.splice(Math.min(at, state.items.length), 0, item);
-        retotal();
-        updateBadge();
+        back();
+        sendQty(key);
       },
     });
     return Promise.resolve();
   }
-  function flush() {
-    return Promise.all(Object.keys(pending).map(function (k) { return pending[k](); }));
+  /* Sends every waiting removal and quantity. Resolves true when all landed. */
+  function flush(now) {
+    return Promise.all(Object.keys(pending).map(function (k) { return pending[k](); })
+      .concat(Object.keys(want).filter(function (k) { return !pending[k]; }).map(function (k) { return sendQty(k, now); })))
+      .then(function (r) { return r.every(Boolean); });
   }
-  window.addEventListener('pagehide', flush);
+  window.addEventListener('pagehide', function () { flush(true); });
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a[href="checkout.html"]');
-    if (!a || !Object.keys(pending).length || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    // a line that is no longer sold would only be refused at the very end
+    if (state.items.some(function (i) { return i.unavailable; })) {
+      e.preventDefault();
+      var del = document.querySelector('[data-cp-off]');
+      if (!del) { location.href = 'cart.html'; return; }
+      toast(t('atl.cart.offHold', 'Avval sotuvda yo‘q mahsulotni o‘chiring.'), 'warning');
+      del.scrollIntoView({ block: 'center' });
+      del.focus({ preventScroll: true });
+      return;
+    }
+    if (!Object.keys(pending).length && !Object.keys(want).length) return;
     e.preventDefault();
-    flush().then(function () { location.href = a.href; });
+    if (a.getAttribute('aria-busy') === 'true') return;
+    a.setAttribute('aria-busy', 'true');
+    flush().then(function (ok) {
+      a.removeAttribute('aria-busy');
+      if (ok) location.href = a.href;
+    });
   });
 
   /* ── 3D review model: background upload that outlives the page ──
@@ -293,7 +371,7 @@
     /* the side with the print: a back-only print shows the back (LOOM-405) */
     var back = item.back_mockup_key && item.back_print_key && !item.front_print_key;
     var key = back ? 'back-mockup' : item.front_mockup_key ? 'front-mockup' : item.back_mockup_key ? 'back-mockup' : null;
-    if (!key) return;
+    if (!key) { plainInto(imgEl, item); return; }
     var cacheKey = item.id + ':' + key;
     if (thumbCache[cacheKey]) { imgEl.src = thumbCache[cacheKey]; imgEl.style.display = 'block'; return; }
     fetch(api() + '/api/cart/' + item.id + '/file/' + key, { headers: authHeaders(false), credentials: 'include' })
@@ -308,19 +386,63 @@
       .catch(function () { /* icon fallback stays */ });
   }
 
+  /* GET /api/products once per page: garments on sale */
+  var productsP = null;
+  function products() {
+    productsP = productsP || fetch(api() + '/api/products')
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) {
+        var list = d.products || [];
+        list.forEach(function (p) {
+          ((p.config && p.config.colors) || []).forEach(function (c) {
+            var k = String(c.hex || '').toUpperCase();
+            if (k && !COLOR_NAMES[k]) COLOR_NAMES[k] = { ru: c.name_ru, uz: c.name_uz, en: c.name_en };
+          });
+        });
+        return list;
+      })
+      .catch(function () { productsP = null; return []; });
+    return productsP;
+  }
+  /* A garment without a print has no mockup: its photo in the line's colour,
+     the same multiply tint and black lift as product.js (DARK, LOOM-359). */
+  var PHOTO = {
+    'tshirt-regular': 'images/home/hero-tee-640-v1.webp',
+    'hoodie-regular': 'images/garments/hoodie-front-640-v1.webp',
+    'sweatshirt': 'images/garments/sweatshirt-front-640-v1.webp',
+  };
+  function hexOf(item) {
+    try { var h = JSON.parse(item.design_json || '{}').shirtColor; return /^#[0-9a-f]{6}$/i.test(h || '') ? h : ''; } catch (e) { return ''; }
+  }
+  function plainInto(imgEl, item) {
+    var hex = hexOf(item);
+    try { if (!hex || !JSON.parse(item.design_json).plain) return; } catch (e) { return; }
+    products().then(function (list) {
+      var p = list.filter(function (x) { return x.id === item.product_id; })[0];
+      var src = p && PHOTO[p.slug];
+      if (!src || !imgEl.parentNode) return;
+      var n = parseInt(hex.slice(1), 16), dark = Math.max(n >> 16, (n >> 8) & 255, n & 255) < 24;
+      var u = 'url(' + src + ')', bg = (dark ? [u, u, u, u] : [u]).map(function (x) { return x + ' center/contain no-repeat'; }).join(',');
+      var old = imgEl.previousElementSibling;
+      if (old) old.remove();
+      imgEl.insertAdjacentHTML('beforebegin', '<span aria-hidden="true" style="display:block;width:100%;height:100%;background:' + bg + ',' + (dark ? '#505050' : hex) +
+        ';background-blend-mode:multiply;-webkit-mask:' + u + ' center/contain no-repeat;mask:' + u + ' center/contain no-repeat"></span>');
+    });
+  }
+
   /* ── design summary line (colour · size · text · logo) ──────── */
   var COLOR_NAMES = { '#FFFFFF': { ru: 'Белый', uz: 'Oq', en: 'White' }, '#000000': { ru: 'Чёрный', uz: 'Qora', en: 'Black' }, '#1F2937': { ru: 'Тёмный', uz: 'To‘q', en: 'Dark' } };
   function colorName(hex) {
     if (!hex) return '';
     var lang = (window.LOOM_I18N && window.LOOM_I18N.getLang()) || 'ru';
     var e = COLOR_NAMES[String(hex).toUpperCase()];
-    return e ? (e[lang] || e.ru) : hex;
+    return e ? (e[lang] || e.ru || '') : ''; // never show a colour code
   }
   function summarize(designJson) {
     var d = {};
     try { d = JSON.parse(designJson || '{}'); } catch (e) { d = {}; }
     var bits = [];
-    if (d.shirtColor) bits.push(colorName(d.shirtColor));
+    if (colorName(d.shirtColor)) bits.push(colorName(d.shirtColor));
     if (d.size) bits.push(d.size);
     var txt = d.front && d.front.text && d.front.text.content;
     if (txt) bits.push('«' + txt + '»');
@@ -410,11 +532,11 @@
             '<b class="atl-num">' + desc(fmt(it.unit_price * it.quantity)) + '</b></div>';
         }).join('') : '') + '</div>' +
       '<div class="atl-drw-ft"><div class="atl-price-lines">' +
-        '<div><span>' + desc(t('atl.cart.delivDays', 'Yetkazish · 2–4 kun')) + '</span><span>' + desc(fmt(delivery)) + '</span></div>' +
+        '<div><span>' + desc(t('atl.sum.delivery', 'Yetkazib berish')) + '</span><span>' + desc(fmt(delivery)) + '</span></div>' +
         '<div class="atl-price-tot"><span>' + desc(t('atl.cart.totalN', 'Jami · {n} ta').replace('{n}', n)) + '</span><span>' + desc(fmt(payable)) + '</span></div></div>' +
         '<a class="atl-btn atl-btn-p atl-btn-w" href="checkout.html">' + desc(t('atl.cart.checkout', 'Rasmiylashtirish')) + '</a>' +
         '<a class="atl-btn atl-btn-w" href="cart.html">' + desc(t('atl.cart.open', 'Savatni ochish')) + '</a>' +
-        '<p class="atl-sm atl-drw-note">' + desc(t('atl.cart.payCod', 'Qabul qilganda to‘lov')) + '</p></div>';
+        '<p class="atl-sm atl-drw-note">' + desc(t('atl.prod.deliverySub', 'Toshkentda ishlab chiqarishdan keyin 2–4 ish kuni') + '. ' + t('atl.cart.payWays', 'Karta yoki qabul qilganda to‘lov') + '.') + '</p></div>';
   }
   function drawerHtml() {
     var items = state.items || [];
@@ -578,16 +700,11 @@
      button that opens the product page: nothing is added without a
      size (no default size, Tim's rule). opts: { exclude: productId,
      title, sub }. Hidden when the API gives nothing to show. */
-  var moreList = null;
   function more(box, opts) {
     if (!box) return;
     opts = opts || {};
-    moreList = moreList || fetch(api() + '/api/products')
-      .then(function (r) { return r.ok ? r.json() : { products: [] }; })
-      .then(function (d) { return (d.products || []).filter(function (p) { return p.active && (p.product_type || 'custom') !== 'ready'; }); })
-      .catch(function () { return []; });
-    moreList.then(function (list) {
-      list = list.filter(function (p) { return p.id !== opts.exclude; }).slice(0, 4);
+    products().then(function (list) {
+      list = list.filter(function (p) { return p.active && (p.product_type || 'custom') !== 'ready' && p.id !== opts.exclude; }).slice(0, 4);
       box.hidden = !list.length;
       if (!list.length) return;
       var F = window.LOOM_FAV;
@@ -623,7 +740,7 @@
     productName: productName,
     load: load, sync: sync, add: add, remove: remove, removeLater: removeLater, setQty: setQty, uploadModel: uploadModel,
     open: open, updateBadge: updateBadge, toast: toast, openDrawer: openDrawer, closeDrawer: closeDrawer, drawerOn: drawerOn,
-    more: more, deliveryFee: deliveryFee, reorder: reorder,
+    more: more, deliveryFee: deliveryFee, reorder: reorder, products: products, plainInto: plainInto,
     thumbInto: thumbInto, summarize: summarize,
     get state() { return state; },
   };

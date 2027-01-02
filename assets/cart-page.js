@@ -52,19 +52,21 @@
   function line(it) {
     var meta = C.summarize(it.design_json).join(' · ');
     var F = window.LOOM_FAV;
-    var edit = hasDesign(it)
+    var off = it.unavailable;
+    var edit = hasDesign(it) && !off
       ? '<a class="cp-ed" href="configurator.html?item=' + encodeURIComponent(it.id) + '">' + ic('edit') + esc(t('atl.cart.editDesign', 'Dizaynni tahrirlash')) + '</a>'
       : '';
     var fav = F && it.product_id
       ? '<button type="button" class="atl-cart-act" data-fav="product:' + esc(it.product_id) + '" aria-pressed="' + F.on('product', it.product_id) + '">' + ic('heart') + esc(t('atl.cart.toFav', 'Sevimlilarga')) + '</button>'
       : '';
-    return '<div class="atl-row atl-cart-row" data-id="' + esc(it.id) + '">' +
+    return '<div class="atl-row atl-cart-row' + (off ? ' is-off' : '') + '" data-id="' + esc(it.id) + '">' +
         '<span class="atl-cv atl-thumb">' + ic('shirt') + '<img alt="" loading="lazy" decoding="async" style="display:none"></span>' +
         '<b class="cp-nm">' + esc(C.productName(it)) + '</b>' +
         '<b class="cp-pr atl-num" data-price></b>' +
         (meta ? '<i class="cp-mt">' + esc(meta) + '</i>' : '') +
         edit +
-        (it.unavailable ? '<span class="atl-warn">' + esc(t('cfg.productUnavailable', 'Bu mahsulot hozir mavjud emas')) + '</span>' : '') +
+        (off ? '<span class="cp-off"><span class="atl-warn">' + esc(t('atl.cart.off', 'Endi sotuvda yo‘q. Buyurtma berish uchun uni o‘chiring.')) + '</span>' +
+          '<button type="button" class="atl-btn" data-act="del" data-cp-off>' + esc(t('atl.cart.remove', 'O‘chirish')) + '</button></span></div>' :
         '<span class="atl-cart-ctl">' +
           '<span class="atl-qty" role="group" aria-label="' + esc(C.productName(it)) + '">' +
             '<button type="button" data-act="dec">−</button>' +
@@ -74,7 +76,7 @@
           fav +
           '<button type="button" class="atl-cart-act" data-act="del">' + ic('trash') + esc(t('atl.cart.remove', 'O‘chirish')) + '</button>' +
         '</span>' +
-      '</div>';
+      '</div>');
   }
 
   var drawnIds = null, drawnLang = null;
@@ -99,7 +101,7 @@
     var h1 = $('cp-h1');
     if (h1) {
       h1.removeAttribute('data-i18n');
-      h1.hidden = !items.length;
+      h1.hidden = !items.length && !s.failed;
       h1.innerHTML = esc(t('atl.cart.title', 'Savat')) + (n ? ' <span>' + esc(t('atl.cart.nItems', '{n} ta mahsulot').replace('{n}', n)) + '</span>' : '');
     }
     document.title = 'LOOM — ' + t('atl.cart.title', 'Savat');
@@ -108,7 +110,7 @@
     // Rebuild the list only when the lines change; quantity updates patch
     // in place so focus stays on the +/− button.
     var lang = window.LOOM_I18N && window.LOOM_I18N.getLang ? window.LOOM_I18N.getLang() : '';
-    var ids = items.map(function (i) { return i.id; }).join(',');
+    var ids = items.map(function (i) { return i.id + (i.unavailable ? '!' : ''); }).join(',');
     var box = $('cp-items');
     if (ids !== drawnIds || lang !== drawnLang) {
       box.innerHTML = items.map(line).join('');
@@ -123,22 +125,27 @@
     items.forEach(function (it) {
       var row = box.querySelector('[data-id="' + it.id + '"]');
       if (!row) return;
-      row.querySelector('[data-qty]').textContent = it.quantity;
       row.querySelector('[data-price]').textContent = som(it.unit_price * it.quantity);
+      if (it.unavailable) return; // no stepper, only Remove
+      row.querySelector('[data-qty]').textContent = it.quantity;
       // − at 1 takes the line out (canvas L501), so it says so
       row.querySelector('[data-act="dec"]').setAttribute('aria-label', it.quantity <= 1 ? t('atl.cart.remove', 'O‘chirish') : t('atl.cart.dec', 'Kamaytirish'));
       row.querySelector('[data-act="inc"]').disabled = it.quantity >= 99;
     });
     var delivery = s.delivery || 0;
-    $('cp-ship').textContent = t('atl.cart.ship', '2–4 kunda yetkazamiz · {fee}').replace('{fee}', som(C.deliveryFee())) + '.';
-    $('cp-ship-pay').textContent = t('atl.cart.payCod', 'Qabul qilganda to‘lov') + '.';
-    $('cp-ship-m').textContent = t('atl.cart.shipShort', '2–4 kun · {fee}').replace('{fee}', som(C.deliveryFee()));
-    $('cp-dcard-fee').textContent = som(C.deliveryFee());
-    $('cp-sub-l').textContent = t('atl.cart.itemsN', 'Mahsulotlar · {n} ta').replace('{n}', n);
+    $('cp-ship').textContent = t('atl.prod.delivery', 'Yetkazish {amount}').replace('{amount}', som(C.deliveryFee())) + '.';
+    $('cp-ship-pay').textContent = t('atl.prod.deliverySub', 'Toshkentda ishlab chiqarishdan keyin 2–4 ish kuni') + '.';
+    $('cp-ship-m').textContent = title;
+    $('cp-sub-l').textContent = $('cp-sub-l-m').textContent = t('atl.cart.itemsN', 'Mahsulotlar · {n} ta').replace('{n}', n);
+    // with an unsold line the server refuses the whole order
+    var hold = items.some(function (i) { return i.unavailable; });
+    [$('cp-cta'), document.querySelector('.cp-bar-go')].forEach(function (a) {
+      if (hold) a.setAttribute('aria-disabled', 'true'); else a.removeAttribute('aria-disabled');
+    });
     var payable = typeof s.payable === 'number' ? s.payable : (s.total || 0) + delivery;
-    $('cp-sub').textContent = som(s.total || 0);
-    $('cp-deliv').textContent = som(delivery);
-    $('cp-total').textContent = som(payable);
+    $('cp-sub').textContent = $('cp-sub-m').textContent = som(s.total || 0);
+    $('cp-deliv').textContent = $('cp-deliv-m').textContent = som(delivery);
+    $('cp-total').textContent = $('cp-total-m').textContent = som(payable);
     $('cp-bar-total').textContent = som(payable);
     var sr = document.querySelector('[data-cp-sr]');
     if (sr) sr.textContent = ' · ' + som(payable);
@@ -173,8 +180,8 @@
         // gone at once, sent after 5 s unless Undo (cart.js, LOOM-382)
         (C.removeLater || C.remove)(it.id).then(function () {
           // the line is gone: keep keyboard focus on the page, not on <body>
-          var next = document.querySelector('#cp-items button[data-act="' + act + '"]') || $('cp-empty-cta');
-          if (next && next.offsetParent) next.focus();
+          var next = Array.prototype.filter.call(document.querySelectorAll('#cp-items button, #cp-empty-cta'), function (x) { return x.offsetParent; })[0];
+          if (next) next.focus({ preventScroll: true });
         });
       } else {
         C.setQty(it.id, it.quantity + (act === 'inc' ? 1 : -1));

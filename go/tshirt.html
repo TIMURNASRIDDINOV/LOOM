@@ -10,15 +10,18 @@
   <meta name="robots" content="noindex" />
   <meta name="theme-color" content="#f5f5f2" />
   <title>LOOM — Futbolkangizni Telegram'da yarating</title>
+  <script src="/assets/boot.js?v=11"></script>
   <link rel="icon" href="/favicon.ico" sizes="any" />
   <link rel="apple-touch-icon" href="/images/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/assets/atelye.css?v=14" />
+  <link rel="stylesheet" href="/assets/atelye.css?v=16" />
   <style>
     main { min-height: 100dvh; max-width: 440px; margin: 0 auto; padding: calc(20px + var(--atl-st)) 16px calc(24px + var(--atl-sb)); display: flex; flex-direction: column; gap: 20px; }
     .go-art { flex: 1 1 auto; min-height: 220px; border-radius: var(--r-panel); display: grid; place-items: center; overflow: hidden; }
     .go-art img { width: 78%; max-width: 340px; height: auto; }
+    .go-pr { margin-top: -10px; color: var(--mut); font-variant-numeric: tabular-nums; }
+    .go-pr b { color: var(--ink); font-size: 18px; }
     .go-btn { height: 56px; font-size: 16px; }
     .go-alt { align-self: center; color: var(--mut); }
   </style>
@@ -27,9 +30,11 @@
   <main>
     <span class="atl-wm" aria-label="LOOM">LOOM<i></i></span>
     <div class="atl-cv go-art" aria-hidden="true">
-      <img src="/images/home/hero-tee-v1.webp" alt="" width="1200" height="1200" decoding="async" fetchpriority="high">
+      <img src="/images/templates/only-you-v1.webp" alt="" width="640" height="640" decoding="async" fetchpriority="high">
     </div>
     <h1 class="atl-t1">Futbolkangizni Telegram'da yarating</h1>
+    <!-- Keep equal to the live tee price and the delivery fee (atl.cat.trustDel). -->
+    <p class="go-pr"><b>220&nbsp;000 so‘m</b> · yetkazish 30&nbsp;000 so‘m</p>
     <a id="go" class="atl-btn atl-btn-p atl-btn-w go-btn" href="https://t.me/looom_design_bot?startapp=tshirt-regular__reel_print_nov26_bot">Telegram'da ochish</a>
     <a id="web" class="atl-lnk go-alt" href="/configurator?slug=tshirt-regular">Saytda davom etish</a>
   </main>
@@ -46,5 +51,7 @@
       document.getElementById('web').href = '/configurator?' + w.toString()
     })()
   </script>
+  <script src="/assets/config.js?v=11"></script>
+  <script defer src="/assets/track.js?v=6"></script>
 </body>
 </html>

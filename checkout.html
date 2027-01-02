@@ -17,13 +17,18 @@
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
   <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/atelye.css?v=14">
+  <link rel="stylesheet" href="assets/atelye.css?v=16">
   <style>
     /* Checkout only (LOOM-323 phase 9). Shared parts come from atelye.css. */
     .atl-fs legend { display: flex; gap: 8px; align-items: center; }
     .atl-fs legend b { width: 24px; height: 24px; border-radius: 6px; background: var(--ink); color: var(--surface); display: grid; place-items: center; font-size: 12.5px; flex: none; }
     .atl-radios { display: flex; flex-direction: column; gap: 8px; }
     .atl-co-form { gap: 28px; }
+    .atl-co-form .atl-addr-line-text small { display: block; margin-top: 2px; font-size: 13px; color: var(--mut); }
+    .atl-co-form .atl-addr-line-text { font-size: 15px; }
+    .atl-co-form .atl-addr-search-input[aria-invalid="true"] { box-shadow: inset 0 0 0 2px var(--alert); }
+    #co-banner .atl-btn { align-self: flex-start; color: var(--ink); }
+    #co-bar .atl-abar-pr b { font-size: 17px; }
     .atl-co-sum .atl-row { min-height: 64px; }
     .atl-co-sum .atl-thumb { width: 48px; height: 54px; }
     /* Who receives it (LOOM-396): "me" holds the contact fields, "someone
@@ -38,6 +43,7 @@
     /* Desktop (LOOM-333): contact on one line, options in one panel,
        address details in four columns. */
     @media (min-width: 900px) {
+      main { min-height: 100vh; } /* the footer stays below the fold while data loads */
       .atl-co-form { gap: 36px; }
       .atl-co-me { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; align-items: start; }
       .atl-co-me > .atl-banner { grid-column: 1 / -1; }
@@ -99,7 +105,8 @@
         <div class="atl-radios" role="radiogroup" id="co-addr-choice" hidden></div>
         <div id="co-address"></div>
         <span class="atl-ferr" id="co-addr-err" hidden></span>
-        <div class="atl-g2">
+        <div class="atl-g2" role="group" aria-labelledby="co-opt">
+          <p class="atl-field-l" id="co-opt" style="grid-column:1/-1;margin:0"><span data-i18n="atl.co.details">Kuryer uchun tafsilotlar</span> <i>· <span data-i18n="atl.optional">ixtiyoriy</span></i></p>
           <div class="atl-field"><label class="atl-field-l" for="co-entrance" data-i18n="atl.co.entrance">Podyezd</label><input class="atl-inp" id="co-entrance" inputmode="numeric" maxlength="10"></div>
           <div class="atl-field"><label class="atl-field-l" for="co-apartment" data-i18n="atl.co.apt">Xonadon</label><input class="atl-inp" id="co-apartment" maxlength="10"></div>
           <div class="atl-field"><label class="atl-field-l" for="co-floor" data-i18n="atl.co.floor">Qavat</label><input class="atl-inp" id="co-floor" inputmode="numeric" maxlength="10"></div>
@@ -178,27 +185,29 @@
         <div><span data-i18n="atl.sum.delivery">Yetkazib berish</span><span id="co-deliv">—</span></div>
         <div class="atl-price-tot"><span data-i18n="atl.sum.total">Jami</span><span id="co-total">—</span></div>
       </div>
+      <p class="atl-hint atl-only-d" id="co-next" hidden></p>
       <button type="button" class="atl-btn atl-btn-p atl-btn-w atl-only-d" id="co-place" data-co-place data-tma-main><span data-co-label>Buyurtma berish</span></button>
-      <p class="atl-sm" data-i18n="atl.co.terms">Davom etish orqali siz buyurtma va yetkazib berish shartlariga rozilik bildirasiz.</p>
+      <p class="atl-sm" data-i18n-html="atl.co.terms">Davom etish orqali siz <a href="privacy.html#terms" target="_blank" rel="noopener">buyurtma, yetkazib berish va qaytarish shartlariga</a> rozilik bildirasiz.</p>
     </aside>
   </div>
 </main>
 
-<div class="atl-abar" id="co-bar" hidden>
+<div class="atl-abar" id="co-bar" role="region" aria-label="Jami" data-i18n-attr="aria-label:atl.sum.total" hidden>
+  <span class="atl-abar-pr"><b id="co-bar-total">—</b><span id="co-bar-sub"></span></span>
   <button type="button" class="atl-btn atl-btn-p" data-co-place><span data-co-label>Buyurtma berish</span></button>
 </div>
 
 <script src="assets/config.js?v=11"></script>
-<script src="assets/i18n.js?v=89"></script>
-<script src="assets/auth.js?v=7"></script>
+<script src="assets/i18n.js?v=92"></script>
+<script src="assets/auth.js?v=9"></script>
 <script src="assets/sheet-drag.js?v=1"></script>
 <script src="assets/tma.js?v=7"></script>
-<script src="assets/shell.js?v=11"></script>
+<script src="assets/shell.js?v=13"></script>
 <script src="assets/track.js?v=6"></script>
 <script src="assets/analytics.js?v=5"></script>
 <script src="assets/toast.js?v=2"></script>
-<script src="assets/cart.js?v=18"></script>
-<script src="assets/address-picker.js?v=4"></script>
-<script src="assets/checkout.js?v=16"></script>
+<script src="assets/cart.js?v=20"></script>
+<script src="assets/address-picker.js?v=7"></script>
+<script src="assets/checkout.js?v=19"></script>
 </body>
 </html>

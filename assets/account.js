@@ -96,7 +96,7 @@
   const grp = (title, rows) => '<section class="atl-grp"><h2>' + esc(title) + '</h2><div class="atl-lst">' + rows + '</div></section>'
   const tgl = (on, label, attrs) => '<button type="button" class="atl-tgl" role="switch" aria-checked="' + !!on + '" aria-label="' + esc(label) + '"' + (attrs || '') + '><i></i></button>'
   function radio(name, value, title, sub, on) {
-    return '<button type="button" class="atl-opt" role="radio" data-' + name + '="' + value + '" aria-checked="' + !!on + '">' +
+    return '<button type="button" class="atl-opt" role="radio" tabindex="' + (on ? 0 : -1) + '" data-' + name + '="' + value + '" aria-checked="' + !!on + '">' +
       '<span class="atl-opt-rd"></span><span class="atl-opt-tx"><b>' + esc(title) + '</b>' + (sub ? '<i>' + esc(sub) + '</i>' : '') + '</span></button>'
   }
   function field(id, label, input, o) {
@@ -145,7 +145,9 @@
 
   /* ── state ───────────────────────────────────────────────────── */
   let user = null
-  let orders = null          // GET /api/me/orders, null until loaded
+  let booted = false         // the first "who am I" answer is in
+  let userErr = false        // GET /api/auth/me failed: we do not know who this is
+  let orders = null          // GET /api/me/orders: null loading, false failed
   let favs = null            // GET /api/me/favourites: null loading, false failed
   let armed = false          // delete: first press done
   let busy = false
@@ -231,6 +233,13 @@
   const panel = (rows) => '<div class="atl-panel atl-lst">' + rows + '</div>'
   const outBtn = () => '<button type="button" class="atl-lnk atl-acc-signout" data-act="logout">' + esc(T('atl.acc.signOut', 'Akkauntdan chiqish')) + '</button>'
   /* A guest-checkout account has no confirmed number: offer the Telegram sign-in. */
+  /* A failed request is never shown as "nothing here": title, advice, Try again. */
+  function failBlock(act, title, lead) {
+    return '<div class="atl-empty atl-center" role="alert"><h2 class="atl-t2">' + esc(title) + '</h2>' +
+      '<p class="atl-lead">' + esc(lead || T('atl.acc.failLead', 'Internetni tekshirib, qayta urinib ko‘ring.')) + '</p>' +
+      '<div class="atl-btns"><button type="button" class="atl-btn atl-btn-g" data-act="' + act + '">' + esc(T('atl.co.retry', 'Qayta urinish')) + '</button></div></div>'
+  }
+  const ordersFail = () => failBlock('retry-orders', T('atl.acc.ordersErr', 'Buyurtmalarni yuklab bo‘lmadi'))
   const verifyHref = (back) => 'login.html?next=' + encodeURIComponent(back)
 
   function hub() {
@@ -239,16 +248,25 @@
           '<span class="atl-cv">' + ic('user') + '</span>' +
           '<h1 class="atl-t2">' + esc(T('atl.acc.signIn', 'Kiring')) + '</h1>' +
           '<p class="atl-lead">' + esc(T('atl.acc.signInLead')) + '</p>' +
-          '<div class="atl-btns" style="width:100%;max-width:420px"><a class="atl-btn atl-btn-p" href="login.html?next=account.html">' + ic('tg', 1) + esc(T('atl.acc.signInBtn', 'Kirish')) + '</a></div>' +
+          '<div class="atl-btns" style="width:100%;max-width:420px"><a class="atl-btn atl-btn-p" href="' + verifyHref('account.html' + location.hash) + '">' + ic('tg', 1) + esc(T('atl.acc.signInBtn', 'Kirish')) + '</a></div>' +
         '</div>' +
         panel(row({ i: 'ruler', b: T('atl.acc.size', 'Mening o‘lchamim'), v: mySize(), href: '#size' }) +
           row({ i: 'help', b: T('atl.nav.help', 'Yordam'), href: 'help.html' }) +
           row({ i: 'gear', b: T('atl.acc.settings', 'Sozlamalar'), href: '#settings' }))
     }
     const name = displayName()
-    let ordersSub = ''
+    let ordersSub = orders === false ? T('atl.acc.ordersErr', 'Buyurtmalarni yuklab bo‘lmadi') : ''
+    let due = ''
     if (orders) {
-      const unpaid = orders.filter((o) => o.payment_method === 'p2p' && o.status === 'new' && (o.payment_status === 'unpaid' || o.payment_status === 'failed')).length
+      const owed = orders.filter(owes).sort((a, b) => (a.pay_deadline || 9e15) - (b.pay_deadline || 9e15))
+      const unpaid = owed.length
+      // The order with the least time left comes before everything else.
+      if (unpaid) {
+        const o = owed[0]
+        due = '<section class="atl-card"><div class="atl-acc-due"><h2 class="atl-t3">#' + esc(o.id) + ' · ' + esc(som(o.total_price)) + '</h2>' + pill(o) + '</div>' +
+          (o.pay_deadline ? '<p>' + esc(payIn(o)) + '</p>' : '') +
+          '<a class="atl-btn atl-btn-p atl-btn-w" href="order.html?id=' + encodeURIComponent(o.id) + '">' + esc(T('atl.co.toPay')) + '</a></section>'
+      }
       const review = orders.filter((o) => isOpen(o) && o.payment_status === 'pending').length
       if (unpaid || review) ordersSub = fill(T('atl.acc.ordersSub'), { unpaid, review })
     }
@@ -259,15 +277,16 @@
           '<a class="atl-btn" href="#delete">' + esc(T('atl.acc.delUndo', 'O‘chirishni bekor qilish')) + '</a></div></div>'
       : ''
     // Canvas L601: one header (avatar, name, phone, Tahrirlash), two groups, sign out.
-    return '<div class="atl-acc-me">' + avatar() + '<div><h1 class="atl-t2">' + esc(name || T('atl.nav.profile', 'Profil')) + '</h1>' +
+    return '<div class="atl-acc-me">' + avatar() + '<div><h1 class="atl-t2">' + esc(name || T('atl.acc.addName', 'Ismingizni qo‘shing')) + '</h1>' +
         (user.phone_verified ? '<p class="atl-sm atl-num">' + esc(fmtPhone(user.phone)) + '</p>'
           : '<p class="atl-sm"><a class="atl-warn" href="' + verifyHref('account.html') + '">' + esc(T('atl.acc.unverified', 'Tasdiqlanmagan')) + '</a></p>') +
         '</div><a class="atl-btn atl-acc-ed" href="#profile">' + esc(T('atl.acc.edit', 'Tahrirlash')) + '</a></div>' +
-      scheduled +
+      scheduled + due +
       panel(row({ i: 'pkg', b: T('atl.acc.ordersHist', 'Buyurtmalar tarixi'), s: ordersSub, href: 'order.html' }) +
         row({ i: 'heart', b: T('atl.nav.favs', 'Sevimlilar'), v: favs && favs.length ? String(favs.length) : '', href: '#favourites' }) +
         row({ i: 'shirt', b: T('atl.cat.ownMine', 'Mening dizaynlarim'), v: orders && designs().length ? String(designs().length) : '', href: '#designs' }) +
-        row({ i: 'ruler', b: T('atl.acc.size', 'Mening o‘lchamim'), v: mySize() || '—', href: '#size' }) +
+        row({ i: 'ruler', b: T('atl.acc.size', 'Mening o‘lchamim'), v: mySize() || T('atl.acc.sizeSet', 'Tanlash'), href: '#size' }) +
+        (user.is_designer ? row({ i: 'store', b: T('dz.studioTitle', 'Dizayner kabineti'), href: '#designer' }) : '') +
         row({ i: 'help', b: T('atl.nav.help', 'Yordam'), href: 'help.html' })) +
       panel(row({ i: 'pin', b: T('atl.acc.addresses', 'Manzillar'), v: p ? (p.label || fill(T('atl.acc.addrCount', '{n} ta'), { n: 1 })) : '', href: '#addresses' }) +
         row({ i: 'gear', b: T('atl.acc.settings', 'Sozlamalar'), href: '#settings' })) +
@@ -285,7 +304,7 @@
       (user
         ? grp(T('atl.acc.grpOther', 'Boshqa'), panel(
             row({ i: 'shield', b: T('atl.acc.privacy', 'Maxfiylik'), href: '#privacy' }) +
-            row({ i: 'store', b: user.is_designer ? T('dz.studioTitle', 'Dizayner kabineti') : T('atl.acc.becomeDesigner', 'Dizayner bo‘lish'), s: user.is_designer ? '' : T('atl.acc.becomeSub'), href: '#designer' }) +
+            (user.is_designer ? '' : row({ i: 'store', b: T('atl.acc.becomeDesigner', 'Dizayner bo‘lish'), s: T('atl.acc.becomeSub'), href: '#designer' })) +
             row({ i: 'trash', b: T('atl.acc.delete', 'Akkauntni o‘chirish'), dg: 1, href: '#delete' })))
         : '') + '</div>'
   }
@@ -305,8 +324,9 @@
         '<a class="atl-btn atl-btn-w" href="' + verifyHref('account.html#profile') + '">' + ic('tg', 1) + esc(T('atl.co.verifyBtn', 'Telegram orqali tasdiqlash')) + '</a>'
     return '<div class="atl-acc-ph"><label class="atl-acc-ph-b"><span class="atl-acc-ph-i">' + avatar(' atl-acc-ava') +
         '<span class="atl-acc-cam" aria-hidden="true">' + ic('camera', 1) + '</span></span>' +
-        '<input type="file" id="acc-photo" accept="image/png,image/jpeg,image/webp" class="atl-sr">' +
-        '<span class="atl-acc-ph-t">' + esc(T('atl.acc.photo', 'Rasmni almashtirish')) + '</span></label></div>' +
+        '<input type="file" id="acc-photo" accept="image/png,image/jpeg,image/webp" class="atl-sr" aria-describedby="acc-photo-hint">' +
+        '<span class="atl-acc-ph-t">' + esc(T('atl.acc.photo', 'Rasmni almashtirish')) + '</span></label>' +
+        '<span class="atl-hint" id="acc-photo-hint">' + esc(T('atl.acc.photoHint', 'PNG, JPG yoki WebP, 2 MB gacha')) + '</span></div>' +
       '<form class="atl-form" id="acc-profile-form" novalidate>' +
         field('acc-first', T('atl.acc.name', 'Ism'), '<input class="atl-inp" id="acc-first" autocomplete="given-name" maxlength="60" value="' + esc(first) + '" required>') +
         field('acc-last', T('atl.acc.surname', 'Familiya'), '<input class="atl-inp" id="acc-last" autocomplete="family-name" maxlength="60" value="' + esc(last) + '">', { opt: 1 }) +
@@ -370,6 +390,7 @@
   }
 
   function designsView() {
+    if (orders === false) return ordersFail()
     if (!orders) return '<span class="atl-skel" style="height:180px"></span>'
     const list = designs()
     const create = '<a class="atl-acc-dz-new" href="configurator.html">' + ic('plus') + '<span>' + esc(T('atl.nav.create', 'Dizayn yaratish')) + '</span></a>'
@@ -390,15 +411,15 @@
   }
   function favouritesView() {
     if (favs === null || !window.LOOM_FAV) return '<span class="atl-skel" style="height:180px"></span>'
-    if (favs === false) return '<p class="atl-lead">' + esc(errText()) + '</p>'
+    if (favs === false) return failBlock('retry-favs', T('atl.acc.favsErr', 'Sevimlilarni yuklab bo‘lmadi'))
     if (!favs.length) {
       return emptyBlock('images/empty/favourites.webp', T('atl.fav.none', 'Sevimlilar hozircha bo‘sh'), T('atl.fav.noneSub'))
     }
-    return '<div class="atl-pgrid atl-pgrid-r">' + favs.map(window.LOOM_FAV.card).join('') + '</div>'
+    return '<div class="atl-pgrid atl-pgrid-r">' + favs.map((it) => window.LOOM_FAV.card(it)).join('') + '</div>'
   }
   function loadFavs(fresh) {
     if (!window.LOOM_FAV) return Promise.resolve()
-    return window.LOOM_FAV.load(fresh).then((l) => { favs = l === null ? [] : l })
+    return Promise.all([window.LOOM_FAV.load(fresh), window.LOOM_FAV.tee()]).then(([l]) => { favs = l === null ? [] : l })
   }
   window.addEventListener('loom:favchange', () => {
     if (user) loadFavs(true).then(() => { if (section() !== 'favourites') render() })
@@ -463,7 +484,9 @@
   }
 
   function del() {
-    if (!orders) return '<span class="atl-skel" style="height:120px"></span>'
+    if (orders === null) return '<span class="atl-skel" style="height:120px"></span>'
+    // Without the orders we cannot warn about one in progress, so deletion is not offered.
+    if (!orders && !user.delete_requested_at) return failBlock('retry-orders', T('atl.acc.delErr'), T('atl.acc.delErrLead'))
     const what = '<section class="atl-grp"><h2>' + esc(T('atl.acc.delErased', 'O‘chiriladi')) + '</h2><ul>' +
         ['atl.acc.delE1', 'atl.acc.delE2', 'atl.acc.delE3'].map((k) => '<li>' + esc(T(k)) + '</li>').join('') + '</ul></section>' +
       '<section class="atl-grp"><h2>' + esc(T('atl.acc.delKept', 'Saqlanadi')) + '</h2><p class="atl-sm">' + esc(T('atl.acc.delKeptSub')) + '</p></section>'
@@ -479,7 +502,7 @@
           esc(fill(T('atl.acc.delActive'), { orders: orderList() })) + '</div></div>' + what +
         '<button type="button" class="atl-btn atl-btn-w atl-acc-dg" data-act="del">' + esc(T('atl.acc.delAfter', 'Yetkazilgandan keyin o‘chirish')) + '</button>' + cancel
     } else if (armed) {
-      b = '<div class="atl-banner" role="alert">' + ic('alert', 1) + '<div class="atl-banner-tx">' + esc(T('atl.acc.delWarn')) + '</div></div>' + what +
+      b = '<div class="atl-banner" role="alert" tabindex="-1" id="acc-del-warn">' + ic('alert', 1) + '<div class="atl-banner-tx">' + esc(T('atl.acc.delWarn')) + '</div></div>' + what +
         '<button type="button" class="atl-btn atl-btn-w atl-acc-dg-f" data-act="del">' + esc(T('atl.acc.delConfirm', 'Ha, butunlay o‘chirilsin')) + '</button>' + cancel
     } else {
       b = what + '<button type="button" class="atl-btn atl-btn-w atl-acc-dg" data-act="del-arm">' + esc(T('atl.acc.delete', 'Akkauntni o‘chirish')) + '</button>' + cancel
@@ -490,6 +513,7 @@
   /* Orders, as on order.html's list (unpaid first, then the newest). */
   const som = (n) => (I() ? I().formatPrice(n) : Number(n || 0).toLocaleString('ru-RU') + ' so‘m')
   const owes = (o) => o.payment_method === 'p2p' && o.status === 'new' && (o.payment_status === 'unpaid' || o.payment_status === 'failed')
+  const payIn = (o) => fill(T('atl.orders.payWithin'), { min: Math.max(1, Math.ceil((o.pay_deadline - Date.now()) / 60000)) })
   function pill(o) {
     let k = 'awaiting'
     if (o.status === 'cancelled') k = 'cancelled'
@@ -512,25 +536,23 @@
     return d.toLocaleDateString(lg === 'ru' ? 'ru-RU' : 'en-GB', { day: 'numeric', month: 'long' })
   }
   function ordersView() {
+    if (orders === false) return ordersFail()
     if (!orders) return '<span class="atl-skel" style="height:64px"></span><span class="atl-skel" style="height:64px"></span>'
     if (!orders.length) {
       return emptyBlock('images/empty/orders.webp', T('atl.orders.empty'), T('atl.orders.emptyLead'))
     }
     const rank = (o) => (owes(o) ? 0 : 1)
     const sorted = orders.slice().sort((a, b) => rank(a) - rank(b) || b.created_at - a.created_at)
-    const t0 = Date.now()
     const firstOpen = sorted.filter(isOpen)[0]
     const line = (o) => {
-      const sub = owes(o) && o.pay_deadline
-        ? fill(T('atl.orders.payWithin'), { min: Math.max(1, Math.ceil((o.pay_deadline - t0) / 60000)) })
-        : when(o.created_at)
+      const sub = owes(o) && o.pay_deadline ? payIn(o) : when(o.created_at)
       const href = 'order.html?id=' + encodeURIComponent(o.id)
       // Desktop action (canvas W110): track an open order, order a delivered one again.
       const act = o.status === 'delivered'
         ? '<button type="button" class="atl-btn atl-only-d" data-act="reorder" data-id="' + esc(o.id) + '">' + esc(T('atl.reorder.btn')) + '</button>'
         : o.status === 'cancelled' ? ''
           : '<a class="atl-btn atl-only-d' + (o === firstOpen ? ' atl-btn-p' : '') + '" href="' + href + '">' + esc(T(owes(o) ? 'atl.co.toPay' : 'atl.orders.trackBtn')) + '</a>'
-      return '<div class="atl-row atl-ord-r"><span class="atl-row-ico">' + ic('pkg', 1) + '</span>' +
+      return '<div class="atl-row atl-ord-r"><span class="atl-row-ico atl-acc-opic">' + (o.front_mockup_key ? '<img data-key="' + esc(o.front_mockup_key) + '" alt="" hidden>' : '') + ic('pkg', 1) + '</span>' +
         '<span class="atl-row-tx" style="gap:4px"><a class="atl-ord-a" href="' + href + '"><b>#' + esc(o.id) + ' · ' + esc(sub) + '</b></a><span>' + pill(o) + '</span></span>' +
         '<span class="atl-row-v atl-num">' + esc(som(o.total_price)) + '</span>' + act + ic('chev', 1) + '</div>'
     }
@@ -542,20 +564,21 @@
   /** Desktop side list (canvas W110): who, 7 items, sign out. */
   function sideNav(sec) {
     const unpaid = (orders || []).filter(owes).length
-    const cur = UNDER_SETTINGS.indexOf(sec) !== -1 ? 'settings' : sec
+    const cur = sec === 'designer' && user.is_designer ? sec : UNDER_SETTINGS.indexOf(sec) !== -1 ? 'settings' : sec
     const items = [
       ['orders', 'pkg', T('atl.acc.grpOrders', 'Buyurtmalar'), unpaid ? '<span class="atl-bdg atl-acc-bdg">' + unpaid + '</span>' : ''],
       ['favourites', 'heart', T('atl.nav.favs', 'Sevimlilar'), favs && favs.length ? String(favs.length) : ''],
       ['designs', 'shirt', T('atl.cat.ownMine', 'Mening dizaynlarim'), orders && designs().length ? String(designs().length) : ''],
-      ['size', 'ruler', T('atl.acc.size', 'Mening o‘lchamim'), mySize() || '—'],
+      ['size', 'ruler', T('atl.acc.size', 'Mening o‘lchamim'), mySize() || esc(T('atl.acc.sizeSet', 'Tanlash'))],
       ['addresses', 'pin', T('atl.acc.addresses', 'Manzillar'), ''],
       ['settings', 'gear', T('atl.acc.settings', 'Sozlamalar'), ''],
       ['help.html', 'help', T('atl.nav.help', 'Yordam'), '']
     ]
+    if (user.is_designer) items.splice(5, 0, ['designer', 'store', T('dz.studioTitle', 'Dizayner kabineti'), ''])
     const tel = user.phone_verified ? '<span class="atl-num">' + esc(fmtPhone(user.phone)) + '</span>'
       : '<a class="atl-warn" href="' + verifyHref('account.html#profile') + '">' + esc(T('atl.acc.unverified', 'Tasdiqlanmagan')) + '</a>'
     return '<nav class="atl-acc-nav" aria-label="' + esc(T('atl.nav.profile', 'Profil')) + '">' +
-      '<div class="atl-acc-who">' + avatar() + '<span><b>' + esc(displayName() || T('atl.nav.profile', 'Profil')) + '</b>' + tel +
+      '<div class="atl-acc-who">' + avatar() + '<span><b>' + esc(displayName() || T('atl.acc.addName', 'Ismingizni qo‘shing')) + '</b>' + tel +
         '<a class="atl-lnk" href="#profile"' + (sec === 'profile' || sec === 'phone' ? ' aria-current="page"' : '') + '>' + esc(T('atl.acc.edit', 'Tahrirlash')) + '</a></span></div>' +
       items.map((it) => '<a href="' + (it[0].indexOf('.') === -1 ? '#' + it[0] : it[0]) + '"' + (cur === it[0] ? ' aria-current="page"' : '') + '>' + ic(it[1], 1) +
         '<span>' + esc(it[2]) + '</span><span class="atl-acc-nav-v">' + it[3] + '</span></a>').join('') +
@@ -571,8 +594,34 @@
 
   const RENDER = { orders: ordersView, designs: designsView, favourites: favouritesView, size: sizeView, profile, phone, addresses, settings, language, theme, notifications, privacy, delete: del, designer: () => '' }
 
+  /* render() replaces the markup, so the focused control is found again by
+     what it does; if it is gone, focus goes to the section title. */
+  function focusKey() {
+    const el = document.activeElement
+    if (!el || !view.contains(el)) return ''
+    if (el.id) return '#' + el.id
+    return ['data-lang', 'data-theme', 'data-size', 'data-notif', 'data-act', 'data-id', 'href'].filter((a) => el.hasAttribute(a))
+      .map((a) => '[' + a + '=' + JSON.stringify(el.getAttribute(a)) + ']').join('') || 'h1'
+  }
+  function focusTitle() {
+    const h = Array.from(view.querySelectorAll('h1')).concat(document.querySelector('.atl-mtitle') || []).filter((x) => x.getClientRects().length)[0]
+    if (!h) return
+    h.setAttribute('tabindex', '-1')
+    h.focus({ preventScroll: true })
+  }
+
   function render() {
+    if (!booted) return   // an early language event must not flash "sign in"
+    const key = focusKey()
+    draw()
+    if (!key || view.contains(document.activeElement)) return
+    const el = view.querySelector(key)
+    if (el) el.focus({ preventScroll: true })
+    if (!el || document.activeElement !== el) focusTitle()
+  }
+  function draw() {
     let sec = section()
+    const meFail = !user && userErr
     if (sec && !user && PUBLIC.indexOf(sec) === -1) sec = ''
     const desk = isDesk() && !!user
     if (desk && !sec) sec = 'orders'
@@ -588,12 +637,12 @@
         '<h1 class="atl-t2">' + esc(document.title.replace(/ — LOOM$/, '')) + '</h1>' + RENDER[sec]() + '</div></div>'
       if (sec === 'designer' && studio) document.getElementById('acc-body').appendChild(studio)
     } else {
-      view.innerHTML = head(sec) + (sec ? RENDER[sec]() : hub())
+      view.innerHTML = head(sec) + (sec ? RENDER[sec]() : meFail ? meFailBlock() : hub())
     }
     if (studio) studio.hidden = sec !== 'designer'
     main.removeAttribute('aria-busy')
     if (sec === 'addresses' && addrEdit) mountPicker()
-    if (sec === 'designs') loadThumbs()
+    if (sec === 'designs' || sec === 'orders') loadThumbs()
     if (window.LOOM_SHELL) window.LOOM_SHELL.syncMain()
   }
 
@@ -605,7 +654,7 @@
     const host = document.getElementById('acc-map')
     if (!host) return
     const p = preset()
-    const initial = p && p.lat && p.lng ? { lat: p.lat, lng: p.lng } : null
+    const initial = p && p.lat && p.lng ? { lat: p.lat, lng: p.lng, address: p.address } : null
     let skip = !!initial   // the first settle re-reads the saved spot: keep the typed text
     if (!window.LOOM_ADDRESS) return mapOffline(host)
     window.LOOM_ADDRESS.load().then(() => {
@@ -639,6 +688,7 @@
     try { await fn() } catch (e) { if (e.message !== 'auth') toast(errText(), true) } finally {
       busy = false
       if (btn && document.body.contains(btn)) btn.disabled = false
+      else if (btn && document.activeElement === document.body) focusTitle()   // its section was redrawn
     }
   }
 
@@ -722,8 +772,6 @@
       const v = el.getAttribute('data-size')
       try { if (v) localStorage.setItem(SIZE_KEY, v); else localStorage.removeItem(SIZE_KEY) } catch (err) { /* private mode */ }
       render()
-      const on = view.querySelector('[data-size="' + v + '"]')
-      if (on) on.focus()
     } else if (el.hasAttribute('data-lang')) {
       if (I()) I().setLang(el.getAttribute('data-lang'))   // loom:langchange re-renders
     } else if (el.hasAttribute('data-theme')) {
@@ -778,7 +826,20 @@
     } else if (act === 'del-arm') {
       armed = true
       render()
+      // Not the confirm button itself: a held Enter would press it at once.
+      document.getElementById('acc-del-warn').focus()
+    } else if (act === 'retry-me') {
+      location.reload()   // the studio and the header also need the answer
+    } else if (act === 'retry-orders') {
+      orders = null
+      render()
+      loadOrders().then(render)
+    } else if (act === 'retry-favs') {
+      favs = null
+      render()
+      loadFavs(true).then(render)
     } else if (act === 'del') {
+      if (!orders) return
       guard(el, async () => {
         const r = await call('DELETE', '/api/auth/account')
         if (r.scheduled) {
@@ -803,6 +864,17 @@
     }
   })
 
+  /* Radio groups: one Tab stop, arrows move and choose. */
+  view.addEventListener('keydown', (e) => {
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]
+    if (!step || e.target.getAttribute('role') !== 'radio') return
+    e.preventDefault()
+    const all = Array.from(e.target.parentNode.querySelectorAll('[role="radio"]'))
+    const to = all[(all.indexOf(e.target) + step + all.length) % all.length]
+    to.focus()
+    to.click()
+  })
+
   /* Back to the hub: history when we came from it, else replace (direct open). */
   function goHub() {
     if (inPage) history.back()
@@ -819,21 +891,37 @@
   window.addEventListener('hashchange', () => {
     inPage = true
     render()
+    focusTitle()
     window.scrollTo(0, 0)
   })
   window.addEventListener('loom:langchange', () => { if (!picker) render() })
+  // the studio saved a handle: the title, the hub and the side list depend on it
+  window.addEventListener('loom:designer', (e) => { if (user) { Object.assign(user, { is_designer: 1, designer_handle: e.detail.designer_handle, designer_bio: e.detail.designer_bio }); render() } })
   window.addEventListener('loom:themechange', () => { if (section() === 'theme' || section() === 'settings') render() })
 
   /* ── boot ────────────────────────────────────────────────────── */
-  async function boot() {
+  const meFailBlock = () => failBlock('retry-me', T('atl.acc.meErr', 'Profilni yuklab bo‘lmadi'))
+  function loadOrders() {
+    return call('GET', '/api/me/orders').then((d) => { orders = Array.isArray(d.orders) ? d.orders : false }, () => { orders = false })
+  }
+  /* auth.js answers null both for "signed out" and for "the request failed":
+     only 401 or 403 here means signed out. */
+  async function askMe() {
     const A = window.LOOM_AUTH
     user = A ? await A.getCurrentUser(true).catch(() => null) : null
+    if (user) return
+    try {
+      const tok = A && A.getToken()
+      const res = await fetch(API() + '/api/auth/me', { headers: tok ? { Authorization: 'Bearer ' + tok } : {}, credentials: 'include' })
+      if (res.ok) { user = await res.json(); cacheUser() } else userErr = res.status !== 401 && res.status !== 403
+    } catch (e) { userErr = true }
+  }
+  async function boot() {
+    await askMe()
+    booted = true
     render()
     if (!user) return
-    await Promise.all([
-      call('GET', '/api/me/orders').then((d) => { orders = d.orders || [] }, () => { orders = [] }),
-      loadFavs()
-    ])
+    await Promise.all([loadOrders(), loadFavs()])
     const sec = section()
     if (!sec || sec === 'delete' || sec === 'orders' || sec === 'designs' || sec === 'favourites' || (isDesk() && !addrEdit && sec !== 'profile')) render()
   }

@@ -43,6 +43,7 @@
   function digits(v) {
     var d = String(v || '').replace(/\D/g, '');
     if (d.length >= 12 && d.indexOf('998') === 0) d = d.slice(3);   // pasted / autofilled +998…
+    if (d.length === 10 && /^8[^8]/.test(d)) d = d.slice(1);        // old trunk prefix "8 90 …"; 88 is an operator code
     return d.slice(0, 9);
   }
   function fmt(d) {
@@ -50,7 +51,8 @@
   }
   var input = $('lg-input');
   var go = $('lg-go');
-  function paintGo() { go.setAttribute('aria-disabled', digits(input.value).length === 9 ? 'false' : 'true'); }
+  function full(d) { return /^[1-9]\d{8}$/.test(d); }   // no +998 number starts with 0
+  function paintGo() { go.setAttribute('aria-disabled', full(digits(input.value)) ? 'false' : 'true'); }
   input.addEventListener('input', function () {
     var d = digits(input.value);
     input.value = fmt(d);
@@ -105,7 +107,7 @@
     e.preventDefault();
     if (busy) return;
     var d = digits(input.value);
-    if (d.length !== 9) { setErr(['auth.errPhone', 'To‘liq telefon raqamini kiriting']); input.focus(); return; }
+    if (!full(d)) { setErr(['auth.errPhone', 'To‘liq telefon raqamini kiriting']); input.focus(); return; }
     setErr(null);
     setBanner(null);
 
@@ -127,7 +129,9 @@
         if (win) try { win.close(); } catch (y) { /* already gone */ }
         setErr(x.r.status === 429
           ? ['atl.login.errRate', 'Juda ko‘p urinish. Bir necha daqiqadan keyin qayta urinib ko‘ring.']
-          : ['atl.state.errT', 'Nimadir noto‘g‘ri ketdi']);
+          : x.r.status === 400
+            ? ['auth.errPhone', 'To‘liq telefon raqamini kiriting']
+            : ['atl.state.errT', 'Nimadir noto‘g‘ri ketdi']);
         return;
       }
       var s = { id: x.data.session_id, link: x.data.telegram_deep_link, exp: x.data.expires_at, phone: d };
@@ -218,6 +222,11 @@
     }, function () { /* offline: the form still works */ });
   }
 
+  // From checkout: say that the order is waiting.
+  if (/\/checkout(\.html)?$/.test(new URL(next, location.href).pathname)) {
+    $('lg-lead').setAttribute('data-i18n', 'atl.login.leadCheckout');
+    $('lg-lead').textContent = t('atl.login.leadCheckout', 'Raqamingizni tasdiqlang — keyin buyurtmangizga qaytamiz.');
+  }
   paintTitle();
   paintGo();
   var saved = ss('get');

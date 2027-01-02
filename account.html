@@ -11,15 +11,21 @@
   <script src="assets/boot.js?v=11"></script>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/atelye.css?v=14">
+  <link rel="stylesheet" href="assets/atelye.css?v=16">
   <style>
     /* account.html only (LOOM-323 phase 12): profile hub + settings sections. */
     .atl-acc-me { display: flex; gap: 14px; align-items: center; }
     .atl-acc-me > div { min-width: 0; flex: 1; }
     /* Hub (canvas L601) and edit (L613): Tahrirlash pill, red sign out, photo, phone box. */
-    .atl-acc-ed { flex: none; height: 40px; padding: 0 14px; }
+    .atl-acc-ed { flex: none; height: 44px; padding: 0 14px; }
     .atl-acc-signout { align-self: center; color: var(--alert); text-decoration: none; }
-    .atl-acc-ph { display: flex; justify-content: center; }
+    #acc-view:empty { display: none; }   /* the studio lives next to it */
+    .atl-acc-due { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .atl-acc-opic { width: 44px; height: 52px; overflow: hidden; }
+    .atl-acc-opic img { width: 100%; height: 100%; object-fit: contain; }
+    .atl-acc-opic img:not([hidden]) + svg { display: none; }
+    h1[tabindex="-1"]:focus, #acc-del-warn:focus { outline: none; }
+    .atl-acc-ph { display: flex; flex-direction: column; align-items: center; gap: 4px; }
     .atl-acc-ph-b { display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer; border-radius: var(--r-panel); padding: 4px; }
     .atl-acc-ph-b:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
     .atl-acc-ph-i { position: relative; }
@@ -52,7 +58,15 @@
     .dz-drop-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--mut); }
     .dz-drop img { display: none; max-height: 260px; max-width: 100%; object-fit: contain; }
     .dz-drop.has-file img { display: block; }
-    .dz-drop.has-file .dz-drop-empty { display: none; }
+    .dz-drop.has-file .dz-drop-empty, .dz-drop:not(.has-file) .dz-drop-re { display: none; }
+    .dz-drop-re { margin-top: 12px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+    .atl-inp:has(> [aria-invalid="true"]) { box-shadow: inset 0 0 0 2px var(--alert); }
+    .dz-drop[data-err] { box-shadow: inset 0 0 0 2px var(--alert); }
+    #dz-upload-card > summary { list-style: none; cursor: pointer; }
+    #dz-upload-card > summary::-webkit-details-marker { display: none; }
+    #dz-upload-card > * + * { margin-top: 12px; }
+    #dz-upload-card:not([open]) { padding: 0; background: none; box-shadow: none; }
+    #dz-upload-card[open] > summary { height: auto; padding: 0; background: none; color: var(--ink); justify-content: flex-start; font: 800 22px/1.25 var(--f); }
     .dz-work { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--ln); }
     .dz-work:last-child { border-bottom: 0; }
     .dz-work-thumb { width: 64px; height: 64px; border-radius: 8px; object-fit: contain; background: var(--surface2); flex: none; }
@@ -60,7 +74,6 @@
     .dz-work-title { font-weight: 700; }
     .dz-work-meta { font-size: 13px; color: var(--mut); }
     .dz-work-note { font-size: 13px; color: var(--alert); }
-    .status-badge { display: inline-block; padding: 2px 8px; border-radius: var(--r-chip); font-size: 12px; font-weight: 700; }
     .empty-state { color: var(--mut); }
     /* Sozlamalar (canvas L611, LOOM-403): big section headings with a
        hairline, flat rows, the radio on the right (red when picked). */
@@ -122,7 +135,7 @@
   </style>
 </head>
 <body data-page="account" data-title="Profil">
-<main id="main" class="atl-wrap atl-wrap-narrow" aria-busy="true">
+<main id="main" class="atl-wrap atl-wrap-narrow atl-acc-wide" aria-busy="true">
   <div id="acc-view" class="atl-wrap" style="padding:0">
     <span class="atl-skel" style="height:56px;width:60%"></span>
     <span class="atl-skel" style="height:180px"></span>
@@ -133,17 +146,20 @@
        account.js shows it on #designer. -->
   <section id="tab-designer" class="atl-wrap" style="padding:0" hidden>
     <div class="atl-card" id="dz-intro" style="display:none">
-      <h2 class="atl-t2" data-i18n="dz.becomeTitle">LOOM dizayneri bo‘ling</h2>
+      <h2 class="atl-t2" id="dz-intro-h" data-i18n="dz.becomeTitle">LOOM dizayneri bo‘ling</h2>
+      <div id="dz-pitch" class="atl-form">
       <p class="atl-lead" data-i18n="dz.becomeLead">Grafikangizni yuklang. Biz tekshiramiz, marketda ko‘rsatamiz — har bir sotilgan kiyimdan ustamangizni olasiz.</p>
       <ol class="atl-acc-ol">
         <li data-i18n="dz.step1">Nik o‘ylab toping.</li>
         <li data-i18n="dz.step2">Fayl yuklang va ustamangizni belgilang.</li>
         <li data-i18n="dz.step3">Tekshiruvdan keyin ish marketda chiqadi.</li>
       </ol>
+      </div>
       <div class="atl-form">
         <div class="atl-field">
           <label class="atl-field-l" for="dz-handle" data-i18n="dz.handle">Dizayner nigi</label>
-          <span class="atl-inp"><span class="atl-inp-pre" aria-hidden="true">@</span><input id="dz-handle" maxlength="24" placeholder="mystudio" autocomplete="off" aria-describedby="dz-handle-hint"></span>
+          <span class="atl-inp"><span class="atl-inp-pre" aria-hidden="true">@</span><input id="dz-handle" maxlength="24" placeholder="mystudio" autocomplete="off" aria-describedby="dz-handle-err dz-handle-hint"></span>
+          <span class="atl-ferr" id="dz-handle-err" hidden></span>
           <span class="atl-hint" id="dz-handle-hint" data-i18n="dz.handleHint">3–24 belgi: lotin harflari, raqamlar, nuqta yoki pastki chiziq.</span>
         </div>
         <div class="atl-field">
@@ -151,7 +167,7 @@
           <textarea id="dz-bio" class="atl-inp atl-acc-ta" rows="3" maxlength="280" data-i18n-attr="placeholder:dz.bioPh"></textarea>
         </div>
         <button type="button" class="atl-btn atl-btn-g" id="dz-apply-btn" data-i18n="dz.apply">Dizayner bo‘lish</button>
-        <span class="atl-sm" id="dz-apply-msg" role="status"></span>
+        <button type="button" class="atl-btn" id="dz-edit-cancel" data-i18n="atl.cancel" hidden>Bekor qilish</button>
         <span class="atl-ferr" id="dz-apply-err" role="alert"></span>
       </div>
     </div>
@@ -175,25 +191,30 @@
       <p class="atl-sm" id="dz-commission-note"></p>
     </div>
 
-    <div class="atl-card" id="dz-upload-card" style="display:none">
-      <h2 class="atl-t2" data-i18n="dz.uploadTitle">Ish yuklash</h2>
-      <div class="dz-drop" id="dz-drop" tabindex="0" role="button" aria-describedby="dz-file-info">
+    <details class="atl-card" id="dz-upload-card" style="display:none">
+      <summary class="atl-btn atl-btn-p" data-i18n="dz.uploadTitle">Ish yuklash</summary>
+      <div class="dz-drop" id="dz-drop" tabindex="0" role="button" aria-describedby="dz-file-err dz-file-info">
         <img id="dz-preview" alt="">
         <span class="dz-drop-empty" id="dz-drop-empty">
           <span data-i18n="dz.dropLabel">Faylni bosing yoki shu yerga torting</span>
           <span class="atl-sm" data-i18n="dz.dropHint">Shaffof fonli PNG, uzun tomoni kamida 1500 px</span>
         </span>
+        <span class="dz-drop-re" data-i18n="dz.replace">Faylni almashtirish</span>
       </div>
       <input type="file" id="dz-file" accept="image/png,image/jpeg,image/webp" hidden>
+      <span class="atl-ferr" id="dz-file-err" hidden></span>
       <p class="atl-sm" id="dz-file-info"></p>
       <div class="atl-form">
         <div class="atl-field">
           <label class="atl-field-l" for="dz-title" data-i18n="dz.workTitle">Nomi</label>
-          <input id="dz-title" class="atl-inp" maxlength="80" data-i18n-attr="placeholder:dz.workTitlePh">
+          <input id="dz-title" class="atl-inp" maxlength="80" data-i18n-attr="placeholder:dz.workTitlePh" aria-describedby="dz-title-err">
+          <span class="atl-ferr" id="dz-title-err" hidden></span>
         </div>
         <div class="atl-field">
           <label class="atl-field-l" for="dz-markup" data-i18n="dz.markup">Ustamangiz, so‘m</label>
-          <input id="dz-markup" class="atl-inp" type="number" inputmode="numeric" min="0" max="200000" step="1" value="0">
+          <input id="dz-markup" class="atl-inp" type="number" inputmode="numeric" min="0" max="200000" step="1" value="0" aria-describedby="dz-markup-err dz-earn">
+          <span class="atl-ferr" id="dz-markup-err" hidden></span>
+          <span class="atl-hint" id="dz-earn"></span>
         </div>
         <div class="atl-field">
           <label class="atl-field-l" for="dz-tags" data-i18n="dz.tags">Teglar</label>
@@ -201,7 +222,8 @@
         </div>
         <div class="atl-field">
           <label class="atl-field-l" for="dz-category" data-i18n="cat.label">Kategoriya</label>
-          <select id="dz-category" class="atl-inp" required><option value="" data-i18n="cat.choose">Kategoriyani tanlang</option></select>
+          <select id="dz-category" class="atl-inp" required aria-describedby="dz-category-err"><option value="" data-i18n="cat.choose">Kategoriyani tanlang</option></select>
+          <span class="atl-ferr" id="dz-category-err" hidden></span>
           <p id="dz-category-error" class="atl-ferr" role="alert" hidden></p>
           <button type="button" class="atl-btn" id="dz-category-retry" data-i18n="cat.retry" hidden>Qayta urinish</button>
         </div>
@@ -209,7 +231,7 @@
         <span class="atl-sm" id="dz-submit-msg" role="status"></span>
         <span class="atl-ferr" id="dz-submit-err" role="alert"></span>
       </div>
-    </div>
+    </details>
 
     <div class="atl-card" id="dz-works-card" style="display:none">
       <h2 class="atl-t2" data-i18n="dz.myWorks">Mening ishlarim</h2>
@@ -219,21 +241,21 @@
 </main>
 
 <script src="assets/config.js?v=11"></script>
-<script src="assets/i18n.js?v=89"></script>
-<script src="assets/auth.js?v=7"></script>
+<script src="assets/i18n.js?v=92"></script>
+<script src="assets/auth.js?v=9"></script>
 <script src="assets/sheet-drag.js?v=1"></script>
 <script src="assets/tma.js?v=7"></script>
 <script>
   /* A section opened directly (account.html#profile) goes Back to the hub. */
   if (location.hash.length > 1) document.body.setAttribute('data-back', 'account.html');
 </script>
-<script src="assets/shell.js?v=11"></script>
+<script src="assets/shell.js?v=13"></script>
 <script src="assets/toast.js?v=2"></script>
-<script src="assets/fav.js?v=5"></script>
-<script src="assets/cart.js?v=18"></script>
+<script src="assets/fav.js?v=7"></script>
+<script src="assets/cart.js?v=20"></script>
 <script src="assets/analytics.js?v=5"></script>
-<script src="assets/address-picker.js?v=4"></script>
-<script src="assets/designer.js?v=3"></script>
-<script src="assets/account.js?v=20"></script>
+<script src="assets/address-picker.js?v=7"></script>
+<script src="assets/designer.js?v=5"></script>
+<script src="assets/account.js?v=22"></script>
 </body>
 </html>

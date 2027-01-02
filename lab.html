@@ -21,12 +21,11 @@
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/atelye.css?v=14" />
+  <link rel="stylesheet" href="assets/atelye.css?v=16" />
   <script src="assets/boot.js?v=11"></script>
   <style>
     /* Lab only. Components come from assets/atelye.css. */
     .atl-lab .atl-tag { align-self: flex-start; }
-    .atl-lab-plan .atl-pill { flex: none; }
     .atl-lab-art { display: none; }
     /* Desktop (LOOM-333): text and plan left, a printed tee right. */
     @media (min-width: 900px) {
@@ -59,21 +58,19 @@
       <a class="atl-btn atl-btn-p" href="configurator.html"><span data-i18n="atl.nav.create">Dizayn yaratish</span></a>
     </div>
   </header>
-  <!-- Lab is not live yet (flag lab:false): this page states the plan and
-       where each part stands. -->
+  <!-- Lab is not live yet (flag lab:false): this page says what the
+       customer will be able to do. -->
   <main class="atl-wrap atl-wrap-narrow atl-lab">
     <span class="atl-tag" data-i18n="atl.soon">Tez orada</span>
     <h1 class="atl-t1" data-i18n="atl.lab.h1">So‘z bilan tasvirlang. Ustingizga kiying.</h1>
     <p class="atl-lead" data-i18n="atl.lab.lead">Lab — konstruktor ichidagi print generatori. G‘oyani oddiy gap bilan yozasiz, Lab chizadi, fonini olib tashlaydi va bosmaga tayyor faylni beradi.</p>
     <ul class="atl-lst atl-lab-plan">
-      <li class="atl-row"><span class="atl-row-tx"><b data-i18n="atl.lab.f1">Rasm yaratish</b></span><span class="atl-pill atl-pill-ok" data-i18n="atl.lab.ready">Tayyor</span></li>
-      <li class="atl-row"><span class="atl-row-tx"><b data-i18n="atl.lab.f2">Fonni avtomatik olib tashlash</b></span><span class="atl-pill atl-pill-ok" data-i18n="atl.lab.ready">Tayyor</span></li>
-      <li class="atl-row"><span class="atl-row-tx"><b data-i18n="atl.lab.f3">Foydalanuvchi limitlari</b></span><span class="atl-pill" data-i18n="atl.lab.wip">Ishlanmoqda</span></li>
-      <li class="atl-row"><span class="atl-row-tx"><b data-i18n="atl.lab.f4">Bosmadan oldin tekshiruv</b></span><span class="atl-pill" data-i18n="atl.lab.wip">Ishlanmoqda</span></li>
-      <li class="atl-row"><span class="atl-row-tx"><b data-i18n="atl.lab.f5">Konstruktordagi tugma</b></span><span class="atl-pill" data-i18n="atl.lab.next">Keyingi qadam</span></li>
+      <li class="atl-row"><span class="atl-row-tx"><b data-i18n="lab.f1">Matnli tavsifdan bosma</b></span></li>
+      <li class="atl-row"><span class="atl-row-tx"><b data-i18n="lab.f2">Fonni avtomatik olib tashlash</b></span></li>
+      <li class="atl-row"><span class="atl-row-tx"><b data-i18n="lab.f3">Bosmaga tayyor o‘lcham</b></span></li>
     </ul>
     <div class="atl-cv atl-lab-art" aria-hidden="true">
-      <img src="images/home/hero-tee-v1.webp" alt="" width="1200" height="1200" loading="lazy" decoding="async">
+      <img src="images/home/hero-tee-640-v1.webp" alt="" width="640" height="640" loading="lazy" decoding="async">
       <img class="atl-lab-pr" src="images/lab/tashkent.png" alt="" width="400" height="400" loading="lazy" decoding="async">
     </div>
     <div class="atl-btns">
@@ -98,13 +95,13 @@
   </footer>
 
   <script src="assets/config.js?v=11"></script>
-  <script src="assets/i18n.js?v=89"></script>
-  <script src="assets/auth.js?v=7"></script>
+  <script src="assets/i18n.js?v=92"></script>
+  <script src="assets/auth.js?v=9"></script>
   <script src="assets/sheet-drag.js?v=1"></script>
   <script src="assets/tma.js?v=7"></script>
-  <script src="assets/shell.js?v=11"></script>
+  <script src="assets/shell.js?v=13"></script>
   <script src="assets/toast.js?v=2"></script>
-  <script src="assets/cart.js?v=18"></script>
+  <script src="assets/cart.js?v=20"></script>
   <script src="assets/track.js?v=6"></script>
   <script src="assets/analytics.js?v=5"></script>
 </body>

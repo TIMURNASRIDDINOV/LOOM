@@ -29,7 +29,7 @@
           sessionStorage.setItem(USER_KEY, JSON.stringify(user))
           return user
         }
-        clearToken()
+        if (res.status === 401 || res.status === 403) clearToken() // a server error is not a sign-out
       } catch { /* fall through to cookie auth */ }
     }
 
