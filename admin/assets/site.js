@@ -25,6 +25,14 @@
     return data.hero
   }
 
+  // See it in the square before the whole shop does.
+  el('hero-file').addEventListener('change', (e) => {
+    const file = e.target.files[0]
+    if (!file) return
+    el('hero-img').src = URL.createObjectURL(file)
+    el('hero-status').textContent = 'Так будет выглядеть новая картинка. На сайте пока старая: нажмите «Сохранить картинку».'
+  })
+
   el('hero-form').addEventListener('submit', async (e) => {
     e.preventDefault()
     const file = el('hero-file').files[0]

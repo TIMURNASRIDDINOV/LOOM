@@ -17,10 +17,10 @@
   let canApprove = false
 
   const GROUPS = [
+    ['failed', 'Ошибка публикации'],
     ['draft', 'Черновики'],
     ['approved', 'Одобрены, ждут публикации'],
     ['publishing', 'Публикуются'],
-    ['failed', 'Ошибка публикации'],
     ['published', 'Опубликованы'],
     ['rejected', 'Отклонены'],
   ]
@@ -146,7 +146,7 @@
       el('switch-title').textContent = s.publish_paused ? 'Публикация на паузе' : 'Публикация включена'
       el('switch-sub').textContent = (s.token_configured ? 'Токен Instagram настроен.' : 'Токен Instagram не настроен — публиковать нечем.') +
         (s.updated_at ? ' Изменено ' + formatDate(s.updated_at) + '.' : '') +
-        (s.ai_batch && s.ai_batch.message ? ' ' + s.ai_batch.message + (s.ai_batch.week ? ' (' + s.ai_batch.week + ').' : '.') : '')
+        (s.ai_batch && s.ai_batch.message ? ' ' + s.ai_batch.message.replace(/\.$/, '') + (s.ai_batch.week ? ' (' + s.ai_batch.week + ').' : '.') : '')
       if (input) { input.checked = !s.publish_paused; input.disabled = false }
       if (s.ads_targeting) fillTargeting(s.ads_targeting)
     } catch (err) {

@@ -14,7 +14,7 @@
    5. Scroll fallback for the header/banner scroll animations
       (index.html CSS) where scroll-driven animations are missing.
    6. Tavsiya qilamiz: garments (GET /api/products) and designer
-      prints (GET /api/artworks), up to 30 cards, last row veiled.
+      prints (GET /api/artworks), each once, last row veiled.
    7. Dizaynsiz kiyimlar (desktop, W101): the blank garments with
       live price, colours and sizes.
    Desktop, signed in: unpaid-order strip under the header. Phone: open-order pill next to the floating cart.
@@ -223,7 +223,6 @@
       var label = t('atl.home.cd.aria', '{name}: {d} kun {h} soat {m} daqiqa qoldi')
         .replace('{name}', t(pre + 'name', '')).replace('{d}', v[0]).replace('{h}', v[1]).replace('{m}', v[2]);
       $('hm-ban-cd').setAttribute('aria-label', label);
-      a.setAttribute('aria-label', label + '. ' + t(pre + 'sub', '') + '. ' + $('hm-ban-cta').textContent);
     }
     clearInterval(season.timer);
     season.timer = setInterval(tick, 30000);
@@ -234,8 +233,7 @@
 
   /* ── 4. Juftlik to'plamlari: vertical auto carousel ──────────── */
   /* 3.5 s per slide; pauses while touched, hovered or focused; no
-     rotation with reduced motion. Hidden slides are aria-hidden and
-     the card's label names the visible one. */
+     rotation with reduced motion. Only pictures turn: the title stays. */
   function pairs() {
     var card = $('hm-pair'), track = $('hm-pair-track');
     if (!card) return;
@@ -243,9 +241,7 @@
     var i = 0, hold = false, last = Date.now();
     function paint() {
       track.style.transform = 'translateY(' + (-100 * i) + '%)';
-      [].forEach.call(slides, function (s, k) { s.setAttribute('aria-hidden', String(k !== i)); });
       [].forEach.call(dots, function (d, k) { d.classList.toggle('is-on', k === i); });
-      card.setAttribute('aria-label', t('atl.home.pairs', 'Juftlik to‘plamlari') + ': ' + slides[i].textContent.trim());
     }
     function on() { hold = true; }
     function off() { hold = false; last = Date.now(); }
@@ -257,7 +253,6 @@
       last = Date.now();
       paint();
     }, 500);
-    window.addEventListener('loom:langchange', paint);
     paint();
   }
 
@@ -282,7 +277,7 @@
 
   /* ── 6. Tavsiya qilamiz ──────────────────────────────────────── */
   /* Garments (GET /api/products) and designer prints (GET /api/artworks),
-     shuffled and repeated up to 30 cards. The last row is veiled under
+     shuffled, each shown once. The last row is veiled under
      the catalogue button: inert, so out of reach for taps, focus and
      readers. A designer print is shown on the tee (teeArt) and opens its
      own page, /design/<id>. */
@@ -292,11 +287,11 @@
   /* Photoreal transparent pictures, by slug (LOOM-344); the same map is in
      products-catalog.js and assets/product.js. */
   var PHOTO = {
-    'tshirt-regular': 'images/home/hero-tee-v1.webp',
-    'hoodie-regular': 'images/garments/hoodie-front-v1.webp',
-    'sweatshirt': 'images/garments/sweatshirt-front-v1.webp'
+    'tshirt-regular': 'images/home/hero-tee-640-v1.webp',
+    'hoodie-regular': 'images/garments/hoodie-front-640-v1.webp',
+    'sweatshirt': 'images/garments/sweatshirt-front-640-v1.webp'
   };
-  var MAX = 30, garments = null, works = [], pinned = [];
+  var garments = null, works = [], pinned = [];
   /* Prints shown first, by artwork id: KHABIB, ISLAM MAKHACHEV, McGregor. */
   var PIN = [15, 14, 18];
   /* A print on the oversize tee photo, composed in the browser so any print
@@ -305,7 +300,7 @@
      in market.js, search.js and products-catalog.js. */
   function teeArt(src) {
     return '<span class="atl-cv atl-gtile" style="padding:4%"><span style="position:relative;display:block;width:100%;aspect-ratio:1;isolation:isolate">' +
-      '<img src="images/home/hero-tee-v1.webp" alt="" decoding="async" style="position:absolute;inset:0">' +
+      '<img src="images/home/hero-tee-640-v1.webp" width="640" height="640" alt="" loading="lazy" decoding="async" style="position:absolute;inset:0">' +
       '<img src="' + esc(src) + '" alt="" loading="lazy" decoding="async" style="position:absolute;left:31%;top:18.5%;width:38%;height:42%;object-position:50% 0;mix-blend-mode:multiply"></span></span>';
   }
   function card(c) {
@@ -330,16 +325,14 @@
     });
     function work(a) {
       /* a print on the oversize tee: garment price + the designer's markup */
-      return { href: '/design/' + a.id, art: true, img: a.thumb_url || a.image_url, name: a.title, price: tee ? Number(tee.price) + Number(a.markup || 0) : 0, fav: ['artwork', a.id] };
+      return { href: '/design/' + a.id, art: true, img: a.thumb_url || a.image_url, name: window.LOOM_SHELL ? window.LOOM_SHELL.artName(a.title) : a.title, price: tee ? Number(tee.price) + Number(a.markup || 0) : 0, fav: ['artwork', a.id] };
     }
     var top = pinned.map(work);
     pool = pool.concat(works.map(work));
     if (!pool.length && !top.length) return;
     /* shuffled once per visit; a language switch keeps the order */
     if (!order) {
-      order = [];
-      while (pool.length && order.length < MAX - top.length) order = order.concat(shuffle(pool.map(function (_, k) { return k; })));
-      order = order.slice(0, MAX - top.length);
+      order = shuffle(pool.map(function (_, k) { return k; }));
     }
     box.innerHTML = top.concat(order.map(function (k) { return pool[k]; })).map(card).join('');
     veil();
@@ -464,7 +457,7 @@
     el.setAttribute('aria-label', t('atl.trk.title', 'Buyurtma holati') + ' #' + openOrder.id + ': ' + line);
     el.innerHTML = '<span class="atl-ordbar-i"><svg class="atl-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10"/></svg></span>' +
       '<span>' + esc(line) + '</span><svg class="atl-ic atl-ic-s" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
-    document.body.appendChild(el);
+    (document.querySelector('.atl-fab') || document.body).appendChild(el); /* inside a landmark */
   }
   function loadUnpaid() {
     var tok = window.LOOM_AUTH && window.LOOM_AUTH.getToken && window.LOOM_AUTH.getToken();

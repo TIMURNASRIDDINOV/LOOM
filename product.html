@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/atelye.css?v=14" />
+  <link rel="stylesheet" href="assets/atelye.css?v=16" />
   <style>
     /* Product page only (redesign PR 5: canvas L301–L308 phone, W104
        desktop). Phone: gallery on top, info, the action bar at the
@@ -51,6 +51,9 @@
     .pd-head { display: flex; flex-direction: column; gap: 6px; }
     .pd-head .atl-tag { align-self: flex-start; }
     .pd-price { font: 700 20px var(--f); }
+    .pd-ship { font-size: 14px; line-height: 1.4; color: var(--mut); }
+    .pd-ship b { font-weight: 600; color: var(--ink); }
+    .pd-track:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px; }
     .pd-desc { font-size: 15px; line-height: 1.45; }
     .pd-fs { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
     .pd-fs > legend { padding: 0; margin-bottom: 8px; width: 100%; }
@@ -84,6 +87,7 @@
     .pd-dz-a .pd-dz-i { background: var(--cta); color: var(--on-cta); }
     .pd-dz-g a:active { transform: scale(.98); }
     .pd-trust .atl-row:last-child { border-bottom: 0; }
+    .pd-trust a.atl-row b { text-decoration: underline; text-underline-offset: 3px; }
     /* stepper: − n + after the add */
     .pd-step { display: inline-flex; align-items: center; justify-content: space-between; height: 52px; min-width: 168px; border-radius: var(--r-btn); background: var(--ink); color: var(--surface); animation: pd-pop 200ms var(--ease); }
     .pd-step button { width: 52px; height: 52px; display: grid; place-items: center; font: 500 24px var(--f); color: inherit; border-radius: var(--r-btn); }
@@ -96,6 +100,7 @@
     /* phone bar */
     .pd-bar .atl-abar-pr b { font-size: 20px; }
     .pd-bar .pd-cta { height: 52px; min-width: 150px; font-size: 16px; }
+    @media (max-width: 359px) { .pd-bar .pd-cta { max-width: 150px; white-space: normal; line-height: 1.15; } }
     .pd-bar .pd-step { flex: none; }
     html.tma-main .pd-bar .pd-cta { display: none; }
     /* LOOM_TOAST sits above the action bar, not over the stepper */
@@ -111,8 +116,7 @@
     @media (max-width: 899px) { .pd-tbl .pd-tx { display: none; } .pd-tbl th, .pd-tbl td { white-space: normal; } }
     .pd-tbl tr.is-on td { background: color-mix(in srgb, var(--cta) 9%, transparent); font-weight: 700; }
     .pd-notes { display: flex; flex-direction: column; gap: 6px; padding-left: 18px; color: var(--mut); font-size: 14px; }
-    .pd-404 { font: 800 34px var(--f); font-stretch: 125%; }
-    .pd-nf-btns { width: 100%; max-width: 420px; }
+    .pd-off { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 12px 0 8px; }
     /* viewer */
     html.pd-lock, html.pd-lock body { overflow: hidden; }
     .pd-vw { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; padding: var(--atl-st) 0 var(--atl-sb); animation: pd-fade 180ms var(--ease); transition: opacity 200ms var(--ease); }
@@ -139,8 +143,11 @@
       .pd-vw .is-anim, .pd-vw, #pd-sizes, #pd-dim, .pd-dots i { transition: none; }
       .pd-dz-g a:active { transform: none; }
     }
+    /* narrow desktop: the longer label needs the icon's room */
+    @media (min-width: 900px) and (max-width: 1099px) { .pd-buy-row [data-act="add"] .atl-ic { display: none; } .pd-buy-row [data-act="add"] { padding: 0 6px; } }
     /* desktop (W104) */
     @media (min-width: 900px) {
+      main { min-height: 100vh; } /* the footer stays below the fold while data loads */
       body[data-page="product"] main.atl-wrap { max-width: 1264px; padding: 20px 40px 72px; gap: 20px; }
       .pd-crumb ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px; color: var(--mut); }
       .pd-crumb a { color: var(--mut); min-height: 44px; display: inline-flex; align-items: center; }
@@ -196,12 +203,11 @@
         <svg class="atl-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </h2>
-    <p class="atl-sm" data-i18n="sg.intro">XS–XL belgilari tushunarsizmi? Quyida xalqaro o‘lcham jadvali va o‘lchamlarni qanday olish ko‘rsatilgan.</p>
+    <p class="atl-sm" data-i18n="sg.intro">S, M, L belgilari tushunarsizmi? Quyida xalqaro o‘lcham jadvali va o‘lchamlarni qanday olish ko‘rsatilgan.</p>
     <div class="pd-tbl-wrap">
       <table class="pd-tbl">
         <thead><tr><th data-i18n="sg.colSize">O‘lcham</th><th data-i18n="sg.colChest">Ko‘krak (sm)</th><th data-i18n="sg.colLength">Uzunlik (sm)</th><th>EU</th><th class="pd-tx">US</th><th class="pd-tx">RU</th><th class="pd-tx">CN</th></tr></thead>
         <tbody>
-          <tr><td>XS</td><td>86–89</td><td>66</td><td>42–44</td><td class="pd-tx">XS</td><td class="pd-tx">42–44</td><td class="pd-tx">165</td></tr>
           <tr><td>S</td><td>90–94</td><td>69</td><td>44–46</td><td class="pd-tx">S</td><td class="pd-tx">46</td><td class="pd-tx">170</td></tr>
           <tr><td>M</td><td>95–99</td><td>71</td><td>48</td><td class="pd-tx">M</td><td class="pd-tx">48</td><td class="pd-tx">175</td></tr>
           <tr><td>L</td><td>100–104</td><td>73</td><td>50</td><td class="pd-tx">L</td><td class="pd-tx">50</td><td class="pd-tx">180</td></tr>
@@ -219,16 +225,16 @@
   </div>
 
   <script src="assets/config.js?v=11"></script>
-  <script src="assets/i18n.js?v=89"></script>
-  <script src="assets/auth.js?v=7"></script>
+  <script src="assets/i18n.js?v=92"></script>
+  <script src="assets/auth.js?v=9"></script>
   <script src="assets/sheet-drag.js?v=1"></script>
   <script src="assets/tma.js?v=7"></script>
-  <script src="assets/shell.js?v=11"></script>
+  <script src="assets/shell.js?v=13"></script>
   <script defer src="assets/track.js?v=6"></script>
   <script defer src="assets/analytics.js?v=5"></script>
   <script src="assets/toast.js?v=2"></script>
-  <script src="assets/fav.js?v=5"></script>
-  <script src="assets/cart.js?v=18"></script>
-  <script src="assets/product.js?v=10"></script>
+  <script src="assets/fav.js?v=7"></script>
+  <script src="assets/cart.js?v=20"></script>
+  <script src="assets/product.js?v=13"></script>
 </body>
 </html>

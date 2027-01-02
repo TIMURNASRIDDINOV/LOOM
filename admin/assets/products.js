@@ -31,17 +31,17 @@
     const toggle = '<label class="switch" title="' + (p.active ? 'Скрыть с сайта' : 'Показать на сайте') + '">' +
       '<input type="checkbox" data-active="' + p.id + '"' + (p.active ? ' checked' : '') + (canEdit ? '' : ' disabled') + ' />' +
       '<span class="track" aria-hidden="true"></span><span class="knob" aria-hidden="true"></span>' +
-      '<span class="sr-only">Товар активен</span>' +
+      '<span class="sr-only">' + esc(p.name_ru) + ': показывать на сайте</span>' +
     '</label>'
 
     return '<tr>' +
-      '<td>' + thumb + '</td>' +
-      '<td>' + esc(p.name_ru) +
+      '<td data-a="img">' + thumb + '</td>' +
+      '<td data-a="name">' + esc(p.name_ru) +
         (p.product_type === 'ready' ? '<span class="tag-ready">Готовый</span>' : '') + '</td>' +
-      '<td class="num muted">' + esc(p.slug) + '</td>' +
-      '<td class="num right">' + formatPrice(p.price) + '</td>' +
-      '<td>' + toggle + '</td>' +
-      '<td class="cell-actions">' + actions + '</td>' +
+      '<td class="num muted" data-a="none">' + esc(p.slug) + '</td>' +
+      '<td class="num right" data-a="sum">' + formatPrice(p.price) + '</td>' +
+      '<td data-a="st">' + toggle + '</td>' +
+      '<td class="cell-actions" data-a="act">' + actions + '</td>' +
     '</tr>'
   }
 

@@ -20,8 +20,15 @@ function safeColor(c) {
 // System notes the Worker writes into the status history as slugs.
 const LOG_NOTE_LABELS = {
   payment_confirmed: 'Оплата подтверждена',
+  cash_received: 'Курьер получил оплату',
   payment_timeout: 'Не оплачен вовремя — заказ отменён автоматически',
   payment_revived: 'Клиент прислал чек после срока — заказ снова на проверке',
+}
+
+// The two cloth colours on sale, in words; anything else stays a code.
+function colorName(c) {
+  const name = { '#FFFFFF': 'Белый', '#000000': 'Чёрный' }[String(c).toUpperCase()]
+  return name ? `${name} (${c})` : c
 }
 
 function parseDesign(json) {
@@ -59,7 +66,7 @@ function renderDesignerSales(sales, orderStatus) {
 }
 
 function renderOrderItems(items, anchorCard) {
-  const { apiFetch, formatPrice } = window.LOOM
+  const { formatPrice } = window.LOOM
   const card = document.createElement('div')
   card.className = 'card'
   card.innerHTML = `<div class="card-head"><h3 class="card-title">Позиции заказа (${items.length})</h3></div>` +
@@ -71,13 +78,13 @@ function renderOrderItems(items, anchorCard) {
       const font = summaryFonts(d, 'front')
       const logoName = summaryLogos(d, 'front') || summaryLogos(d, 'back')
       const meta = [
-        `<span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${safeColor(color)};border:1px solid var(--input-border);vertical-align:middle;margin-right:5px"></span>${escHtml(color)}`,
+        `<span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${safeColor(color)};border:1px solid var(--input-border);vertical-align:middle;margin-right:5px"></span>${escHtml(colorName(color))}`,
         escHtml(size),
         text ? `«${escHtml(text)}»${font ? ' (' + escHtml(font) + ')' : ''}` : '',
         logoName ? 'лого: ' + escHtml(logoName) : '',
       ].filter(Boolean).join(' · ')
       return `<div style="display:flex;gap:0.85rem;padding:0.75rem 0;border-bottom:0.5px solid var(--hairline2)">
-        <div class="oi-thumb" data-logo="${escHtml(it.logoUrl || '')}" style="width:56px;height:56px;border-radius:6px;flex-shrink:0;background:var(--hover-bg);border:0.5px solid var(--hairline);display:flex;align-items:center;justify-content:center;color:var(--text-dim);font-size:0.7rem;overflow:hidden">${i + 1}</div>
+        <div class="oi-thumb" data-pic="${escHtml(it.frontMockupUrl || it.backMockupUrl || it.logoUrl || '')}" style="width:56px;height:56px;border-radius:6px;flex-shrink:0;background:var(--hover-bg);border:0.5px solid var(--hairline);display:flex;align-items:center;justify-content:center;color:var(--text-dim);font-size:0.7rem;overflow:hidden">${i + 1}</div>
         <div style="flex:1;min-width:0;font-size:0.83rem">
           <div style="font-weight:500;color:var(--text)">${escHtml(it.product_name || 'Футболка')}${it.quantity > 1 ? ' ×' + it.quantity : ''}</div>
           <div style="color:var(--text-muted);margin-top:3px;line-height:1.5">${meta}</div>
@@ -87,22 +94,15 @@ function renderOrderItems(items, anchorCard) {
     }).join('')
   if (anchorCard && anchorCard.parentNode) anchorCard.parentNode.insertBefore(card, anchorCard)
   else document.getElementById('detail-content')?.appendChild(card)
-  // Lazy-load each item's logo thumbnail (admin media route needs the admin cookie)
-  card.querySelectorAll('.oi-thumb[data-logo]').forEach(async (el) => {
-    const url = el.getAttribute('data-logo')
-    if (!url) return
-    try {
-      const r = await apiFetch(url)
-      if (r.ok) {
-        const u = URL.createObjectURL(await r.blob())
-        el.innerHTML = `<img src="${u}" style="width:100%;height:100%;object-fit:cover" alt="">`
-      }
-    } catch { /* logo not critical */ }
+  // The preview of the finished item; the customer's original file can be megabytes.
+  card.querySelectorAll('.oi-thumb').forEach(async (el) => {
+    const u = await loadMedia(el.dataset.pic)
+    if (u) el.innerHTML = `<img src="${u}" style="width:100%;height:100%;object-fit:cover" alt="">`
   })
 }
 
 async function loadOrder(id) {
-  const { apiFetch, apiJSON, statusBadge, formatPrice, formatDate, STATUS_LABELS } = window.LOOM
+  const { apiFetch, statusBadge, formatPrice, formatDate, STATUS_LABELS } = window.LOOM
 
   document.getElementById('loading').style.display = 'block'
   document.getElementById('detail-content').style.display = 'none'
@@ -125,14 +125,16 @@ async function loadOrder(id) {
     // The heading already renders the № sign.
     document.getElementById('order-id').textContent = String(o.id)
     document.getElementById('order-status-badge').innerHTML = statusBadge(o.status)
-    document.getElementById('order-date').textContent = formatDate(o.created_at)
+    // Who to call is needed before any decision below.
+    document.getElementById('order-date').innerHTML =
+      [formatDate(o.created_at), escHtml(o.customer_name || ''), o.customer_phone ? window.LOOM.phoneLink(o.customer_phone) : ''].filter(Boolean).join(' · ')
 
     document.getElementById('order-customer').textContent = o.customer_name
-    document.getElementById('order-phone').textContent = window.LOOM.formatPhone(o.customer_phone)
+    document.getElementById('order-phone').innerHTML = window.LOOM.phoneLink(o.customer_phone)
     // Recipient + gift (LOOM-389). No recipient = the buyer receives it.
     if (o.recipient_name || o.recipient_phone) {
-      document.getElementById('order-recipient').textContent =
-        [o.recipient_name, o.recipient_phone ? window.LOOM.formatPhone(o.recipient_phone) : ''].filter(Boolean).join(' · ')
+      document.getElementById('order-recipient').innerHTML =
+        [escHtml(o.recipient_name || ''), o.recipient_phone ? window.LOOM.phoneLink(o.recipient_phone) : ''].filter(Boolean).join(' · ')
       document.getElementById('order-recipient-row').style.display = ''
     }
     if (o.is_gift) {
@@ -196,14 +198,9 @@ async function loadOrder(id) {
     if (dLat !== null && typeof L !== 'undefined') {
       const wrap = document.getElementById('order-map-wrap')
       wrap.style.display = ''
-      const dark = document.documentElement.getAttribute('data-theme') !== 'light'
-      const map = L.map('order-map', { center: [dLat, dLng], zoom: 16, attributionControl: false })
-      L.tileLayer(
-        dark
-          ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-          : 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
-        { maxZoom: 19 },
-      ).addTo(map)
+      const map = L.map('order-map', { center: [dLat, dLng], zoom: 16, scrollWheelZoom: false })
+      // Same source as admin-map-picker.js; CARTO tiles now need a paid key.
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map)
       L.circleMarker([dLat, dLng], { radius: 9, color: '#fc5044', fillColor: '#fc5044', fillOpacity: 0.85, weight: 2 }).addTo(map)
       setTimeout(() => map.invalidateSize(), 80)
       document.getElementById('order-map-yandex').href =
@@ -229,7 +226,7 @@ async function loadOrder(id) {
     const logoName = summaryLogos(design, 'front') || summaryLogos(design, 'back') || '—'
 
     document.getElementById('design-color').innerHTML =
-      `<span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${safeColor(color)};border:1px solid var(--input-border);vertical-align:middle;margin-right:6px"></span>${escHtml(color)}`
+      `<span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${safeColor(color)};border:1px solid var(--input-border);vertical-align:middle;margin-right:6px"></span>${escHtml(colorName(color))}`
     document.getElementById('design-size').textContent = size
     document.getElementById('design-front-text').textContent = frontText
     document.getElementById('design-back-text').textContent = backText
@@ -258,7 +255,7 @@ async function loadOrder(id) {
     setupApproval(o)
 
     // Logo preview
-    if (o.logoUrl) {
+    if (o.logoUrl && !(o.items && o.items.length)) {
       try {
         const imgRes = await apiFetch(o.logoUrl)
         if (imgRes.ok) {
@@ -272,31 +269,7 @@ async function loadOrder(id) {
     }
 
     // ── Right column: status change ───────────────────────────────
-    const statusSelect = document.getElementById('status-select')
-    const updateBtn = document.getElementById('btn-update-status')
-    if (statusSelect) statusSelect.value = o.status
-
-    if (updateBtn) updateBtn.addEventListener('click', async () => {
-      const newStatus = statusSelect.value
-      const note = document.getElementById('status-note').value.trim()
-      if (newStatus === o.status && !note) { window.LOOM_UI.toast('Статус не изменён'); return }
-      const btn = updateBtn
-      btn.disabled = true
-      btn.textContent = 'Обновляю…'
-      try {
-        await apiJSON(`/api/admin/orders/${id}/status`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ status: newStatus, note: note || undefined }),
-        })
-        // A fresh page: re-running loadOrder() stacks listeners, cards and the map.
-        location.reload()
-      } catch (e) {
-        window.LOOM_UI.toast(window.LOOM_UI.apiErrorMessage(e), 'error')
-        btn.disabled = false
-        btn.textContent = 'Обновить статус'
-      }
-    })
+    setupStatus(o)
 
     // ── Status log ────────────────────────────────────────────────
     const logEl = document.getElementById('status-log')
@@ -403,14 +376,24 @@ function summaryLogos(d, view) {
     .filter((e) => e.type === 'image').map((e) => e.name).filter(Boolean).join(' · ')
 }
 
-// Fetch an admin-protected media URL and return a blob URL (or null).
-async function loadMedia(url) {
-  if (!url) return null
-  try {
-    const r = await window.LOOM.apiFetch(url)
-    if (r.ok) return URL.createObjectURL(await r.blob())
-  } catch { /* media is non-critical */ }
-  return null
+// Fetch an admin-protected media URL and return a blob URL (or null). One
+// request per file: the item list and the print sheet show the same preview.
+const mediaLoads = new Map()
+function loadMedia(url) {
+  if (!url) return Promise.resolve(null)
+  if (!mediaLoads.has(url)) {
+    mediaLoads.set(url, window.LOOM.apiFetch(url)
+      .then(async (r) => (r.ok ? URL.createObjectURL(await r.blob()) : null))
+      .catch(() => null)) // media is non-critical
+  }
+  return mediaLoads.get(url)
+}
+
+// Print files weigh megabytes: load one when it is about to be seen.
+function whenNear(el, fn) {
+  new IntersectionObserver((entries, io) => {
+    if (entries.some((e) => e.isIntersecting)) { io.disconnect(); fn() }
+  }, { rootMargin: '200px' }).observe(el)
 }
 
 function proofUrlsOf(row) {
@@ -463,15 +446,11 @@ async function buildDesignBlock(design, urls, opts) {
     el.appendChild(buildModelViewer(urls.modelUrl, opts.idLabel || 'model'))
   }
 
-  const [fMock, bMock, fPrint, bPrint, fLogo, bLogo] = await Promise.all([
-    loadMedia(urls.frontMockupUrl), loadMedia(urls.backMockupUrl),
-    loadMedia(urls.frontPrintUrl), loadMedia(urls.backPrintUrl),
-    loadMedia(urls.logoUrl), loadMedia(urls.backLogoUrl),
-  ])
+  const [fMock, bMock] = await Promise.all([loadMedia(urls.frontMockupUrl), loadMedia(urls.backMockupUrl)])
 
   const views = document.createElement('div'); views.className = 'ps-views'
-  views.appendChild(await buildView('front', viewModel(design, 'front'), fMock, fPrint, fLogo))
-  views.appendChild(await buildView('back', viewModel(design, 'back'), bMock, bPrint, bLogo))
+  views.appendChild(await buildView('front', viewModel(design, 'front'), fMock, urls.frontPrintUrl, urls.logoUrl))
+  views.appendChild(await buildView('back', viewModel(design, 'back'), bMock, urls.backPrintUrl, urls.backLogoUrl))
   el.appendChild(views)
   el.appendChild(buildSpecTable(design))
   return el
@@ -498,7 +477,16 @@ function buildModelViewer(modelUrl, idLabel) {
 
 // Fetch the .glb (admin cookie), render it with OrbitControls, wire the download.
 async function mountModelViewer(box, modelUrl, dlLink, idLabel) {
-  if (typeof THREE === 'undefined' || !THREE.GLTFLoader) {
+  // three.js (same version as the configurator): half a megabyte, so only for
+  // orders that have a model. The two add-ons need the main file first.
+  try {
+    const { loadScript } = window.LOOM, cdn = 'https://cdn.jsdelivr.net/npm/three@0.128.0/'
+    await loadScript(cdn + 'build/three.min.js', 'sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu')
+    await Promise.all([
+      loadScript(cdn + 'examples/js/loaders/GLTFLoader.js', 'sha384-fljlqkjWlmSFjkESkQvm77heIZpoWmXEOzlCA7kOpGUH+95Zk0yGfQieWM2q136E'),
+      loadScript(cdn + 'examples/js/controls/OrbitControls.js', 'sha384-wagZhIFgY4hD+7awjQjR4e2E294y6J2HSnd8eTNc15ZubTeQeVRZwhQJ+W6hnBsf'),
+    ])
+  } catch {
     box.querySelector('.ps-viewer-loading')?.replaceChildren(document.createTextNode('3D-просмотр недоступен'))
     return
   }
@@ -599,20 +587,27 @@ async function buildView(name, vm, mockUrl, printUrl, logoUrl) {
 
   const fig = document.createElement('figure'); fig.className = 'ps-figure'
   if (printUrl) {
-    fig.innerHTML = `<div class="ps-print-wrap"><img src="${printUrl}" alt="Печать ${label}"></div>`
+    fig.innerHTML = `<div class="ps-print-wrap"><div class="ps-viewer-loading">Загрузка файла…</div></div>`
     const cap = document.createElement('figcaption'); cap.className = 'ps-figcap'
     cap.innerHTML = `<span>Печать · ${escHtml(vm.platenCm.w)} × ${escHtml(vm.platenCm.h)} см</span>`
     const dl = document.createElement('a')
-    dl.className = 'ps-dl'; dl.href = printUrl; dl.download = `print-${name}.png`; dl.textContent = 'Скачать PNG'
+    dl.className = 'ps-dl'; dl.download = `print-${name}.png`; dl.textContent = 'Скачать PNG'
     cap.appendChild(dl)
     fig.appendChild(cap)
+    const wrap = fig.firstChild
+    whenNear(wrap, async () => {
+      const url = await loadMedia(printUrl)
+      if (!url) { wrap.firstChild.textContent = 'Не удалось загрузить файл печати. Обновите страницу.'; dl.remove(); return }
+      dl.href = url
+      wrap.innerHTML = `<img src="${url}" alt="Печать ${label}">`
+    })
   } else if (hasContent) {
     const wrap = document.createElement('div'); wrap.className = 'ps-print-wrap'
     const canvas = document.createElement('canvas'); wrap.appendChild(canvas)
     fig.appendChild(wrap)
     fig.insertAdjacentHTML('beforeend',
       `<figcaption class="ps-figcap"><span class="ps-recon-note">реконструкция (приблизительно)</span></figcaption>`)
-    await drawReconstruction(canvas, vm, logoUrl)
+    await drawReconstruction(canvas, vm, await loadMedia(logoUrl))
   } else {
     fig.innerHTML = `<div class="ps-empty">Нет дизайна на этой стороне</div>`
   }
@@ -686,7 +681,7 @@ function buildSpecTable(d) {
   const wrap = document.createElement('div')
   const color = d.shirtColor || '—'
   const rows = [
-    `<tr><td>Цвет</td><td colspan="2"><span class="ps-swatch" style="background:${safeColor(color)}"></span>${escHtml(color)}</td></tr>`,
+    `<tr><td>Цвет</td><td colspan="2"><span class="ps-swatch" style="background:${safeColor(color)}"></span>${escHtml(colorName(color))}</td></tr>`,
     `<tr><td>Размер</td><td colspan="2">${escHtml(d.size || '—')}</td></tr>`,
   ]
   ;['front', 'back'].forEach((v) => {
@@ -716,7 +711,7 @@ function buildSpecTable(d) {
       }
     })
   })
-  wrap.innerHTML = `<table class="ps-spec"><thead><tr><th>Параметр</th><th></th><th>Значение</th></tr></thead><tbody>${rows.join('')}</tbody></table>`
+  wrap.innerHTML = `<table class="ps-spec"><thead><tr><th>Параметр</th><th colspan="2">Значение</th></tr></thead><tbody>${rows.join('')}</tbody></table>`
   return wrap
 }
 
@@ -759,7 +754,9 @@ function setupPayment(o) {
     `<div class="info-row"><span class="info-label">К получению</span><span class="info-value pay-sum">${escHtml(formatPrice(o.total_price))}</span></div>` +
     `<div style="margin-top:var(--sp-3)">${state}</div>` +
     (pay.receiptUrl
-      ? `<a class="pay-receipt" id="pay-receipt" target="_blank" rel="noopener" aria-label="Открыть чек в новой вкладке"><div class="state">Загрузка чека…</div></a>`
+      ? (waiting ? '' : '<details class="pay-receipt-old"><summary>Показать чек</summary>') +
+        `<a class="pay-receipt" id="pay-receipt" target="_blank" rel="noopener" aria-label="Открыть чек в новой вкладке"><div class="state">Загрузка чека…</div></a>` +
+        (waiting ? '' : '</details>')
       : o.receipt_at
         ? sub('Чек удалён через 90 дней (срок хранения).')
         : '') +
@@ -876,6 +873,76 @@ function setupCashPayment(o, body) {
   }
 }
 
+// ── Order status ────────────────────────────────────────────────────────────
+// One button for the usual next status; the full list stays one tap away. When
+// the next status is blocked, the card says what has to happen first. The
+// server checks the same rules again.
+function setupStatus(o) {
+  const nextBtn = document.getElementById('btn-next-status')
+  const saveBtn = document.getElementById('btn-update-status')
+  if (!nextBtn || !saveBtn) return // no orders.status: layout.js removed the card
+  const { apiJSON, STATUS_LABELS } = window.LOOM
+  const { toast, confirmDialog, apiErrorMessage } = window.LOOM_UI
+  const select = document.getElementById('status-select')
+  const noteEl = document.getElementById('status-note')
+  select.value = o.status
+
+  const unpaid = o.payment_method === 'p2p' && o.payment_status !== 'paid'
+  let next = { new: 'confirmed', confirmed: 'producing', producing: 'shipped', shipped: 'delivered' }[o.status]
+  let hint = ''
+  if (next && unpaid) {
+    hint = o.payment_status === 'pending'
+      ? 'Сначала проверьте чек в блоке «Оплата переводом». После подтверждения оплаты статус сменится сам.'
+      : 'Ждём оплату от клиента. Пока делать ничего не нужно.'
+  } else if (next && next !== 'confirmed' && !o.proof_approved_at) {
+    hint = 'Сначала проверьте макет и нажмите «Макет проверен».'
+  } else if (next === 'confirmed') {
+    hint = 'Позвоните клиенту. Если заказ в силе — подтвердите его.'
+  }
+  const blocked = !!hint && next !== 'confirmed' || (next === 'confirmed' && unpaid)
+  const hintEl = document.getElementById('next-hint')
+  hintEl.hidden = !hint
+  hintEl.textContent = hint
+  nextBtn.hidden = !next || blocked
+  if (next) nextBtn.textContent = `Перевести в «${STATUS_LABELS[next]}»`
+  if (!next) document.getElementById('other-status').open = true
+
+  const change = async (status) => {
+    const note = noteEl.value.trim()
+    if (status === o.status) {
+      toast(note ? 'Выберите новый статус: заметка сохраняется только вместе с ним.' : 'Статус не изменён', note ? 'warning' : 'info')
+      return
+    }
+    nextBtn.disabled = saveBtn.disabled = true
+    const cancel = status === 'cancelled'
+    const yes = await confirmDialog({
+      title: cancel ? `Отменить заказ №${o.id}?` : `Перевести заказ №${o.id} в «${STATUS_LABELS[status]}»?`,
+      body: (o.user_id ? 'Клиент получит сообщение' + (note ? ` с заметкой «${note}»` : '') + '.' : 'У клиента нет аккаунта: сообщение не уйдёт, сообщите ему сами.') +
+        (cancel && o.payment_status === 'paid' ? ' Заказ уже оплачен: деньги нужно вернуть вручную.' : ''),
+      cancelLabel: cancel ? 'Не отменять' : 'Назад',
+      confirmLabel: cancel ? 'Отменить заказ' : 'Перевести',
+      danger: cancel,
+    })
+    if (yes) {
+      try {
+        await apiJSON(`/api/admin/orders/${o.id}/status`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status, note: note || undefined }),
+        })
+        // A fresh page: re-running loadOrder() stacks listeners, cards and the map.
+        location.reload()
+        return
+      } catch (e) {
+        toast(apiErrorMessage(e), 'error')
+      }
+    }
+    nextBtn.disabled = saveBtn.disabled = false
+  }
+  nextBtn.onclick = () => change(next)
+  saveBtn.onclick = () => change(select.value)
+}
+
 // ── Approval (production gate) ──────────────────────────────────────────────
 function setupApproval(o) {
   const stateEl = document.getElementById('approval-state')
@@ -887,7 +954,8 @@ function setupApproval(o) {
     const by = o.approvedBy ? ` · ${escHtml(o.approvedBy.email)}` : ''
     stateEl.innerHTML = `<span class="ps-approved">✓ Макет подтверждён</span>` +
       `<div class="muted" style="font-size:var(--fs-sm);margin-top:var(--sp-1)">${escHtml(window.LOOM.formatDate(o.proof_approved_at))}${by}</div>`
-    if (btn) { btn.textContent = 'Снять подтверждение'; btn.dataset.approve = 'false' }
+    // Undoing is not the next step: outline, not red.
+    if (btn) { btn.textContent = 'Снять подтверждение'; btn.dataset.approve = 'false'; btn.classList.remove('btn--primary') }
   } else {
     stateEl.innerHTML = `<span class="ps-pending">● Ожидает подтверждения</span>`
     if (btn) { btn.textContent = 'Макет проверен'; btn.dataset.approve = 'true' }
@@ -898,6 +966,12 @@ function setupApproval(o) {
   btn.onclick = async () => {
     btn.disabled = true
     const wantApprove = btn.dataset.approve === 'true'
+    if (!wantApprove && !(await window.LOOM_UI.confirmDialog({
+      title: 'Снять подтверждение макета?',
+      body: `Заказ №${o.id} нельзя будет передать в производство, пока макет не проверят снова.`,
+      confirmLabel: 'Снять подтверждение',
+      danger: true,
+    }))) { btn.disabled = false; return }
     try {
       await window.LOOM.apiJSON(`/api/admin/orders/${o.id}/approve`, {
         method: 'POST',

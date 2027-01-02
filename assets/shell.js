@@ -8,7 +8,7 @@
      <body data-page="catalog" [data-title="Klassik futbolka"]
            [data-back="catalog.html"] [data-no-nav] [data-no-footer]>
        <main id="main"> ... </main>
-       <script src="assets/shell.js?v=1"></script>
+       <script src="assets/shell.js?v=13"></script>
 
      data-page      home | catalog | product | cart | checkout | order |
                     login | account | market | designers | designer |
@@ -48,7 +48,9 @@
    page button (html.tma-main) and forwards MainButton clicks to it.
    Sub pages (not home) get Telegram's BackButton.
 
-   window.LOOM_SHELL = { setCount, syncMain }
+   window.LOOM_SHELL = { setCount, syncMain, artName }
+     artName(title)  a print's name for display; a camera or messenger
+                     file name becomes "Nomsiz print"
 ================================================================ */
 'use strict';
 (function () {
@@ -176,24 +178,24 @@
         '<button type="button" class="atl-mhd-x" data-sr-clear ' + lbl('atl.sr.clearQ', 'So‘rovni o‘chirish') + '>' + ic('x', 1) + '</button></form>'
     : '<a class="atl-mhd-q" href="search.html">' + ic('search', 1) + tx('atl.nav.search', 'Qidirish') + '</a>';
   var mbar =
-    '<div class="atl-mbar' + (title ? ' atl-mbar-sub' : '') + '">' +
+    '<header class="atl-mbar' + (title ? ' atl-mbar-sub' : '') + '">' +
       (page === 'cart'
       /* LOOM-403: the cart (canvas L501) has no pill, only Back and, on the
          right, Ulashish + Savatni tozalash (wired below, shown with items) */
-      ? '<header class="atl-mhd"><div class="atl-mhd-pill atl-mhd-bare">' +
+      ? '<div class="atl-mhd"><div class="atl-mhd-pill atl-mhd-bare">' +
           '<a class="atl-ib" href="' + esc(backHref) + '" data-atl-back ' + lbl('atl.nav.back', 'Orqaga') + '>' + ic('back') + '</a>' +
           '<button type="button" class="atl-ib" data-atl-cart-share hidden ' + lbl('atl.cart.share', 'Ulashish') + '>' + ic('share') + '</button>' +
           '<button type="button" class="atl-ib" data-atl-cart-clear hidden ' + lbl('atl.cart.clear', 'Savatni tozalash') + '>' + ic('trash') + '</button>' +
-        '</div></header>'
-      : '<header class="atl-mhd"><div class="atl-mhd-pill">' +
+        '</div></div>'
+      : '<div class="atl-mhd"><div class="atl-mhd-pill">' +
         (title || isSearch
           ? '<a class="atl-ib" href="' + esc(backHref) + '" data-atl-back ' + lbl('atl.nav.back', 'Orqaga') + '>' + ic('back') + '</a>'
           : '<a class="atl-wm" translate="no" href="index.html" ' + lbl('atl.nav.homeAria', 'LOOM bosh sahifa') + '>' + wm + '</a>') +
         qBox +
         '<button type="button" class="atl-ib" aria-expanded="false" aria-controls="atl-side" data-atl-menu ' + lbl('atl.nav.menu', 'Menyu') + '>' + ic('menu') + '</button>' +
-      '</div></header>') +
+      '</div></div>') +
       (title ? '<h1 class="atl-mtitle">' + (titleKey ? tx(titleKey, title) : esc(title)) + '</h1>' : '') +
-    '</div>';
+    '</header>';
 
   /* Phone side menu (canvas `menuOpen`, Dokon menuItems): profile card,
      then exactly the canvas four: Katalog, Sevimlilar, Buyurtmalar,
@@ -260,24 +262,25 @@
       '<div class="atl-hdr-r">' +
         (isCfg ? '<div class="atl-hdr-pop" data-atl-pop="lang"></div>' + themeIb
           : '<a class="atl-ib" href="account.html#favourites" ' + lbl('atl.nav.favs', 'Sevimlilar') + '>' + ic('heart') + '</a>') +
-        '<a class="atl-ib atl-hdr-cart" href="cart.html" data-atl-cart-link ' + lbl('atl.nav.cart', 'Savat') + '>' + ic('bag') +
+        '<a class="atl-ib atl-hdr-cart" href="cart.html" data-atl-cart-link>' + ic('bag') +
           tx('atl.nav.cart', 'Savat') + '<span class="atl-bdg" data-atl-cart hidden>0</span></a>' +
         '<div class="atl-hdr-pop" data-atl-pop="me"></div>' +
         '<a class="atl-btn atl-btn-p" href="configurator.html">' + ic('plus', 1) + tx('atl.nav.tabCreate', 'Yaratish') + '</a>' +
       '</div>' +
     '</header>';
-  /* category pills: the garments on sale (tools/check-static-prices.mjs
+  /* lazy: the row is hidden on phones, so its pictures never load there.
+     category pills: the garments on sale (tools/check-static-prices.mjs
      keeps that list honest on the catalog) and what is coming */
   var CATS = [
-    ['tee', 'images/home/hero-tee-v1.webp', 'atl.cat.tee', 'Futbolka'],
-    ['hoodie', 'images/garments/hoodie-front-v1.webp', 'atl.cat.hoodie', 'Xudi'],
-    ['sweat', 'images/garments/sweatshirt-front-v1.webp', 'atl.cat.sweat', 'Svitshot']
+    ['tee', 'images/home/hero-tee-96-v1.webp', 'atl.cat.tee', 'Futbolka'],
+    ['hoodie', 'images/garments/hoodie-front-96-v1.webp', 'atl.cat.hoodie', 'Xudi'],
+    ['sweat', 'images/garments/sweatshirt-front-96-v1.webp', 'atl.cat.sweat', 'Svitshot']
   ];
   var catNow = page === 'catalog' ? (/[?&]type=([a-z]+)/.exec(location.search) || [])[1] : '';
   var cats = isCfg ? '' :
     '<nav class="atl-hdr-cats" ' + lbl('atl.hdr.catsAria', 'Kiyim turlari') + '>' +
       CATS.map(function (c) {
-        return '<a href="catalog.html?type=' + c[0] + '"' + cur(catNow === c[0]) + '><span class="atl-hdr-cat-i"><img src="' + c[1] + '" alt="" width="36" height="36" decoding="async"></span>' + tx(c[2], c[3]) + '</a>';
+        return '<a href="catalog.html?type=' + c[0] + '"' + cur(catNow === c[0]) + '><span class="atl-hdr-cat-i"><img src="' + c[1] + '" alt="" width="36" height="36" loading="lazy" decoding="async"></span>' + tx(c[2], c[3]) + '</a>';
       }).join('') +
       '<span class="atl-hdr-cats-sep" aria-hidden="true"></span>' +
       '<span class="atl-hdr-soon"><b>' + tx('atl.cat.soon', 'Tez orada') + '</b>' + tx('atl.hdr.soonList', 'Polo, kepka, sport shim') + '</span>' +
@@ -286,13 +289,14 @@
   /* Floating cart + back to top (canvas `fab`), replacing the bottom
      tab bar. The badge keeps the old #cartCount id for cart.js. */
   var fab =
-    '<div class="atl-fab">' +
+    '<div class="atl-fab" role="region" ' + lbl('atl.nav.cart', 'Savat') + '>' +
       '<button type="button" class="atl-fab-top" data-atl-top ' + lbl('atl.nav.toTop', 'Tepaga qaytish') + '>' + ic('up') + '</button>' +
       '<a class="atl-fab-cart" href="cart.html" data-atl-cart-link ' + lbl('atl.nav.cart', 'Savat') + '>' + ic('basket') +
         '<span class="atl-bdg" id="cartCount" data-atl-cart aria-hidden="true" hidden>0</span></a>' +
       '<span class="atl-sr" aria-live="polite" data-atl-cart-live></span>' +
     '</div>';
 
+  var YEAR = new Date().getFullYear();
   function fcol(key, fb, links) {
     return '<div class="atl-foot-col"><h2>' + tx(key, fb) + '</h2>' + links.map(function (l) {
       return '<a href="' + l[0] + '">' + tx(l[1], l[2]) + '</a>';
@@ -317,7 +321,7 @@
         '<a href="https://t.me/looom_design_bot" rel="noopener">Telegram</a>' +
         '<a href="https://www.instagram.com/loom_uz" rel="noopener">Instagram</a></div>' +
       '<div class="atl-foot-base">' +
-        '<span>© 2026 LOOM</span>' +
+        '<span>© ' + YEAR + ' LOOM</span>' +
         '<span class="atl-foot-land">' +
           '<a href="futbolka-s-printom">' + tx('atl.land.tee.name', 'Футболка с принтом') + '</a>' +
           '<a href="hudi-s-printom">' + tx('atl.land.hoodie.name', 'Худи с принтом') + '</a>' +
@@ -346,7 +350,7 @@
       '</nav>' +
       '<p class="atl-foot-meta">' + tx('atl.foot.address', 'Toshkent, O‘zbekiston') +
         ' · <a href="https://t.me/looom_design_bot" rel="noopener">' + tx('atl.foot.contact', 'Telegram: @looom_design_bot') + '</a>' +
-        ' · © 2026 LOOM</p>' +
+        ' · © ' + YEAR + ' LOOM</p>' +
      '</div>' + footD +
     '</footer>';
 
@@ -586,7 +590,7 @@
     var now = I ? I.getLang() : 'uz';
     langPop.innerHTML =
       '<button type="button" class="atl-ib atl-hdr-btn" aria-haspopup="menu" aria-expanded="false" ' +
-        'aria-label="' + esc(t('atl.nav.language', 'Til') + ': ' + (LANG_NAMES[now] || now)) + '">' +
+        'aria-label="' + esc(t('atl.nav.language', 'Til') + ': ' + now.toUpperCase() + ', ' + (LANG_NAMES[now] || now)) + '">' +
         ic('globe', 1) + '<span>' + esc(now.toUpperCase()) + '</span>' + ic('down', 1) + '</button>' +
       '<div class="atl-menu" role="menu" ' + lbl('atl.nav.language', 'Til') + ' hidden>' +
         langs.map(function (l) {
@@ -640,8 +644,8 @@
       return '<a role="menuitem" tabindex="-1" href="' + href + '">' + ic(icon, 1) + tx(key, fb) + '</a>';
     };
     mePop.innerHTML =
-      '<button type="button" class="atl-ib atl-hdr-btn" aria-haspopup="menu" aria-expanded="false" ' + lbl('atl.nav.profile', 'Profil') + '>' +
-        '<span class="atl-hdr-av" aria-hidden="true">' + (ini ? esc(ini) : ic('user', 1)) + '</span>' + ic('down', 1) + '</button>' +
+      '<button type="button" class="atl-ib atl-hdr-btn" aria-haspopup="menu" aria-expanded="false">' +
+        '<span class="atl-sr">' + tx('atl.nav.profile', 'Profil') + '</span><span class="atl-hdr-av" aria-hidden="true">' + (ini ? esc(ini) : ic('user', 1)) + '</span>' + ic('down', 1) + '</button>' +
       '<div class="atl-menu atl-menu-me" role="menu" ' + lbl('atl.nav.profile', 'Profil') + ' hidden>' +
         '<div class="atl-menu-who"><b>' + esc(name || t('atl.nav.profile', 'Profil')) + '</b>' +
           (user.phone ? '<span class="atl-num">' + esc(fmtPhone(user.phone)) + '</span>' : '') + '</div>' +
@@ -699,7 +703,8 @@
     });
     var label = count > 0 ? t('atl.nav.cartCount', 'Savat, {n} ta').replace('{n}', count) : t('atl.nav.cart', 'Savat');
     Array.prototype.forEach.call(body.querySelectorAll('[data-atl-cart-link]'), function (a) {
-      a.setAttribute('aria-label', label);
+      /* the header link is named by its own text, "Savat" + the number */
+      if (a.classList.contains('atl-fab-cart')) a.setAttribute('aria-label', label);
     });
     /* announce a change, not the first paint */
     var live = body.querySelector('[data-atl-cart-live]');
@@ -808,5 +813,10 @@
     try { window.LOOM_I18N.applyTo(document); } catch (e) { /* strings stay Uzbek */ }
   }
 
-  window.LOOM_SHELL = { setCount: setCount, syncMain: queueMain, flash: flash, repaintMe: meNow };
+  /* display guard only; the real fix is a name in the admin panel */
+  function artName(title) {
+    return /^(photo|img|image|dsc|screenshot)[\s_-]*\d/i.test(title || '') ? t('atl.art.noName', 'Nomsiz print') : (title || '');
+  }
+
+  window.LOOM_SHELL = { setCount: setCount, syncMain: queueMain, flash: flash, repaintMe: meNow, artName: artName };
 })();

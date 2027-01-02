@@ -17,6 +17,21 @@ let canEdit = true
 // 0022): the card stays locked and nothing config-related is sent, so saves
 // still work against the old API.
 let hasConfig = true
+// Typed but not saved: leaving the page asks first.
+let dirty = false
+const form = document.getElementById('product-form')
+for (const type of ['input', 'change']) form.addEventListener(type, () => { dirty = true })
+window.addEventListener('beforeunload', (e) => { if (dirty && canEdit) e.preventDefault() })
+
+// A wrong value inside the folded block must be visible to be corrected.
+form.addEventListener('invalid', (e) => { const d = e.target.closest('details'); if (d) d.open = true }, true)
+
+// 2200000 and 220000 look alike; the grouped number does not.
+function syncPriceWords() {
+  const v = document.getElementById('f-price').value
+  document.getElementById('price-words').textContent = v ? 'Покупатель увидит: ' + window.LOOM.formatPrice(Number(v)) : ''
+}
+document.getElementById('f-price').addEventListener('input', syncPriceWords)
 
 // ── Configurator config (LOOM-165) ────────────────────────────────────────────
 // Mirrors the server checks in backend/src/routes/admin-products.ts so the
@@ -51,14 +66,14 @@ function addConfigColorRow(c = { hex: '#FFFFFF', name_uz: '', name_ru: '', name_
   avail.className = 'cfg-avail'
   const box = Object.assign(document.createElement('input'), { type: 'checkbox', className: 'cfg-available', checked: c.available !== false })
   avail.append(box, ' В наличии')
-  const remove = Object.assign(document.createElement('button'), { type: 'button', className: 'color-remove', textContent: '×' })
+  const remove = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn--sm', textContent: 'Удалить' })
   remove.setAttribute('aria-label', 'Удалить цвет')
-  remove.addEventListener('click', () => row.remove())
+  remove.addEventListener('click', () => { row.remove(); dirty = true })
   row.append(avail, remove)
   document.getElementById('cfg-colors').append(row)
 }
 
-document.getElementById('btn-add-cfg-color').addEventListener('click', () => addConfigColorRow())
+document.getElementById('btn-add-cfg-color').addEventListener('click', () => { addConfigColorRow(); dirty = true })
 
 function fillConfig(p) {
   hasConfig = typeof p.sizes_json === 'string'
@@ -204,6 +219,7 @@ async function loadProduct(id) {
   window.LOOM_LAYOUT.setTitle(p.name_ru || p.slug)
   document.getElementById('f-slug').value = p.slug
   document.getElementById('f-price').value = p.price
+  syncPriceWords()
   document.getElementById('f-name-ru').value = p.name_ru || ''
   document.getElementById('f-name-uz').value = p.name_uz || ''
   document.getElementById('f-name-en').value = p.name_en || ''
@@ -267,11 +283,11 @@ function submitWithXHR(url, method, formData) {
       } else {
         // Create answers { error: { code, message, field } }, edit a plain string.
         const err = data.error
-        reject(new Error((err && typeof err === 'object' ? err.message : err) || `HTTP ${xhr.status}`))
+        reject(new Error((err && typeof err === 'object' ? err.message : err) || `Ошибка сервера (${xhr.status}). Попробуйте ещё раз.`))
       }
     })
 
-    xhr.addEventListener('error', () => reject(new Error('Network error')))
+    xhr.addEventListener('error', () => reject(new Error('Нет связи с сервером. Изменения не сохранены.')))
     xhr.open(method, url)
     xhr.withCredentials = true
     xhr.send(formData)
@@ -310,6 +326,7 @@ document.getElementById('product-form').addEventListener('submit', async (e) => 
       for (const [k, v] of Object.entries(collectConfig())) fd.append(k, v)
     } catch (err) {
       errEl.textContent = err.message
+      document.getElementById('cfg-tech').open = true
       btn.disabled = false
       btn.textContent = 'Сохранить'
       return
@@ -321,7 +338,7 @@ document.getElementById('product-form').addEventListener('submit', async (e) => 
 
   // Ready-made designs never open the 3D scene — GLB optional for them
   if (!editId && !glbFile && document.getElementById('f-type').value !== 'ready') {
-    errEl.textContent = 'GLB файл обязателен для кастомизируемого продукта'
+    errEl.textContent = 'Для этого типа товара нужен файл 3D-модели (GLB)'
     btn.disabled = false
     btn.textContent = 'Сохранить'
     return
@@ -363,7 +380,8 @@ document.getElementById('product-form').addEventListener('submit', async (e) => 
       return
     }
 
-    okEl.textContent = editId ? 'Сохранено!' : `Продукт создан (id: ${product.id})`
+    dirty = false
+    okEl.textContent = editId ? 'Сохранено!' : 'Товар создан'
 
     // The files are on the server now: clear the pickers so the next save does
     // not upload them again, and show what is stored.
@@ -407,7 +425,15 @@ window.LOOM_LAYOUT.onReady(async (me, caps) => {
       await loadProduct(editId)
       syncConfigMode()
     } catch (e) {
-      window.LOOM_UI.toast('Не удалось загрузить товар: ' + e.message, 'error')
+      // An empty form here would save blanks over a real product.
+      form.hidden = true
+      document.getElementById('page-title').textContent = 'Товар не открылся'
+      const box = document.createElement('div')
+      box.className = 'state state--error'
+      box.innerHTML = '<p class="state-title">Не удалось загрузить товар</p><p class="state-sub">' + window.LOOM_UI.esc(window.LOOM_UI.apiErrorMessage(e)) +
+        '</p><div class="state-actions"><button type="button" class="btn">Повторить</button></div>'
+      box.querySelector('button').addEventListener('click', () => location.reload())
+      form.after(box)
     }
   }
 })

@@ -171,6 +171,20 @@
     toggle(b);
   });
 
+  /* A print is sold on the tee: card price = tee + markup, as in market.js.
+     Without the tee price the card shows the markup alone. */
+  var teePrice = 0, teeReady = null;
+  function tee() {
+    return teeReady || (teeReady = fetch(api() + '/api/products')
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        var p = ((j && j.products) || []).filter(function (x) { return x.slug === 'tshirt-regular'; })[0];
+        teePrice = p ? Number(p.price) || 0 : 0;
+        return teePrice;
+      })
+      .catch(function () { return 0; }));
+  }
+
   /* account.html list: a garment and a print each open their own page. */
   function card(it) {
     var I = window.LOOM_I18N;
@@ -182,10 +196,10 @@
       img = PHOTO[it.slug] || it.thumbnail_url;
       pr = money(it.price);
     } else {
-      name = it.title;
+      name = window.LOOM_SHELL && window.LOOM_SHELL.artName ? window.LOOM_SHELL.artName(it.title) : it.title;
       href = '/design/' + it.id;
       img = it.thumb_url || it.image_url;
-      pr = it.markup ? '+ ' + money(it.markup) : '';
+      pr = teePrice ? money(teePrice + Number(it.markup || 0)) : it.markup ? '+ ' + money(it.markup) : '';
     }
     return wrap('<a class="atl-pc" href="' + esc(href) + '">' +
       '<span class="atl-cv atl-gtile">' + (img ? '<img src="' + esc(img) + '" alt="" loading="lazy" decoding="async">' : '') + '</span>' +
@@ -194,5 +208,5 @@
   }
   function on(type, id) { return !!set[type + ':' + id]; }
 
-  window.LOOM_FAV = { wrap: wrap, heart: heart, load: load, card: card, on: on };
+  window.LOOM_FAV = { wrap: wrap, heart: heart, load: load, card: card, on: on, tee: tee };
 })();

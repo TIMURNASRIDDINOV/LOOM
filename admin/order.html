@@ -12,13 +12,21 @@
   <title>Заказ — LOOM Admin</title>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Pacifico&family=Oswald&family=Yeseva+One&family=Comfortaa&family=Tektur&family=Unbounded&family=Dela+Gothic+One&family=Russo+One&family=Rubik+Mono+One&family=Climate+Crisis&family=Oi&family=Rubik+Glitch&family=Rubik+Spray+Paint&family=Rubik+Wet+Paint&family=Rubik+Dirt&family=Rubik+Puddles&family=Rubik+Beastly&family=Rubik+Microbe&family=Rubik+Moonrocks&family=Rubik+Burned&family=Rubik+Iso&family=Rubik+Vinyl&family=Rubik+80s+Fade&family=Rubik+Bubbles&family=Rubik+Doodle+Shadow&family=Kablammo&family=Lobster&family=Caveat&family=Marck+Script&family=Amatic+SC&family=Shantell+Sans&family=Press+Start+2P&family=Pixelify+Sans&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/theme.css?v=33" />
+  <link rel="stylesheet" href="assets/theme.css?v=35" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-  <script src="assets/theme-init.js?v=30"></script>
+  <script src="assets/theme-init.js?v=32"></script>
   <style>
     /* Two columns: the left is the record, the right is what you DO about it. */
-    .detail-grid { display: grid; grid-template-columns: 1fr 360px; gap: var(--sp-4); align-items: start; }
-    @media (max-width: 1000px) { .detail-grid { grid-template-columns: 1fr; } }
+    .detail-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--sp-4); align-items: start; }
+    .order-do { grid-column: 2; grid-row: 1; }
+    .order-rec { grid-column: 1; grid-row: 1; min-width: 0; }
+    @media (max-width: 1000px) {
+      .detail-grid { grid-template-columns: minmax(0, 1fr); }
+      .order-do, .order-rec { grid-column: 1; grid-row: auto; }
+    }
+    #next-hint { margin-bottom: var(--sp-4); }
+    #other-status { margin-top: var(--sp-3); }
+    #production-card { scroll-margin-top: calc(var(--topbar-h) + var(--sp-3)); }
 
     .order-headline { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
 
@@ -27,12 +35,6 @@
       padding: var(--sp-4); font-family: var(--mono); font-size: var(--fs-sm); color: var(--text-secondary);
       white-space: pre-wrap; word-break: break-all; max-height: 340px; overflow-y: auto; margin: 0; line-height: 1.6;
     }
-    details.tech > summary {
-      cursor: pointer; font-size: var(--fs-base); font-weight: 500; color: var(--text-muted);
-      padding: var(--sp-2) 0; list-style: revert;
-    }
-    details.tech > summary:hover { color: var(--text); }
-    details.tech[open] > summary { margin-bottom: var(--sp-3); }
 
     .logo-preview { max-width: 160px; max-height: 160px; border-radius: var(--radius-sm); border: 1px solid var(--hairline); object-fit: contain; background: var(--hover-bg); display: none; }
 
@@ -66,6 +68,11 @@
     .ps-recon-note { font-size: var(--fs-xs); color: var(--warning); background: var(--warning-bg); border: 1px solid var(--warning-border); border-radius: 999px; padding: 1px 8px; }
     .ps-empty { font-size: var(--fs-base); color: var(--text-muted); padding: var(--sp-4); text-align: center; border: 1px dashed var(--hairline); border-radius: var(--radius-sm); }
     .ps-dl { font-size: var(--fs-sm); color: var(--text-secondary); text-decoration: none; border: 1px solid var(--input-border); border-radius: var(--radius-sm); padding: 3px 9px; white-space: nowrap; }
+    @media (max-width: 860px) {
+      .ps-dl { display: inline-flex; align-items: center; min-height: 44px; padding-inline: var(--sp-4); }
+      .ps-views + div { overflow-x: auto; }
+      .leaflet-touch .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
+    }
     .ps-dl:hover { border-color: var(--btn-hover-border); color: var(--text); }
 
     .ps-spec { width: 100%; border-collapse: collapse; margin-top: var(--sp-2); font-size: var(--fs-base); }
@@ -79,6 +86,7 @@
     .pay-receipt { display: block; margin: var(--sp-3) 0; border: 1px solid var(--hairline); border-radius: var(--radius-sm); overflow: hidden; background: var(--hover-bg); }
     .pay-receipt img { display: block; width: 100%; max-height: 420px; object-fit: contain; }
     .pay-receipt:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+    .pay-receipt-old > summary { cursor: pointer; margin-top: var(--sp-3); padding: var(--sp-3) 0; font-size: var(--fs-base); color: var(--text-muted); }
     .pay-sum { font-family: var(--mono); font-size: var(--fs-md); font-weight: 600; color: var(--text); }
     .pay-reject { margin-top: var(--sp-4); padding-top: var(--sp-4); border-top: 1px solid var(--hairline2); }
 
@@ -104,8 +112,67 @@
       </div>
 
       <div class="detail-grid">
-        <!-- ── Left: the record ─────────────────────────── -->
-        <div>
+        <!-- ── The decisions, in the order they get made. First in the page, so a
+             phone shows them first; on a wide screen they sit on the right. ── -->
+        <div class="order-do">
+          <!-- Card transfer (PRD-216) and pay on arrival (LOOM-389); filled by setupPayment() in order-detail.js. -->
+          <div class="card" id="payment-card" style="display:none">
+            <div class="card-head">
+              <div>
+                <h3 class="card-title" id="payment-title">Оплата переводом</h3>
+                <p class="card-sub" id="payment-sub">Сверьте чек с поступлением на карту. Без подтверждённой оплаты заказ нельзя запустить в производство.</p>
+              </div>
+            </div>
+            <div id="payment-body" aria-live="polite"></div>
+          </div>
+
+          <div class="card" id="approval-card">
+            <div class="card-head">
+              <div>
+                <h3 class="card-title">1. Проверка макета</h3>
+                <p class="card-sub">Заказ нельзя перевести в «Производство», пока макет не подтверждён.</p>
+              </div>
+            </div>
+            <div id="approval-state"></div>
+            <a href="#production-card" class="btn btn--block" style="margin-top:var(--sp-3)">Посмотреть макет</a>
+            <button id="btn-approve" class="btn btn--primary btn--block" style="margin-top:var(--sp-3)" data-cap="orders.approve">
+              Макет проверен
+            </button>
+            <div class="notice" data-cap-not="orders.approve" style="margin-top:var(--sp-3)">
+              <span aria-hidden="true">🔒</span>
+              <span>Подтверждать макеты может только администратор с соответствующим правом.</span>
+            </div>
+          </div>
+
+          <div class="card" data-cap="orders.status">
+            <div class="card-head"><h3 class="card-title">2. Статус заказа</h3></div>
+            <div class="notice" id="next-hint" hidden></div>
+            <div class="field">
+              <label class="field-label" for="status-note">Заметка для клиента (необязательно)</label>
+              <textarea id="status-note" class="textarea" autocomplete="off" placeholder="Трек-номер, причина отмены…"></textarea>
+              <span class="field-hint">Уйдёт клиенту вместе с новым статусом и сохранится в истории.</span>
+            </div>
+            <button id="btn-next-status" class="btn btn--primary btn--block" hidden></button>
+            <details class="tech" id="other-status">
+              <summary>Поставить другой статус</summary>
+              <div class="field">
+                <label class="field-label" for="status-select">Новый статус</label>
+                <select id="status-select" class="select">
+                  <option value="new">Новый</option>
+                  <option value="confirmed">Подтверждён</option>
+                  <option value="producing">Производство</option>
+                  <option value="shipped">Отправлен</option>
+                  <option value="delivered">Доставлен</option>
+                  <option value="cancelled">Отменён</option>
+                </select>
+              </div>
+              <button id="btn-update-status" class="btn btn--block">Сохранить статус</button>
+            </details>
+          </div>
+        </div>
+
+        <!-- ── The record ───────────────────────────── -->
+        <div class="order-rec">
           <div class="card">
             <div class="card-head"><h3 class="card-title">Клиент</h3></div>
             <div class="info-row"><span class="info-label">Имя</span><span class="info-value" id="order-customer"></span></div>
@@ -133,11 +200,11 @@
             </div>
           </div>
 
-          <div class="card">
+          <div class="card" id="production-card">
             <div class="card-head">
               <div>
-                <h3 class="card-title">Производственный лист</h3>
-                <p class="card-sub">Макет для печати и 3D-превью. Проверьте перед запуском в производство.</p>
+                <h3 class="card-title">Макет и файлы для печати</h3>
+                <p class="card-sub">Проверьте рисунок, размер и цвет перед печатью.</p>
               </div>
             </div>
             <div id="production-sheet"></div>
@@ -154,6 +221,11 @@
             <div style="margin-top:var(--sp-4)"><img id="logo-preview" class="logo-preview" alt="Логотип" /></div>
           </div>
 
+          <div class="card">
+            <div class="card-head"><h3 class="card-title">История</h3></div>
+            <div id="status-log"></div>
+          </div>
+
           <!-- Raw payload: needed occasionally, in the way constantly. -->
           <div class="card">
             <details class="tech">
@@ -162,77 +234,15 @@
             </details>
           </div>
         </div>
-
-        <!-- ── Right: the decisions, in the order they get made ────── -->
-        <div>
-          <!-- Card transfer (PRD-216) and pay on arrival (LOOM-389); filled by setupPayment() in order-detail.js. -->
-          <div class="card" id="payment-card" style="display:none">
-            <div class="card-head">
-              <div>
-                <h3 class="card-title" id="payment-title">Оплата переводом</h3>
-                <p class="card-sub" id="payment-sub">Сверьте чек с поступлением на карту. Без подтверждённой оплаты заказ нельзя запустить в производство.</p>
-              </div>
-            </div>
-            <div id="payment-body" aria-live="polite"></div>
-          </div>
-
-          <div class="card" id="approval-card">
-            <div class="card-head">
-              <div>
-                <h3 class="card-title">1. Проверка макета</h3>
-                <p class="card-sub">Заказ нельзя перевести в «Производство», пока макет не подтверждён.</p>
-              </div>
-            </div>
-            <div id="approval-state"></div>
-            <button id="btn-approve" class="btn btn--primary btn--block" style="margin-top:var(--sp-3)" data-cap="orders.approve">
-              Макет проверен
-            </button>
-            <div class="notice" data-cap-not="orders.approve" style="margin-top:var(--sp-3)">
-              <span aria-hidden="true">🔒</span>
-              <span>Подтверждать макеты может только администратор с соответствующим правом.</span>
-            </div>
-          </div>
-
-          <div class="card" data-cap="orders.status">
-            <div class="card-head"><h3 class="card-title">2. Статус заказа</h3></div>
-            <div class="field">
-              <label class="field-label" for="status-select">Новый статус</label>
-              <select id="status-select" class="select">
-                <option value="new">Новый</option>
-                <option value="confirmed">Подтверждён</option>
-                <option value="producing">Производство</option>
-                <option value="shipped">Отправлен</option>
-                <option value="delivered">Доставлен</option>
-                <option value="cancelled">Отменён</option>
-              </select>
-            </div>
-            <div class="field">
-              <label class="field-label" for="status-note">Заметка</label>
-              <textarea id="status-note" class="textarea" autocomplete="off" placeholder="Трек-номер, причина отмены…"></textarea>
-              <span class="field-hint">Клиент увидит заметку в Telegram и в уведомлениях на сайте. Она сохраняется в истории.</span>
-            </div>
-            <button id="btn-update-status" class="btn btn--primary btn--block">Обновить статус</button>
-          </div>
-
-          <div class="card">
-            <div class="card-head"><h3 class="card-title">История</h3></div>
-            <div id="status-log"></div>
-          </div>
-        </div>
       </div>
     </div>
   </main>
 
-  <!-- Three.js for the interactive 3D review model (same version as the configurator) -->
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js" integrity="sha384-fljlqkjWlmSFjkESkQvm77heIZpoWmXEOzlCA7kOpGUH+95Zk0yGfQieWM2q136E" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js" integrity="sha384-wagZhIFgY4hD+7awjQjR4e2E294y6J2HSnd8eTNc15ZubTeQeVRZwhQJ+W6hnBsf" crossorigin="anonymous"></script>
-
-  <script src="assets/app.js?v=34"></script>
+  <script src="assets/app.js?v=36"></script>
   <script src="assets/ui.js?v=32"></script>
-  <script src="assets/layout.js?v=34"></script>
+  <script src="assets/layout.js?v=36"></script>
   <script>LOOM_LAYOUT.init('orders', { title: 'Заказ', crumbs: [{ label: 'Заказы', href: 'orders.html' }] })</script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="assets/order-detail.js?v=39"></script>
+  <script src="assets/order-detail.js?v=41"></script>
 </body>
 </html>

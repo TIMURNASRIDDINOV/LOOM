@@ -113,7 +113,7 @@ function colorAvailable(hex) {
 }
 
 // Font options, grouped for the font sheet (LOOM-369). `gf: true` = a Google
-// Font (OFL) that buildFontOptions() loads lazily; every one has Latin +
+// Font (OFL) that loadFontCss() loads lazily; every one has Latin +
 // Cyrillic glyphs. Pacifico is already in configurator.html's <link>.
 // admin/order.html loads the same Google list so the order reconstruction
 // draws the buyer's font. A saved design stores `value`, so never rename one.
@@ -146,9 +146,42 @@ const _fontLoads = new Set();
 function ensureFont(font, view) {
   if (!font || _fontLoads.has(font) || !document.fonts) return;
   _fontLoads.add(font);
+  if (_isWebFont(font)) loadFontCss();
   // The sample text matters: Google serves Latin and Cyrillic as separate
   // files, and load() fetches only the files whose range covers this text.
   document.fonts.load(`24px "${font}"`, "AaЯя").then(() => drawTexture(view), () => {});
+}
+
+const _isWebFont = (font) => FONT_OPTIONS.some((f) => f.gf && f.value === font);
+
+/** The Google stylesheet of every print font (178 KB): asked for with the first text, not on page load. */
+let _fontCss = null;
+function loadFontCss() {
+  if (_fontCss) return _fontCss;
+  const families = FONT_OPTIONS.filter((f) => f.gf)
+    .map((f) => "family=" + f.value.replace(/ /g, "+")).join("&");
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = "https://fonts.googleapis.com/css2?" + families + "&display=swap";
+  _fontCss = new Promise((done) => {
+    // A font load asked for before this CSS arrived found no face: retry them all.
+    link.onload = () => {
+      _fontLoads.clear();
+      try { drawTexture("front"); drawTexture("back"); } catch (e) { /* not ready */ }
+      done();
+    };
+    link.onerror = () => { _fontCss = null; link.remove(); done(); };
+  });
+  document.head.appendChild(link);
+  return _fontCss;
+}
+
+/** Before the print file is drawn: the fonts of its texts are here (4 s at most). */
+function _printFontsReady() {
+  const texts = ["front", "back"].flatMap(_viewTexts).filter((e) => _isWebFont(e.font));
+  if (!texts.length || !document.fonts) return Promise.resolve();
+  const all = loadFontCss().then(() => Promise.all(texts.map((e) => document.fonts.load(`24px "${e.font}"`, e.content).catch(() => {}))));
+  return Promise.race([all, new Promise((done) => setTimeout(done, 4000))]);
 }
 
 // API base — resolved via config.js if available
@@ -370,6 +403,11 @@ document.addEventListener("DOMContentLoaded", async function () {
   initUI();
   document.documentElement.classList.remove("cfg-atl-boot"); // LOOM-341: the Atelye rows are built
   bindPreview3DPrefetch();
+  if (!/[?&](slug|item)=/.test(location.search)) { // the default garment is the tee: its photo now, not the drawing first
+    applyFlatArt(PHOTO_ART["tshirt-regular"]);
+    _flatArtHold = false;
+    renderFlatEditor();
+  }
 
   // Auth nav
   if (window.LOOM_AUTH) window.LOOM_AUTH.renderAuthNav();
@@ -400,7 +438,13 @@ document.addEventListener("DOMContentLoaded", async function () {
   else if (window.LOOM_LOGIN_MODAL && window.LOOM_LOGIN_MODAL.pending()) resumeLogin();
   // A design chosen in the marketplace lands last, so it sits on top of a
   // restored cart design rather than being overwritten by it.
-  else { applyPendingArtwork(); tplFromUrl(); } // LOOM-401: ?tpl opens the templates
+  else {
+    let art = null;
+    try { art = sessionStorage.getItem(PENDING_ART_KEY); } catch (e) { /* private mode */ }
+    applyPendingArtwork();
+    tplFromUrl(); // LOOM-401: ?tpl opens the templates
+    if (!art) draftOffer();
+  }
 });
 
 // LOOM-362: Instagram's browser often drops the page while the buyer is in
@@ -1727,7 +1771,7 @@ function normalizeModelUVsGlobally(object) {
 
 /**
  * Show which product is being configured. Entering from the nav carries no
- * ?slug, and a price with no product attached ("Создайте свой дизайн — 265 000
+ * ?slug, and a price with no product attached ("Создайте свой дизайн — 220 000
  * сум") reads like placeholder text, so the header names the real garment.
  */
 // ── Price ────────────────────────────────────────────────────────
@@ -1736,7 +1780,7 @@ function normalizeModelUVsGlobally(object) {
 // display and cart-hint value, never the source of truth.
 
 function basePrice() {
-  return currentProduct ? currentProduct.price : 265000;
+  return currentProduct ? currentProduct.price : 0; // 0 = unknown: priceText() shows a dash, never a guess
 }
 
 function artworkMarkupTotal() {
@@ -1753,10 +1797,13 @@ function currentUnitPrice() {
   return basePrice() + artworkMarkupTotal();
 }
 
+/** An amount, or a dash while the product (and so its price) is unknown. */
+function priceText(n) { return currentProduct ? new Intl.NumberFormat("ru-RU").format(n) : "—"; }
+
 /** Repaint every place the total is shown. */
 function refreshPriceLabels() {
   const total = currentUnitPrice();
-  const numFmt = new Intl.NumberFormat("ru-RU").format(total);
+  const numFmt = priceText(total);
   ["panel-price", "foot-price-num", "sheet-price-num"].forEach((id) => {
     const el = document.getElementById(id);
     if (el) el.textContent = numFmt;
@@ -1772,7 +1819,7 @@ function refreshPriceLabels() {
   if (atl) atl.textContent = numFmt + " " + CT("cfg.currency", "сум");
   const atd = document.getElementById("atd-price"); // PRD-218: Jami in the desktop order list
   // LOOM-401: a pair is two tees in one order, so Jami doubles.
-  if (atd) atd.textContent = new Intl.NumberFormat("ru-RU").format(total * (_tpl && _tpl.pair ? 2 : 1)) + " " + CT("cfg.currency", "сум");
+  if (atd) atd.textContent = priceText(total * (_tpl && _tpl.pair ? 2 : 1)) + " " + CT("cfg.currency", "сум");
   cfmSync(); // Jami on the third step
   tmaSync(); // LOOM-297: the price on Telegram's MainButton
 }
@@ -3840,18 +3887,23 @@ function bindLayerControls() {
 // reported rather than failing silently.
 const LAYOUT_KEY = "loom.configurator.layout";
 
+function _layoutPayload() {
+  const payload = {
+    design: JSON.parse(_buildDesignJson()),
+    files: {},
+    slug: currentProduct ? currentProduct.slug : null,
+    savedAt: new Date().toISOString(),
+  };
+  ["front", "back"].forEach((v) => elementsOf(v).forEach((el) => {
+    const f = uploadedFileData[el.id];
+    if (f && f.base64) payload.files[el.id] = f;
+  }));
+  return JSON.stringify(payload);
+}
+
 function saveLayout(silent) { // silent === true: before the Telegram trip (LOOM-362)
   try {
-    const payload = {
-      design: JSON.parse(_buildDesignJson()),
-      files: {},
-      savedAt: new Date().toISOString(),
-    };
-    ["front", "back"].forEach((v) => elementsOf(v).forEach((el) => {
-      const f = uploadedFileData[el.id];
-      if (f && f.base64) payload.files[el.id] = f;
-    }));
-    localStorage.setItem(LAYOUT_KEY, JSON.stringify(payload));
+    localStorage.setItem(LAYOUT_KEY, _layoutPayload());
     if (silent !== true) showToast(CT("cfg.layoutSaved", "Макет сохранён"));
   } catch (e) {
     if (silent === true) return;
@@ -3862,10 +3914,10 @@ function saveLayout(silent) { // silent === true: before the Telegram trip (LOOM
   }
 }
 
-async function loadLayout(silent) {
+async function loadLayout(silent, key) { // key: the draft's, else the saved layout
   if (_blankOnly) return;
   let payload = null;
-  try { payload = JSON.parse(localStorage.getItem(LAYOUT_KEY) || "null"); }
+  try { payload = JSON.parse(localStorage.getItem(key || LAYOUT_KEY) || "null"); }
   catch (e) { /* corrupt entry — treated as none */ }
   if (!payload || !payload.design) {
     showToast(CT("cfg.layoutNone", "Сохранённых макетов нет"), "error");
@@ -3873,8 +3925,9 @@ async function loadLayout(silent) {
   }
 
   const d = payload.design;
-  if (d.shirtColor) selectShirtColor(d.shirtColor, null);
-  if (d.size) {
+  // A colour or size this garment does not have now stays as it is.
+  if (d.shirtColor && colorAvailable(d.shirtColor)) selectShirtColor(d.shirtColor, null);
+  if (d.size && document.querySelector(`#size-selector .size-btn[data-size="${CSS.escape(d.size)}"]`)) {
     selectedSize = d.size;
     syncPickers();
   }
@@ -3904,6 +3957,7 @@ async function loadLayout(silent) {
     st.selId = st.elements.length ? st.elements[st.elements.length - 1].id : null;
   }
 
+  ["front", "back"].flatMap(elementsOf).forEach(checkPrintDpi);
   syncPanelFromState();
   refreshPriceLabels();
   drawTexture("front");
@@ -3911,6 +3965,110 @@ async function loadLayout(silent) {
   applyActiveTexture();
   redrawActive();
   if (silent !== true) showToast(CT("cfg.layoutLoaded", "Макет загружен"));
+}
+
+// ── The unfinished design (this browser only) ───────────────────
+// Leaving the page keeps the prints under a key of their own, so the layout
+// the customer saved by hand is never touched. The next visit offers them; it
+// never puts them on by itself. A design already in the bag, one opened from
+// the bag and a template still missing photos are not kept.
+const DRAFT_KEY = "loom.configurator.draft";
+let _draftMine = false; // the stored draft is the design on this stage
+let _draftInBag = "";   // the prints last added to the bag
+
+/** The prints alone: a new size, colour or upload key is still the same design. */
+function _draftSig() {
+  return JSON.stringify(["front", "back"].map((v) => _serializeView(v).elements.map((e) =>
+    Object.assign({}, e, { id: 0, key: 0, bytes: (uploadedFileData[e.id] || {}).size }))));
+}
+
+function _draftDrop() {
+  _draftMine = false;
+  try { localStorage.removeItem(DRAFT_KEY); } catch (e) { /* private mode */ }
+}
+
+function draftSave() {
+  if (_blankOnly || window.__loomEditingCartItem) return;
+  if (_tpl && _tpl.id && (_tpl.pair || !tplReady())) return; // its photos live only in _tpl
+  if (!_viewHasPrint("front") && !_viewHasPrint("back")) { if (_draftMine) _draftDrop(); return; }
+  if (_draftSig() === _draftInBag) return;
+  try {
+    localStorage.setItem(DRAFT_KEY, _layoutPayload());
+    _draftMine = true;
+  } catch (e) { _draftDrop(); } // over the browser's ~5 MB: no older design in its place
+}
+window.addEventListener("pagehide", draftSave);
+document.addEventListener("visibilitychange", () => { if (document.hidden) draftSave(); });
+
+function draftHide() {
+  const box = document.getElementById("cfg-draft");
+  if (box) box.remove();
+}
+
+/** Ask once per visit, on an empty stage. ?draft: already said yes on another garment's page. */
+function draftOffer() {
+  const q = new URLSearchParams(location.search);
+  if (_blankOnly || q.has("item") || q.has("tpl") || _viewHasContent("front") || _viewHasContent("back")) return;
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null"); } catch (e) { /* none */ }
+  if (!d || !d.design) return;
+  const restore = async () => {
+    if (d.slug && currentProduct && d.slug !== currentProduct.slug && !q.has("draft")) {
+      location.href = "configurator.html?slug=" + encodeURIComponent(d.slug) + "&draft";
+      return;
+    }
+    draftHide();
+    await loadLayout(true, DRAFT_KEY);
+    _draftMine = true;
+    const other = designState.activeView === "front" ? "back" : "front";
+    if (!_viewHasPrint(designState.activeView) && _viewHasPrint(other)) setActiveView(other);
+    if (!cfmOn()) showToast(CT("cfg.draftBack", "Дизайн возвращён")); // on the phone it would cover the button
+    focusBack(null, cfmOn() ? "cfm-cta" : "btn-add-to-cart");
+  };
+  if (q.has("draft")) {
+    try { const u = new URL(location.href); u.searchParams.delete("draft"); history.replaceState(null, "", u.toString()); } catch (e) { /* cosmetic */ }
+    return restore();
+  }
+  document.querySelector(".studio").insertAdjacentHTML("beforeend",
+    `<div class="cfg-draft" id="cfg-draft" data-ov role="group" aria-labelledby="cfg-draft-t"><span id="cfg-draft-t" data-i18n="cfg.draftAsk">${CT("cfg.draftAsk", "Продолжить прошлый дизайн?")}</span>` +
+      `<button type="button" data-a="yes" data-i18n="cfg.draftYes">${CT("cfg.draftYes", "Вернуть")}</button>` +
+      `<button type="button" data-a="no" data-i18n="cfg.draftNo">${CT("cfg.draftNo", "Удалить")}</button></div>`);
+  document.getElementById("cfg-draft").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.a === "yes") return restore();
+    _draftDrop();
+    draftHide();
+  });
+  _modalSync(); // under the hub, if it is open
+}
+
+// ── Dialogs: what is behind one takes no focus and no taps ──────
+// The last dialog opened is on top; everything beside it up to <body> is inert.
+const _modals = [];
+let _modalInert = [];
+function _modalSync() {
+  _modalInert.forEach((e) => { e.inert = false; });
+  _modalInert = [];
+  for (let n = _modals[_modals.length - 1]; n && n.parentElement && n !== document.body; n = n.parentElement) {
+    for (const e of n.parentElement.children) {
+      if (e === n || e.inert || e.matches("script, style, .lt")) continue; // .lt: the toasts
+      e.inert = true;
+      _modalInert.push(e);
+    }
+  }
+}
+function modalSet(box, on) {
+  const i = _modals.indexOf(box);
+  if (i >= 0) _modals.splice(i, 1);
+  if (on) _modals.push(box);
+  _modalSync();
+}
+/** Focus goes back to the control that opened the dialog, or to `id` when that one is gone. */
+function focusBack(el, id) {
+  const ok = (e) => e && e !== document.body && e.isConnected && e.getClientRects().length && !e.closest("[inert]");
+  const t = ok(el) ? el : document.getElementById(id);
+  if (ok(t)) t.focus({ preventScroll: true });
 }
 
 /**
@@ -3938,6 +4096,7 @@ function _stackTopNy(view) {
 
 function addTextElement() {
   if (_blankOnly) return;
+  loadFontCss(); // the font list is the next tap
   const st = designState[designState.activeView];
   const proto = newTextElement({
     content: CT("cfg.newTextDefault", "Ваш текст"),
@@ -4069,7 +4228,8 @@ const _flatImgCache = {};
 // A ?slug (or a bag item) product brings its own art (applyFlatArt). Until it
 // has loaded, the built-in T-shirt art is not fetched, so it never flashes on
 // another garment's page. Released once loadProductFromSlug settles.
-let _flatArtHold = /[?&](slug|item)=/.test(location.search);
+// With neither, the page opens on the tee's own photo (see SECTION 4).
+let _flatArtHold = true;
 
 /** The loaded art for a face, or null if there is none / it failed / it is held. */
 function _flatArtImg(face) {
@@ -4423,10 +4583,10 @@ function _flatDarkGarment() {
 function _flatDrawLabel(ctx, rect) {
   ctx.save();
   // canvas font strings cannot resolve CSS variables — use a concrete stack
-  ctx.font = '500 10px system-ui, -apple-system, sans-serif';
+  ctx.font = '500 12px system-ui, -apple-system, sans-serif';
   ctx.textAlign = "center";
   ctx.textBaseline = "bottom";
-  ctx.fillStyle = _flatDarkGarment() ? "rgba(255,255,255,0.5)" : "rgba(0,0,0,0.38)";
+  ctx.fillStyle = _flatDarkGarment() ? "rgba(255,255,255,0.72)" : "rgba(0,0,0,0.62)";
   const size = `${PLATEN_CM.w} × ${PLATEN_CM.h} ${CT("cfg.cm", "см")}`;
   ctx.fillText(CT("cfg.printArea", "область печати") + " · " + size, rect.x + rect.w / 2, rect.y - 5);
   ctx.restore();
@@ -5186,9 +5346,11 @@ function atlSyncSurface() {
   document.querySelectorAll(".surface-btn").forEach((b) => {
     if (on) {
       b.removeAttribute("role");
-      b.setAttribute("aria-pressed", String(b.getAttribute("aria-selected") === "true"));
+      b.removeAttribute("aria-selected"); // a plain button may not carry it
+      b.setAttribute("aria-pressed", String(b.classList.contains("active")));
     } else {
       b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", String(b.classList.contains("active")));
       b.removeAttribute("aria-pressed");
     }
   });
@@ -6050,7 +6212,7 @@ const _CFM_IC = {
   swap: '<path d="M7 7h11l-3-3M17 17H6l3 3"/>',
 };
 const _cfmSvg = (k, w, sw) => `<svg viewBox="0 0 24 24" width="${w}" height="${w}" fill="none" stroke="currentColor" stroke-width="${sw || 2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${_CFM_IC[k]}</svg>`;
-let _cfm = null; // { step, seen3d, qty, busy, wheel, move } once built
+let _cfm = null; // { step, last, qty, busy, wheel, move } once built
 
 /** The canvas flow applies now (phone Atelye layout). */
 function cfmOn() { return !!_cfm && _atl() && !_atlD(); }
@@ -6072,6 +6234,12 @@ function cfmHtml() {
     "</div>" +
     `<button type="button" class="cfm-move" id="cfm-move" data-ov hidden>${_cfmSvg("swap", 16, 2.2)}<span></span></button>` +
     `<span class="cfm-360" id="cfm-360" data-ov hidden>${_cfmSvg("turn", 16)}${span("cfm.turn", "Покрутите на 360°")}</span>` +
+    // One line over the card: the garment and its price, the templates, then what is being bought.
+    '<div class="cfm-line" id="cfm-line" data-ov>' +
+      `<button type="button" class="cfm-gar" id="cfm-gar" aria-haspopup="dialog" aria-expanded="false"><b></b> <span></span>${_ATL_SVG("M9 6l6 6-6 6", 16)}</button>` +
+      `<button type="button" class="cfm-tpl" id="cfm-tpl" data-i18n="cfg.fromTemplate">${CT("cfg.fromTemplate", "Или начните с готового шаблона")}</button>` +
+      '<p class="cfm-what" id="cfm-what"></p>' +
+    "</div>" +
     '<section class="cfm-card" id="cfm-card" data-ov><div class="cfm-strip" id="cfm-strip">' +
       '<div class="cfm-pane" data-p="0">' +
         `<button type="button" class="cfm-cell" id="cfm-size" aria-haspopup="listbox" aria-expanded="false">${span("cfg.size", "Размер")}<b class="cfm-v" id="cfm-size-v"></b></button>` +
@@ -6091,12 +6259,15 @@ function cfmHtml() {
       `<span id="cfm-cta-t"></span><span class="cfm-ic cfm-ic-go">${_cfmSvg("arrow", 20, 2.4)}</span></button>` +
     '<div class="cfm-shade" id="cfm-shade" aria-hidden="true" hidden></div>' +
     '<div class="cfm-wheel" id="cfm-wheel" role="listbox" tabindex="0" hidden><i class="cfm-wf" aria-hidden="true"></i><div class="cfm-rows"></div><i class="cfm-wg" aria-hidden="true"></i></div>' +
+    // Beside the size wheel: what to do, and the size table.
+    `<div class="cfm-wa" id="cfm-wa" data-ov hidden><b>${span("cfm.sizeHint", "Нажмите на размер")}</b>` +
+      `<button type="button" id="cfm-table" aria-haspopup="dialog" aria-expanded="false">${span("cfg.sizeTable", "Таблица размеров")}</button></div>` +
     '<div class="cfm-flash" id="cfm-flash" aria-hidden="true" hidden></div>';
 }
 
 function bindCfm(studio) {
   if (!atelyeEnabled() || _cfm) return;
-  _cfm = { step: 0, seen3d: false, qty: 1, busy: false, wheel: null, t3: 0 };
+  _cfm = { step: 0, last: null, qty: 1, busy: false, wheel: null };
   studio.insertAdjacentHTML("beforeend", cfmHtml());
   const $ = (id) => document.getElementById(id);
   $("cfm-back").addEventListener("click", cfmBack);
@@ -6107,6 +6278,8 @@ function bindCfm(studio) {
   });
   $("cfm-size").addEventListener("click", () => cfmWheelOpen("size"));
   $("cfm-qty").addEventListener("click", () => cfmWheelOpen("qty"));
+  $("cfm-gar").addEventListener("click", (e) => atlSheetOpen("garment", e.currentTarget));
+  $("cfm-tpl").addEventListener("click", () => tplPickOpen(false));
   $("cfm-cols").addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (b && !b.disabled) selectShirtColor(b.dataset.hex, null);
@@ -6115,6 +6288,8 @@ function bindCfm(studio) {
   $("cfm-txt").addEventListener("click", () => cfmAdd("text"));
   $("cfm-cta").addEventListener("click", () => cfmCta());
   $("cfm-shade").addEventListener("click", cfmWheelClose);
+  $("cfm-table").addEventListener("click", (e) => atlSheetOpen("size", e.currentTarget)); // over the wheel, which waits under it
+  $("cfm-wa").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); cfmWheelClose(); } });
   $("cfm-face").addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (b) cfmFace(b.dataset.view);
@@ -6143,14 +6318,14 @@ function cfmBuildColors() {
 }
 
 function _cfmHas(type) {
-  return ["front", "back"].some((v) => elementsOf(v).some((e) => e.type === type));
+  return ["front", "back"].some((v) => elementsOf(v).some((e) => e.type === type && !e.placeholder)); // the sample text is not a design
 }
 function _cfmReady(step) {
   if (step === 1 && _tpl && _tpl.id) return tplReady(); // LOOM-401
   if (step === 1) return _blankOnly || _cfmHas("image") || _cfmHas("text");
   return true;
 }
-function _cfmMoney(n) { return new Intl.NumberFormat("ru-RU").format(n) + " " + CT("cfg.currency", "сум"); }
+function _cfmMoney(n) { return priceText(n) + " " + CT("cfg.currency", "сум"); }
 
 /** The button's label and look for the current step. */
 function cfmCtaState() {
@@ -6158,7 +6333,7 @@ function cfmCtaState() {
   if (s === 3) return { label: CT("cfm.toCart", "Перейти в корзину"), kind: "done", on: true };
   if (s === 2) return { label: _tpl && _tpl.pair ? CT("tpl.addPair", "В корзину · 2 шт.") : CT("cfg.addToBag", "Добавить в корзину"), kind: "cart", on: !_cfm.busy };
   if (_tpl && _tpl.id) return tplCtaState(s); // LOOM-401
-  if (!_cfmReady(s)) return { label: CT("cfm.needDesign", "Сначала добавьте картинку или текст"), kind: "off", on: false };
+  if (!_cfmReady(s)) return { label: CT("cfm.needDesign", "Добавьте картинку или текст"), kind: "off", on: false };
   return { label: CT("cfm.next", "Далее"), kind: "next", on: true };
 }
 
@@ -6169,7 +6344,7 @@ function cfmSync() {
   root.classList.toggle("cfm", on);
   if (!on) return;
   const s = _cfm.step;
-  const cur = s === 3 ? 4 : s === 2 ? (_cfm.seen3d ? 3 : 2) : s;
+  const cur = s === 3 ? 4 : s; // "Savat" only once the item is in it
   const title = document.getElementById("cfm-title");
   root.classList.toggle("cfm-done", cur === 4);
   title.textContent = cur === 4 ? CT("cart.added", "Добавлено в корзину") : CT(CFM_STAGES[cur][0], CFM_STAGES[cur][1]);
@@ -6196,6 +6371,7 @@ function cfmSync() {
   document.getElementById("cfm-card").setAttribute("aria-label", CT(CFM_STAGES[Math.min(2, s)][0], CFM_STAGES[Math.min(2, s)][1]));
   document.getElementById("cfm-360").hidden = s < 2;
   cfmSyncFace();
+  cfmSyncLine(s);
   // Step 1: size (none until chosen) and colour.
   document.getElementById("cfm-size-v").textContent = selectedSize || "—";
   document.getElementById("cfm-size").setAttribute("aria-label", CT("cfg.size", "Размер") + ": " + (selectedSize || CT("cfg.noSize", "размер не выбран")));
@@ -6225,6 +6401,24 @@ function cfmSync() {
   tmaSync();
 }
 
+/** The line over the card, per step. */
+function cfmSyncLine(s) {
+  const $ = (id) => document.getElementById(id);
+  const gar = $("cfm-gar"), what = $("cfm-what");
+  const name = currentProduct ? productName(currentProduct) : CT("cfg.changeGarment", "Сменить товар");
+  const price = currentProduct ? _cfmMoney(currentUnitPrice()) : "";
+  gar.hidden = s !== 0;
+  gar.children[0].textContent = name;
+  gar.children[1].textContent = price;
+  gar.setAttribute("aria-label", [name, price].filter(Boolean).join(" ") + ", " + CT("cfg.changeGarment", "Сменить товар"));
+  $("cfm-tpl").hidden = s !== 1 || _blankOnly || !!(_tpl && _tpl.id) || _viewHasContent("front") || _viewHasContent("back");
+  what.hidden = s < 2;
+  const f = _viewHasPrint("front"), b = _viewHasPrint("back");
+  what.textContent = [selectedSize, getColorName(designState.shirtColor),
+    f && b ? CT("cfm.printBoth", "принт с двух сторон") : f ? CT("cfm.printFront", "принт спереди") : b ? CT("cfm.printBack", "принт сзади") : ""]
+    .filter(Boolean).join(" · ");
+}
+
 function cfmSyncCart() {
   const n = (((window.LOOM_CART && window.LOOM_CART.state) || {}).items || []).reduce((a, i) => a + (i.quantity || 1), 0);
   const b = document.getElementById("cfm-n");
@@ -6240,23 +6434,30 @@ function cfmGo(step) {
   cfmWheelClose(true);
   if (_tpl && _tpl.id && _cfm.step === 1) { _tpl.view = "print"; _tpl.sel = null; tplPlace(); } // LOOM-401
   const root = document.documentElement;
+  const from = _cfm.step;
   _cfm.step = step;
-  clearTimeout(_cfm.t3);
   if (step === 2) {
     trackStep("cfg_preview_3d");
+    const view = designState.activeView, sel = selectedElement() || elementsOf(view).slice(-1)[0];
+    if (from === 1) _cfm.last = sel ? { view, id: sel.id } : null; // selected again on the way back
     selectElement(null);
     if (flatMode) {
       root.classList.add("cfm-to3d"); // the 2D fades and shrinks a little
       setTimeout(() => {
         if (_cfm.step < 2) return root.classList.remove("cfm-to3d");
+        const other = view === "front" ? "back" : "front";
+        if (!_viewHasPrint(view) && _viewHasPrint(other)) setActiveView(other); // never open on the empty side
         setFlatMode(false);
         root.classList.remove("cfm-to3d");
       }, 260);
     }
-    if (!_cfm.seen3d) _cfm.t3 = setTimeout(() => { _cfm.seen3d = true; cfmSync(); }, 1400);
   } else if (step < 2) {
-    _cfm.seen3d = false;
     if (!flatMode) setFlatMode(true);
+    const last = step === 1 && from >= 2 && !(_tpl && _tpl.id) && _cfm.last;
+    if (last && elementById(last.id, last.view)) {
+      if (designState.activeView !== last.view) setActiveView(last.view);
+      selectElement(last.id);
+    }
   }
   cfmSync();
 }
@@ -6277,7 +6478,7 @@ function cfmCta() {
     return cfmGo(1);
   }
   if (s === 1 && _tpl && _tpl.id) return tplNext(); // LOOM-401
-  if (s === 1) { if (_cfmReady(1)) cfmGo(2); return; }
+  if (s === 1) { if (_cfmReady(1) && !atlAskText()) cfmGo(2); return; }
   if (s === 3) return window.LOOM_CART && window.LOOM_CART.open();
   return cfmAddToCart();
 }
@@ -6308,7 +6509,6 @@ function cfmAdded() {
   flash.classList.add("go");
   setTimeout(() => {
     _cfm.step = 3;
-    _cfm.seen3d = true;
     cfmSync();
     const cart = document.getElementById("cfm-cart");
     cart.classList.remove("bump");
@@ -6398,7 +6598,8 @@ function cfmSyncFace() {
 // The wheel (canvas M02): a 112 × 248 drum over the cell, the focus row in the
 // middle. While a finger is down the rows follow it 1:1; on release they snap
 // to the nearest row. Tap a row, scroll, or use the arrow keys; Enter, Esc or
-// a tap outside closes it and keeps the row in focus.
+// a tap outside closes it. The quantity keeps the row in focus; a size must be
+// tapped (or Enter), and the tap closes the wheel.
 function _cfmWheelList(key) {
   if (key === "qty") return Array.from({ length: 20 }, (_, i) => String(i + 1));
   return [...document.querySelectorAll("#size-selector .size-btn")]
@@ -6418,10 +6619,15 @@ function cfmWheelOpen(key) {
   const cr = cell.getBoundingClientRect(), card = document.getElementById("cfm-card").getBoundingClientRect();
   w.style.left = Math.round(cr.left + cr.width / 2 - 56) + "px";
   w.style.top = Math.round(card.bottom - 9 - CFM_WH) + "px";
-  w.setAttribute("aria-label", CT(key === "qty" ? "cfm.qty" : "cfg.size", key === "qty" ? "Количество" : "Размер") + " — " + CT("cfm.wheelHint", "прокрутите, нажмите снаружи, чтобы выбрать"));
+  w.setAttribute("aria-label", CT(key === "qty" ? "cfm.qty" : "cfg.size", key === "qty" ? "Количество" : "Размер") + " — " + (key === "qty" ? CT("cfm.wheelHint", "прокрутите, нажмите снаружи, чтобы выбрать") : CT("cfm.sizeHint", "Нажмите на размер")));
   w.querySelector(".cfm-rows").innerHTML = [-4, -3, -2, -1, 0, 1, 2, 3, 4].map((k) => `<div role="option" class="cfm-row" data-k="${k}"></div>`).join("");
   w.hidden = false;
   document.getElementById("cfm-shade").hidden = false;
+  const wa = document.getElementById("cfm-wa");
+  wa.hidden = key !== "size";
+  wa.style.left = w.offsetLeft + 120 + "px";
+  const top = document.getElementById("cfm-gar").getBoundingClientRect().top || card.top; // above the garment line
+  wa.style.bottom = Math.round(window.innerHeight - top + 8) + "px";
   w.classList.remove("out");
   cell.setAttribute("aria-expanded", "true");
   cell.classList.add("open");
@@ -6440,6 +6646,7 @@ function cfmWheelDraw() {
     const dist = Math.min(5, Math.abs(k * CFM_ROW - W.off) / CFM_ROW);
     const top = CFM_FOCUS - k * CFM_ROW + W.off;
     const fs = dist < 0.5 ? 21 : Math.max(13, 17 - dist * 1.1);
+    r.style.visibility = W.key === "qty" && !W.list[W.idx + k] ? "hidden" : ""; // nothing past the ends
     r.textContent = W.list[mod(W.idx + k)];
     r.dataset.i = mod(W.idx + k);
     r.setAttribute("aria-selected", String(k === 0));
@@ -6449,15 +6656,22 @@ function cfmWheelDraw() {
   });
 }
 
+/** Sizes go round; the quantity stops at 1 and at 20. */
+function _cfmWheelAt(W, i) {
+  const n = W.list.length;
+  return W.key === "qty" ? Math.max(0, Math.min(n - 1, i)) : ((i % n) + n) % n;
+}
+
 function cfmWheelStep(d) {
   const W = _cfm.wheel;
   if (!W) return;
-  W.idx = ((W.idx + d) % W.list.length + W.list.length) % W.list.length;
+  W.idx = _cfmWheelAt(W, W.idx + d);
   W.off = 0;
   cfmWheelDraw();
 }
 
-/** Close and keep the row in focus (now = no animation). */
+/** Close (now = no animation). The quantity keeps the row in focus; a size is
+ *  taken only when it was tapped (or Enter), never from a tap outside. */
 function cfmWheelClose(now) {
   const W = _cfm && _cfm.wheel;
   if (!W) return;
@@ -6466,9 +6680,10 @@ function cfmWheelClose(now) {
   W.cell.setAttribute("aria-expanded", "false");
   W.cell.classList.remove("open");
   if (W.key === "qty") _cfm.qty = +v;
-  else if (v !== selectedSize) atlPickSize(v);
+  else if (W.picked && v !== selectedSize) atlPickSize(v);
   const w = document.getElementById("cfm-wheel"), shade = document.getElementById("cfm-shade");
   shade.hidden = true;
+  document.getElementById("cfm-wa").hidden = true;
   const calm = now === true || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   if (calm) w.hidden = true;
   else {
@@ -6496,9 +6711,9 @@ function bindCfmWheel(w) {
     }
     W.off += e.clientY - d.y;
     d.y = e.clientY;
-    const n = W.list.length;
-    while (W.off >= CFM_ROW / 2) { W.idx = (W.idx + 1) % n; W.off -= CFM_ROW; }
-    while (W.off <= -CFM_ROW / 2) { W.idx = (W.idx - 1 + n) % n; W.off += CFM_ROW; }
+    if (W.key === "qty") W.off = Math.max(-CFM_ROW * W.idx - 12, Math.min(CFM_ROW * (W.list.length - 1 - W.idx) + 12, W.off)); // a little give at the ends
+    while (W.off >= CFM_ROW / 2) { W.idx = _cfmWheelAt(W, W.idx + 1); W.off -= CFM_ROW; }
+    while (W.off <= -CFM_ROW / 2) { W.idx = _cfmWheelAt(W, W.idx - 1); W.off += CFM_ROW; }
     cfmWheelDraw();
   });
   const up = (e) => {
@@ -6518,6 +6733,7 @@ function bindCfmWheel(w) {
     W.idx = +r.dataset.i;
     W.off = 0;
     cfmWheelDraw();
+    if (W.key === "size") { W.picked = true; cfmWheelClose(); }
   });
   w.addEventListener("wheel", (e) => {
     const W = _cfm.wheel;
@@ -6529,7 +6745,12 @@ function bindCfmWheel(w) {
   w.addEventListener("keydown", (e) => {
     if (e.key === "ArrowUp") { e.preventDefault(); cfmWheelStep(1); }
     else if (e.key === "ArrowDown") { e.preventDefault(); cfmWheelStep(-1); }
-    else if (e.key === "Enter" || e.key === "Escape" || e.key === "Tab") { e.preventDefault(); cfmWheelClose(); }
+    else if (e.key === "Tab" && _cfm.wheel && _cfm.wheel.key === "size") return; // on to the size table link
+    else if (e.key === "Enter" || e.key === "Escape" || e.key === "Tab") {
+      e.preventDefault();
+      if (e.key === "Enter" && _cfm.wheel) _cfm.wheel.picked = true;
+      cfmWheelClose();
+    }
   });
 }
 
@@ -6555,7 +6776,7 @@ function cfmHub(studio) {
     `<${attrs.href ? "a" : "button type=\"button\""} class="cfm-tile ${cls}" ${attrs.href ? `href="${attrs.href}"` : ""}${attrs.dis ? " disabled" : ""}${attrs.id ? ` id="${attrs.id}"` : ""}>` +
       `<b data-i18n="${k}">${CT(k, fb)}</b>${attrs.sub || ""}${inner}</${attrs.href ? "a" : "button"}>`;
   studio.insertAdjacentHTML("beforeend",
-    '<div class="cfm-hub" id="cfm-hub" role="dialog" aria-modal="true" aria-labelledby="cfm-hub-h">' +
+    '<div class="cfm-hub" id="cfm-hub" role="dialog" aria-modal="true" aria-labelledby="cfm-hub-h" tabindex="-1">' +
       `<button type="button" class="cfm-back" id="cfm-hub-x" data-i18n-attr="aria-label:cfm.toShop" aria-label="${_esc(CT("cfm.toShop", "Вернуться в магазин"))}">${_cfmSvg("close", 20, 2.4)}</button>` +
       `<h1 id="cfm-hub-h" data-i18n="cfm.hubTitle">${CT("cfm.hubTitle", "Что создаём?")}</h1>` +
       '<div class="cfm-tiles">' +
@@ -6568,8 +6789,13 @@ function cfmHub(studio) {
         tile("t-mine", "atl.cat.ownMine", "Мои дизайны", "", { href: "account.html#designs" }) +
       "</div></div>");
   document.documentElement.classList.add("cfm-hub-on");
+  const hub = document.getElementById("cfm-hub");
+  modalSet(hub, true);
+  window.addEventListener("load", _modalSync); // the site header is built after this
+  hub.focus({ preventScroll: true });
   const close = () => {
-    document.getElementById("cfm-hub").remove();
+    modalSet(hub, false);
+    hub.remove();
     document.documentElement.classList.remove("cfm-hub-on");
     try { const u = new URL(location.href); u.searchParams.delete("hub"); history.replaceState(null, "", u.toString()); } catch (e) { /* cosmetic */ }
     document.getElementById("cfm-back").focus({ preventScroll: true });
@@ -6634,7 +6860,7 @@ const TPL_ICON = {
 const _tplSvg = (k, w) => `<svg viewBox="0 0 24 24" width="${w}" height="${w}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TPL_ICON[k] || _CFM_IC[k]}</svg>`;
 
 // var, not let: paintShirtColor reads _tpl and may run before this line has.
-var _tpl = null; // { id, pair, cur, tees: [tee, tee | null], view, sel, undo, dlg }
+var _tpl = null; // { id, pair, cur, tees: [tee, tee | null], view, sel, undo, dlg, was, ok }
 var _tplFonts = null;
 var _tplPlacing = false; // a tee swap paints its own colour: not a customer's change
 
@@ -6939,6 +7165,7 @@ function tplBuild() {
 function _tplFirstField() { return _tpl && (TPLS[_tpl.id].tx.nm ? "nm" : Object.keys(TPLS[_tpl.id].tx)[0]); }
 
 // ── The picker (L405 / W106) ──
+let _tplPickBack = null;
 function tplPickOpen(pair) {
   if (_blankOnly || productUnavailable) return;
   if (!_tplIsTee()) { location.href = "configurator.html?slug=tshirt-regular&tpl" + (pair ? "&pair=1" : ""); return; }
@@ -6954,6 +7181,8 @@ function tplPickOpen(pair) {
   $("tpl-pick").hidden = false;
   document.documentElement.classList.add("tpl-pick-on");
   tplPaintCards();
+  _tplPickBack = document.activeElement;
+  modalSet($("tpl-pick"), true);
   requestAnimationFrame(() => $("tpl-cards").querySelector("button").focus({ preventScroll: true }));
 }
 function tplPaintCards() {
@@ -6969,6 +7198,8 @@ function tplPickClose() {
   if (!p || p.hidden) return;
   p.hidden = true;
   document.documentElement.classList.remove("tpl-pick-on");
+  modalSet(p, false);
+  focusBack(_tplPickBack, _atlD() ? "atd-tpl" : "cfm-cta");
   // Opened from the page link (?tpl) with nothing chosen: the configurator stays as it was.
   try { const u = new URL(location.href); u.searchParams.delete("tpl"); u.searchParams.delete("pair"); history.replaceState(null, "", u.toString()); } catch (e) { /* cosmetic */ }
 }
@@ -6981,7 +7212,8 @@ function tplStart(id, pair) {
   tplBuild();
   _tplLoadFonts();
   const prev = _tpl;
-  _tpl = { id, pair: !!pair, cur: 0, tees: [_tplTee(id, false), null], view: "print", sel: null, undo: null };
+  const was = prev ? prev.was : { color: designState.shirtColor, view: designState.activeView };
+  _tpl = { id, pair: !!pair, cur: 0, tees: [_tplTee(id, false), null], view: "print", sel: null, undo: null, was, ok: false };
   if (pair) _tpl.tees[1] = _tplTee(id, true);
   if (prev && prev.id) _tplDrop();
   tplPickClose();
@@ -7096,9 +7328,15 @@ function tplOfferOpen() {
   tplDraw(c.getContext("2d"), 240, _tpl.id, t, _tplDark(t.color), true);
   c.className = _tplDark(t.color) ? "dark" : "";
   $("tpl-offer").hidden = false;
+  modalSet($("tpl-offer"), true);
   $("tpl-offer-new").focus({ preventScroll: true });
 }
-function tplOfferClose() { document.getElementById("tpl-offer").hidden = true; }
+function tplOfferClose() {
+  const o = document.getElementById("tpl-offer");
+  o.hidden = true;
+  modalSet(o, false);
+  focusBack(null, _tpl && _tpl.dlg ? "tpl-dlg-ok" : "cfm-cta");
+}
 /** The second tee: fresh (its own names, canvas freshB) or a copy of the first with the second name. */
 function tplSecond(copy) {
   tplOfferClose();
@@ -7133,6 +7371,12 @@ function tplPaint() {
   tplDraw(c.getContext("2d"), c.width, _tpl.id, t, dark, true);
 }
 
+/** A name or a date still as the template came: someone else's, not the customer's. */
+function _tplSample(t, f) {
+  const T = TPLS[_tpl.id];
+  return /^(nm|dt|ln)$/.test(f) && (t.tx[f] === T.def[f] || t.tx[f] === (T.alt || {})[f]);
+}
+
 /** The tap targets over the print: "+" on empty slots, the photos, the texts. */
 function tplHits() {
   const box = document.getElementById("tpl-hits"), t = tplTee();
@@ -7144,8 +7388,8 @@ function tplHits() {
     ? `<button type="button" class="tpl-hit tpl-ph${t.photos[i].low ? " low" : ""}" data-s="${i}" aria-pressed="${_tpl.sel === i}" style="${pos(r)}" aria-label="${_esc(f("tpl.photoN", "Фото {n}", i + 1) + (t.photos[i].low ? ", " + CT("tpl.low", "") : ""))}"></button>`
     : `<button type="button" class="tpl-hit tpl-plus" data-s="${i}" style="${pos(r)}" aria-label="${_esc(f("tpl.addPhoto", "Добавить фото в место {n}", i + 1))}"><i>${_tplSvg("plus", 14)}</i></button>`).join("") +
     Object.keys(T.tx).map((k) => {
-      const bad = _tplTextOk(k, t.tx[k]);
-      return `<button type="button" class="tpl-hit tpl-tx${bad ? " bad" : ""}" data-f="${k}" style="${pos(T.tx[k])}" aria-label="${_esc(CT("tpl.f." + k, k) + ": " + String(t.tx[k] || "").replace(/\n/g, " "))}"></button>`;
+      const bad = _tplTextOk(k, t.tx[k]), sample = _tplSample(t, k);
+      return `<button type="button" class="tpl-hit tpl-tx${bad ? " bad" : sample ? " sample" : ""}" data-f="${k}" style="${pos(T.tx[k])}" aria-label="${_esc(CT("tpl.f." + k, k) + ": " + String(t.tx[k] || "").replace(/\n/g, " ") + (sample ? ", " + CT("tpl.sample", "образец") : ""))}"></button>`;
     }).join("");
 }
 function tplHit(e) {
@@ -7180,7 +7424,8 @@ function tplStatus() {
     return;
   }
   const T = TPLS[_tpl.id];
-  st.innerHTML = `<span>${_esc(T.slots.length ? (n ? CT("tpl.hintEmpty", "Пустых мест: {n}").replace("{n}", n) : CT("tpl.hintFull", "")) : CT("tpl.hintText", ""))}</span>`;
+  st.innerHTML = `<span>${_esc(T.slots.length ? (n ? CT("tpl.hintEmpty", "Пустых мест: {n}").replace("{n}", n) : CT("tpl.hintFull", "")) : CT("tpl.hintText", ""))}${
+    Object.keys(T.tx).some((f) => _tplSample(t, f)) ? ". " + _esc(CT("tpl.sampleHint", "В пунктире образец: впишите своё")) : ""}</span>`;
 }
 function tplStAct(e) {
   const b = e.target.closest("[data-a]");
@@ -7262,6 +7507,7 @@ function tplText(f) {
   fld.setAttribute("autocapitalize", r.up ? "characters" : "sentences");
   fld.placeholder = r.ph || TPLS[_tpl.id].def[f].split("\n")[0];
   $("tpl-sheet").hidden = false;
+  modalSet($("tpl-sheet"), true);
   tplTextInput();
   fld.focus({ preventScroll: true });
   fld.select();
@@ -7294,6 +7540,7 @@ function tplTextDone() {
   if (_tplTextOk(f, t.tx[f])) return; // Tayyor is off until it fits
   _tplField = null;
   document.getElementById("tpl-sheet").hidden = true;
+  modalSet(document.getElementById("tpl-sheet"), false);
   tplChanged();
   const b = document.querySelector(`#tpl-hits [data-f="${f}"]`);
   if (b) b.focus({ preventScroll: true });
@@ -7324,8 +7571,9 @@ function tplDlgOpen() {
   _tpl.view = "print";
   _tpl.dlg = true;
   document.documentElement.classList.add("tpl-dlg-on");
+  modalSet($("tpl-dlg"), true);
   tplSync();
-  requestAnimationFrame(() => { tplPaint(); $("tpl-c-img").focus({ preventScroll: true }); });
+  requestAnimationFrame(() => { tplPaint(); $(TPLS[_tpl.id].slots.length ? "tpl-c-img" : "tpl-c-txt").focus({ preventScroll: true }); });
 }
 function _tplDlgClose() {
   const $ = (id) => document.getElementById(id);
@@ -7334,17 +7582,51 @@ function _tplDlgClose() {
   document.documentElement.classList.remove("tpl-dlg-on");
   (document.querySelector(".studio") || document.body).append($("tpl-tabs"));
   tplSync();
-  if (_tplDlgBack && _tplDlgBack.focus) _tplDlgBack.focus({ preventScroll: true });
+  modalSet($("tpl-dlg"), false);
+  focusBack(_tplDlgBack, "atd-tpl");
 }
 function tplDlgCancel() {
   if (!_tpl) return;
   _tplDlgClose();
+  if (!_tpl.ok) return tplForget(true); // never confirmed: it does not stay on the tee
   tplPlace();
+}
+/** The template leaves the garment. cancelled: the colour and side are as before it, photos can come back. */
+function tplForget(cancelled) {
+  const gone = _tpl;
+  _tplDrop();
+  _tpl = null;
+  if (cancelled) {
+    if (gone.was.color !== designState.shirtColor) paintShirtColor(gone.was.color);
+    if (gone.was.view !== designState.activeView) setActiveView(gone.was.view);
+  }
+  tplSync();
+  const link = document.getElementById("atd-tpl");
+  if (link) { link.dataset.i18n = "cfg.fromTemplate"; link.textContent = CT("cfg.fromTemplate", "Или начните с готового шаблона"); }
+  syncPanelFromState();
+  redrawActive();
+  refreshPriceLabels();
+  if (!cancelled || !window.LOOM_TOAST || !gone.tees.some((t) => t && t.photos.some(Boolean))) return;
+  window.LOOM_TOAST(CT("tpl.removed", "Шаблон убран"), "info", 8000, { label: CT("tpl.reopen", "Вернуть"), run: () => {
+    if (_tpl) return;
+    _tpl = gone;
+    paintShirtColor(tplTee().color);
+    tplPlace().then(tplDlgOpen);
+  } });
+}
+/** The cart refused a template with empty places: say what is missing and open it. */
+function tplAskFill() {
+  if (cfmOn()) { _tpl.view = "print"; cfmGo(1); cfmSync(); return false; } // the step's button says what is missing
+  const n = _tplEmpty(tplTee());
+  showToast(n ? CT("tpl.need", "Добавьте ещё {n} фото").replace("{n}", n) : CT("tpl.empty", "Не может быть пустым"), "error");
+  tplDlgOpen();
+  return false;
 }
 async function tplDlgOk() {
   if (!_tpl) return;
   const t = tplTee();
   if (!tplReady(t)) return;
+  _tpl.ok = true;
   // The pair: the first tee done, the second starts (the offer), then both are on.
   if (_tpl.pair && _tpl.cur === 0 && !(_tpl.tees[1] && tplReady(_tpl.tees[1]))) {
     await tplPlace();
@@ -7594,8 +7876,9 @@ function atdBuild() {
     '<p class="atd-hint" id="atd-hint" hidden></p>' +
     `<div class="atd-drop" id="atd-drop" aria-hidden="true">${_ATL_SVG(_ATD_D.up, 22)}${span("cfg.dropHere", "Перетащите файл сюда")}</div>` +
     `<div class="atd-bar" id="atd-bar" role="toolbar" data-origin="top-center" ${lab("cfg.tools", "Инструменты")}>` +
+      `<div class="atd-low" id="atd-low" role="status" hidden>${_ATL_SVG(_ATL_ALERT, 18)}${span("cfg.lowDpiShort", "Низкое качество: при таком размере печать может быть размытой.")}` +
+        `<button type="button" class="atd-tb" data-act="small">${span("cfg.presetS", "Малый 10 см")}</button></div>` +
       '<div class="atd-g" data-g="image">' +
-        `<span class="atd-low" id="atd-low" hidden>${_ATL_SVG(_ATL_ALERT, 15)}${span("cfg.lowTag", "Низкое качество")}</span>` +
         `<button type="button" class="atd-tb atd-sq" data-act="minus" ${lab("cfg.narrower", "Уменьшить")}>−</button>` +
         `<output class="atd-cm" id="atd-cm" ${lab("cfg.width", "Ширина")}></output>` +
         `<button type="button" class="atd-tb atd-sq" data-act="plus" ${lab("cfg.wider", "Увеличить")}>+</button>` +
@@ -7637,8 +7920,9 @@ function atdBuild() {
   $("atd-side").addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b) return;
-    if (!flatMode) setFlatMode(true); // the faces are edited in 2D
+    // In 3D it turns the model, as on the phone; the side already shown comes back to the front of the stage.
     if (designState.activeView !== b.dataset.view) setActiveView(b.dataset.view);
+    else if (!flatMode) setCameraView(b.dataset.view);
     atdSync();
   });
   $("atd-zoom").addEventListener("click", () => { p3RunItem("zoom"); atdSync(); });
@@ -7659,6 +7943,7 @@ function atdBuild() {
     if (!b || b.disabled || !el) return;
     const act = b.dataset.act;
     if (act === "minus" || act === "plus") return p3SetWidthCm(el, Math.max(1, Math.round(p3WidthCm(el)) + (act === "plus" ? 1 : -1)));
+    if (act === "small") return p3SetWidthCm(el, 10);
     if (act === "center") return centerSelected();
     if (act === "replace") return p3Replace(el);
     const o = $(act === "bold" ? "btn-bold" : "btn-italic");
@@ -7793,7 +8078,7 @@ function atdSync() {
   $("atd-side").hidden = _blankOnly;
   $("atd-side").querySelectorAll("button").forEach((b) => {
     const n = elementsOf(b.dataset.view).filter(drawable).length;
-    b.setAttribute("aria-pressed", String(flatMode && b.dataset.view === designState.activeView));
+    b.setAttribute("aria-pressed", String(b.dataset.view === designState.activeView));
     set(b.lastElementChild, n ? String(n) : "");
     b.setAttribute("aria-label", b.firstElementChild.textContent + (n ? ", " + CT("cfg.layers", "Слои") + ": " + n : ""));
   });
@@ -7850,6 +8135,7 @@ function atdBarPlace(el, b, c, cr, safe) {
   }
   const text = el.type === "text";
   bar.dataset.g = text ? "text" : "image";
+  document.getElementById("atd-low").hidden = text || !el._lowDpi;
   if (text) {
     const tin = document.getElementById("atd-tin");
     const v = el.placeholder ? "" : el.content;
@@ -7865,7 +8151,6 @@ function atdBarPlace(el, b, c, cr, safe) {
     if (out.textContent !== t) out.textContent = t;
     bar.querySelector('[data-act="plus"]').disabled = cm >= PLATEN_CM.w;
     bar.querySelector('[data-act="minus"]').disabled = cm <= 1;
-    document.getElementById("atd-low").hidden = !el._lowDpi;
   }
   const w = bar.offsetWidth, h = bar.offsetHeight;
   let top = hi + 10, origin = "top-center";
@@ -8543,6 +8828,8 @@ function atlSheetRender() {
     // Today's size guide, as it reads in the page language now.
     const src = document.getElementById("sizeGuideBody");
     body.innerHTML = src ? src.innerHTML : "";
+    const sold = [...document.querySelectorAll("#size-selector .size-btn")].map((b) => b.dataset.size);
+    body.querySelectorAll("tbody tr").forEach((tr) => { if (sold.indexOf(tr.cells[0].textContent.trim()) < 0) tr.remove(); });
   } else if (view === "font") {
     atlFontSheet(body);
   } else if (view === "add") {
@@ -8577,6 +8864,7 @@ let _fontTileIO = null;
 
 function atlFontSheet(body) {
   const el = selectedElement();
+  loadFontCss();
   const cur = el && el.type === "text" ? el.font : "";
   const raw = el && el.type === "text" && !el.placeholder ? el.content.trim() : "";
   const sample = raw ? (raw.length > 14 ? raw.slice(0, 13) + "…" : raw) : "LOOM Лум";
@@ -9197,6 +9485,12 @@ function updateCartCta() {
   // A blank product (LOOM-226) is sold without a print by design, so on the
   // phone's step 1 (LOOM-293) its button simply adds it to the bag.
   // LOOM-307: the Atelye bar always says "Savatga qo'shish".
+  const empty = !_viewHasContent("front") && !_viewHasContent("back");
+  if (_atlD() && empty && !_blankOnly && !(_tpl && _tpl.pair)) { // a garment with no print is sold, but the button says so
+    label.setAttribute("data-i18n", "cfg.orderBlank");
+    label.textContent = CT("cfg.orderBlank", "Заказать без принта");
+    return;
+  }
   if (_atl() || (_blankOnly && _flow3())) {
     label.setAttribute("data-i18n", "cfg.addToBag");
     label.textContent = CT("cfg.addToBag", "Добавить в корзину");
@@ -9204,7 +9498,6 @@ function updateCartCta() {
     tmaSync();
     return;
   }
-  const empty = !_viewHasContent("front") && !_viewHasContent("back");
   // LOOM-295: the phone's step 3 says "Savatga qo'shish" next to Buy now.
   const key = empty ? "cfg.orderBlank" : _flow3() ? "cfg.addToBag" : "cfg.addToCart";
   label.setAttribute("data-i18n", key);
@@ -9756,12 +10049,28 @@ async function _reserveModelKey() {
   } catch (e) { /* non-fatal */ }
   return null;
 }
+/** LOOM-313: a text still on its sample: the bar opens on that layer, the field in its error look. True = asked. */
+function atlAskText() {
+  const view = ["front", "back"].find((v) => elementsOf(v).some((el) => el.type === "text" && el.placeholder));
+  if (!view) return false;
+  if (cfmOn()) cfmGo(1); // the field belongs to the Dizayn step
+  if (designState.activeView !== view) setActiveView(view);
+  designState[view].selId = elementsOf(view).find((el) => el.type === "text" && el.placeholder).id;
+  syncPanelFromState();
+  redrawActive();
+  atlTextOpen(true);
+  return true;
+}
+
 async function addToCart(opts) {
   opts = opts || {}; // { openDrawer=true } — buyNow() passes false and navigates itself
   // LOOM-401: a pair adds its two tees; a template's print is on the garment before the proofs.
   if (_tpl && _tpl.id && !opts._tplOne) {
     if (_tpl.pair) return tplAddPair(opts);
-    if (!_tplEl()[1]) await tplPlace();
+    const on = !!_tplEl()[1];
+    if (!on && _atlD()) tplForget(); // the customer deleted its layer
+    else if (!tplReady()) return tplAskFill();
+    else if (!on) await tplPlace();
   }
   if (!sizeChosen()) return false;
   const unsold = unsoldReason();
@@ -9770,17 +10079,10 @@ async function addToCart(opts) {
   // invisible in full screen, so leave it first.
   if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
   // Require real copy or removal before login, uploads, and the cart request.
+  if (_atl() && atlAskText()) return false;
   for (const view of ["front", "back"]) {
     const pending = elementsOf(view).find((el) => el.type === "text" && el.placeholder);
     if (!pending) continue;
-    if (_atl()) { // LOOM-313: the bar opens on that layer, the field in its error look
-      if (designState.activeView !== view) setActiveView(view);
-      designState[view].selId = pending.id;
-      syncPanelFromState();
-      redrawActive();
-      atlTextOpen(true);
-      return false;
-    }
     setStep("design");
     if (_isSheetLayout()) setSheetOpen(true);
     if (designState.activeView !== view) setActiveView(view);
@@ -9830,6 +10132,7 @@ async function addToCart(opts) {
     const [logoKey, backLogoKey] = _blankOnly
       ? [null, null]
       : await Promise.all([_uploadLogoFor("front"), _uploadLogoFor("back")]);
+    await _printFontsReady();
     const proofs = _blankOnly ? {} : await captureProofs();
     // A side with artwork but no print master would reach the print shop empty.
     if ((_viewHasPrint("front") && !proofs.frontPrintKey) || (_viewHasPrint("back") && !proofs.backPrintKey)) {
@@ -9862,10 +10165,13 @@ async function addToCart(opts) {
       }
       return false;
     }
+    _draftInBag = _draftSig();
+    if (!window.__loomEditingCartItem) _draftDrop();
     // The item already carries the model's key; the bytes upload in the
     // background and resume on the next page if this one is left (cart.js).
     // `saved` settles once the .glb is built and kept on the device.
     const saved = proofs.modelKey ? window.LOOM_CART.uploadModel(proofs.modelKey, proofs.glb) : null;
+    let added = CT("cfg.toastAddedCart", "Добавлено в корзину");
     // Editing a bag item? The new row replaced it — drop the old one.
     if (window.__loomEditingCartItem) {
       await window.LOOM_CART.remove(window.__loomEditingCartItem);
@@ -9875,12 +10181,13 @@ async function addToCart(opts) {
         url.searchParams.delete("item");
         history.replaceState(null, "", url.toString());
       } catch (e) { /* cosmetic */ }
-      showToast(CT("cfg.toastCartUpdated", "Корзина обновлена"));
-    } else if (!opts.onAdded) { // the phone flow says it in its title and flashes
-      showToast(CT("cfg.toastAddedCart", "Добавлено в корзину"));
+      added = CT("cfg.toastCartUpdated", "Корзина обновлена");
     }
     if (opts.onAdded) opts.onAdded(); // the phone flow flashes, then opens the cart itself
-    else if (opts.openDrawer !== false) { if (!atdHandoff(had, btn)) window.LOOM_CART.open(); }
+    else if (opts.openDrawer !== false) {
+      // The drawer marks the new line itself; a toast would cover its payment note.
+      if (!atdHandoff(had, btn)) { showToast(added); window.LOOM_CART.open(); }
+    }
     // buyNow leaves the page next: wait until the .glb is kept on the device
     // (not uploaded), for at most what is left of 8 s (G5 is 10 s on a
     // mid-range phone; 2 s stay for the checkout load).
@@ -10068,19 +10375,6 @@ function bindCenterButtons() {
 function buildFontOptions() {
   const sel = document.getElementById("font-family-select");
   if (!sel) return;
-  // Injected (not in the HTML head) so the font CSS never blocks first paint;
-  // the browser downloads a font file only when text actually uses that face.
-  const families = FONT_OPTIONS.filter((f) => f.gf)
-    .map((f) => "family=" + f.value.replace(/ /g, "+")).join("&");
-  const link = document.createElement("link");
-  link.rel = "stylesheet";
-  link.href = "https://fonts.googleapis.com/css2?" + families + "&display=swap";
-  // A font load asked for before this CSS arrived found no face: retry them all.
-  link.onload = () => {
-    _fontLoads.clear();
-    try { drawTexture("front"); drawTexture("back"); } catch (e) { /* not ready */ }
-  };
-  document.head.appendChild(link);
   FONT_OPTIONS.forEach(({ value, label }) => {
     const opt = document.createElement("option");
     opt.value = value;
@@ -10174,6 +10468,7 @@ function updateViewToggleMarkers() {
   // CTA wording and the step ticks ride along rather than needing their own
   // call sites scattered through the add/delete/undo paths.
   if (typeof updateCartCta === "function") updateCartCta();
+  if (_viewHasContent("front") || _viewHasContent("back")) draftHide(); // a new design has begun
   if (typeof markStepsDone === "function") markStepsDone();
   atlSyncTools(); // LOOM-308: the colour stack shows only on an empty design
 }
@@ -10344,10 +10639,10 @@ function checkPrintDpi(el) {
   if (f && f.type === "image/svg+xml") return;
   const px = Math.max(el.img.naturalWidth || 0, el.img.naturalHeight || 0);
   const low = px > 0 && printDpi(px, el.scalePct) < MIN_PRINT_DPI;
-  if (low && !el._lowDpi && _atl()) {
+  if (low && !el._lowDpi && _atl() && !_atlD()) { // desktop says it in the bar under the print
     atlMsg("low", "cfg.lowDpiShort", "Низкое качество: при таком размере печать может быть размытой.",
       ["cfg.presetS", "Малый 10 см"], () => p3SetWidthCm(el, 10), el);
-  } else if (low && !el._lowDpi) {
+  } else if (low && !el._lowDpi && !_atl()) {
     showToast(CT("cfg.uploadLowDpi", "Низкое разрешение: при таком размере печать может быть размытой. Уменьшите изображение или загрузите файл побольше."), "warning");
   }
   if (!low && _atlMsg && _atlMsg.kind === "low" && _atlMsg.el === el) atlMsg(null); // fixed

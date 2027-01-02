@@ -27,7 +27,8 @@
    the MainButton); once the size is in the cart the MainButton goes
    to the cart. Favourites heart (LOOM-388, assets/fav.js) sits on
    the picture's top-right corner.
-   Unknown slug → the 404 block.
+   Not on sale or unknown slug (the API answers 404 to both) → a short
+   message and the garments that are on sale.
 ================================================================ */
 'use strict';
 (function () {
@@ -72,6 +73,7 @@
     alert: 'M12 3l10 18H2zM12 10v4M12 17.5h.01',
     truck: 'M3 6h11v10H3zM14 10h4l3 3v3h-7M7 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z',
     card: 'M3 6h18v12H3zM3 10h18M7 15h4',
+    ret: 'M9 5l-5 5 5 5M4 10h10a5 5 0 010 10h-3',
     shirt: 'M8 4l-5 3 2 4 3-1v10h8V10l3 1 2-4-5-3a4 4 0 01-8 0z',
     expand: 'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7',
     x: 'M6 6l12 12M18 6L6 18',
@@ -222,19 +224,18 @@
     if (bar) bar.remove();
     body.classList.remove('atl-abar-on');
     root.innerHTML = S.state === 'missing'
-      ? '<div class="atl-empty atl-center">' +
-          '<span class="atl-cv"><span class="pd-404">404</span></span>' +
-          '<h1 class="atl-t2">' + esc(t('atl.nf.title', 'Sahifa so‘kilib ketdi.')) + '</h1>' +
-          '<p class="atl-lead">' + esc(t('atl.nf.lead', 'Bunday sahifa yo‘q — u olib tashlangan bo‘lishi yoki havolada xato bo‘lishi mumkin. Konstruktor esa joyida.')) + '</p>' +
-          '<div class="atl-btns pd-nf-btns">' +
-            '<a class="atl-btn atl-btn-p" href="configurator.html" data-tma-main>' + esc(t('atl.nav.create', 'Dizayn yaratish')) + '</a>' +
-            '<a class="atl-btn" href="catalog.html">' + esc(t('atl.nav.catalog', 'Katalog')) + '</a>' +
-            '<a class="atl-btn" href="index.html">' + esc(t('atl.nav.home', 'Bosh sahifa')) + '</a>' +
-          '</div></div>'
+      ? '<div class="pd-off"><h1 class="atl-t1">' + esc(t('atl.prod.offT', 'Bu kiyim hozir sotuvda yo‘q')) + '</h1>' +
+          '<p class="atl-lead">' + esc(t('atl.prod.offL', 'Hozir sotuvda bor kiyimlardan birini tanlang yoki katalogni oching.')) + '</p>' +
+          '<a class="atl-btn atl-btn-p" href="catalog.html" data-tma-main>' + esc(t('atl.cart.toCatalog', 'Katalogga o‘tish')) + '</a></div>' +
+        '<section class="atl-more" id="pd-more" hidden></section>'
       : '<div class="atl-empty">' +
           '<h1 class="atl-t2">' + esc(t('atl.state.errT', 'Nimadir noto‘g‘ri ketdi')) + '</h1>' +
           '<p class="atl-lead">' + esc(t('atl.state.errL', 'Sahifani yuklab bo‘lmadi. Internetni tekshirib, yangilang.')) + '</p>' +
           '<div class="atl-btns"><button type="button" class="atl-btn atl-btn-g" data-act="retry">' + esc(t('atl.reload', 'Yangilash')) + '</button></div></div>';
+    if (S.state !== 'missing') return;
+    if (barTitle) barTitle.textContent = t('atl.nav.catalog', 'Katalog');
+    document.title = t('atl.prod.offT', 'Bu kiyim hozir sotuvda yo‘q') + ' — LOOM';
+    if (window.LOOM_CART && window.LOOM_CART.more) window.LOOM_CART.more(document.getElementById('pd-more'), { title: t('atl.prod.onSale', 'Hozir sotuvda') });
   }
 
   function render() {
@@ -265,6 +266,8 @@
         '<div class="pd-info">' +
           '<div class="pd-head"><h1 class="atl-t1">' + esc(nm) + '</h1>' +
             '<p class="pd-price atl-num">' + esc(price(p.price)) + '</p>' +
+            '<p class="pd-ship atl-only-m"><b>' + esc(t('atl.prod.delivery', 'Yetkazish {amount}').replace('{amount}', price(fee()))) + '.</b> ' +
+              esc(t('atl.prod.deliverySub', 'Toshkentda ishlab chiqarishdan keyin 2–4 ish kuni')) + '</p>' +
             (tag ? '<span class="atl-tag">' + esc(tag) + '</span>' : '') + '</div>' +
           (desc ? '<p class="pd-desc atl-only-m">' + esc(desc) + '</p>' : '') +
           (cols.length ? '<fieldset class="pd-fs"><legend class="pd-lbl" id="pd-col-lbl"></legend>' +
@@ -289,6 +292,8 @@
           '<div class="atl-lst pd-trust">' +
             row('truck', t('atl.prod.delivery', 'Yetkazish {amount}').replace('{amount}', price(fee())), t('atl.prod.deliverySub', 'Toshkentda ishlab chiqarishdan keyin 2–4 ish kuni')) +
             row('card', t('atl.prod.pay', 'Karta yoki qabul qilganda to‘lov'), t('atl.prod.paySub', 'Kartaga oldindan o‘tkazma yoki buyurtma yetganda kuryerga')) +
+            '<a class="atl-row" href="privacy.html#terms"><span class="atl-row-ico">' + ic('ret', 1) + '</span><span class="atl-row-tx"><b>' +
+              esc(t('atl.ret.title', 'Almashtirish va qaytarish')) + '</b><i>' + esc(t('atl.ret.sub', 'Printli — faqat nuqson yoki maketga mos kelmasa, printsiz — 14 kun ichida')) + '</i></span></a>' +
             (custom ? row('shirt', t('atl.prod.area', 'Bosma maydoni 30 × 40 sm'), t('atl.prod.areaSub', 'Rangi ekranda bosmadan biroz farq qilishi mumkin')) : '') +
           '</div>' +
           (desc ? '<section class="pd-about atl-only-d"><h2 class="atl-t3">' + esc(t('atl.prod.about', 'Tavsif')) + '</h2><p>' + esc(desc) + '</p></section>' : '') +
@@ -302,9 +307,11 @@
       bar = document.createElement('div');
       bar.id = 'pd-bar';
       bar.className = 'atl-abar atl-abar-fit pd-bar';
+      bar.setAttribute('role', 'region');
       body.appendChild(bar);
       body.classList.add('atl-abar-on');
     }
+    bar.setAttribute('aria-label', nameOf(p));
     renderGal();
     paint();
   }
@@ -344,7 +351,9 @@
     if (nd) nd.innerHTML = err ? ic('alert', 1) + esc(t('atl.prod.pickSize', 'O‘lchamni tanlang')) : '';
 
     var dis = S.busy ? ' disabled' : '';
-    var addLbl = esc(t('atl.prod.addToCart', 'Savatga qo‘shish'));
+    /* this page adds the garment without a print, so the button says so */
+    var ready = p.product_type === 'ready';
+    var addLbl = esc(ready ? t('atl.prod.addToCart', 'Savatga qo‘shish') : t('atl.prod.blankToCart', 'Printsiz savatga'));
     var step = line ? '<span class="pd-step" role="group" aria-label="' + esc(t('atl.prod.inCartN', 'Savatda: {n}').replace('{n}', line.quantity)) + '">' +
         '<button type="button" data-act="dec" aria-label="' + esc(line.quantity > 1 ? t('atl.cart.dec', 'Kamaytirish') : t('atl.cart.remove', 'O‘chirish')) + '">−</button>' +
         '<span class="pd-step-n"><b class="atl-num">' + esc(line.quantity) + '</b><small>' + esc(t('atl.prod.inCart', 'savatda')) + '</small></span>' +
@@ -363,7 +372,7 @@
       '<div class="atl-abar-pr"><b>' + esc(price(p.price)) + '</b>' +
         (err ? '<span class="atl-warn">' + esc(t('atl.prod.noSize', 'O‘lcham tanlanmagan')) + '</span>'
           : '<span>' + esc(S.size ? t('atl.prod.sizeIs', 'O‘lcham: {size}').replace('{size}', S.size) : t('atl.prod.sizeNone', 'O‘lcham: —')) + '</span>') + '</div>' +
-      (line ? step : '<button type="button" class="atl-btn atl-btn-p pd-cta" data-act="add"' + dis + '>' + esc(t('atl.prod.toCartShort', 'Savatga')) + '</button>'));
+      (line ? step : '<button type="button" class="atl-btn atl-btn-p pd-cta" data-act="add"' + dis + '>' + (ready ? esc(t('atl.prod.toCartShort', 'Savatga')) : addLbl) + '</button>'));
 
     /* size chart: the picked size's row stands out */
     Array.prototype.forEach.call(document.querySelectorAll('#pd-sizes tbody tr'), function (tr) {
@@ -382,7 +391,7 @@
         return '<button type="button" class="atl-cv" data-act="thumb" data-i="' + i + '" aria-pressed="' + (i === S.gi) + '" aria-label="' + esc(t('atl.prod.photoN', '{n}-rasm').replace('{n}', i + 1)) + '">' + garment(a, col, '', true) + '</button>';
       }).join('') + '</div>' : '') +
       '<div class="pd-frame atl-cv">' +
-        '<div class="pd-track" id="pd-track">' + pics.map(function (a, i) {
+        '<div class="pd-track" id="pd-track"' + (n > 1 ? ' tabindex="0" role="group" aria-label="' + esc(t('atl.prod.photos', 'Rasmlar')) + '"' : '') + '>' + pics.map(function (a, i) {
           return '<div class="pd-slide">' + garment(a, col, altOf(i), i > 0) + '</div>';
         }).join('') + '</div>' +
         (n > 1 ? '<span class="pd-dots" aria-hidden="true">' + pics.map(function (a, i) { return '<i' + (i === S.gi ? ' class="on"' : '') + '></i>'; }).join('') + '</span>' +
@@ -443,6 +452,11 @@
       i = Math.max(0, Math.min(n - 1, i));
       tr.scrollTo({ left: i * w, behavior: calm() ? 'auto' : 'smooth' });
       setTimeout(function () { tr.style.scrollSnapType = tr.style.scrollBehavior = ''; }, 450);
+    });
+    tr.addEventListener('keydown', function (e) {
+      var i = S.gi + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0);
+      if (e.key === 'Enter') { e.preventDefault(); vOpen(S.gi, tr); }
+      else if (i !== S.gi) { e.preventDefault(); if (i >= 0 && i < n) galTo(i, true); }
     });
     tr.addEventListener('click', function () {
       if (Date.now() - swallow < 400) return;
@@ -729,10 +743,10 @@
   }
 
   /* ── add to cart ──────────────────────────────────────────────── */
-  /* LOOM_TOAST (assets/toast.js); the page's own "Savatga o‘tish" link
-     sits next to the stepper, so the toast stays plain text. */
-  function toast(msg, err) {
-    if (window.LOOM_TOAST) window.LOOM_TOAST(msg, err ? 'error' : 'success');
+  /* LOOM_TOAST (assets/toast.js). action: the phone has no "Savatga
+     o‘tish" link next to the stepper, so its toast carries one. */
+  function toast(msg, err, action) {
+    if (window.LOOM_TOAST) window.LOOM_TOAST(msg, err ? 'error' : 'success', err ? 0 : 5000, action);
   }
   function toLogin() {
     var here = location.pathname.replace(/^\//, '') + location.search;
@@ -779,7 +793,8 @@
           C.openDrawer(from, { added: { id: line.id, html: pic ? garment(pic, col, '', false) : '' } });
           return;
         }
-        toast(t('cart.added', 'Savatga qo‘shildi') + ' · ' + size + (col ? ', ' + colorName(col) : ''), false);
+        toast(t('cart.added', 'Savatga qo‘shildi') + ' · ' + size + (col ? ', ' + colorName(col) : ''), false,
+          isDesk() ? null : { label: t('atl.cart.goCart', 'Savatga o‘tish'), run: C.open });
       })
       .catch(function (e) {
         if (e && e.status === 401) { toLogin(); return; }

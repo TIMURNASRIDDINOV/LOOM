@@ -12,15 +12,22 @@
   <title>Заказы — LOOM Admin</title>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/theme.css?v=33" />
-  <script src="assets/theme-init.js?v=30"></script>
+  <link rel="stylesheet" href="assets/theme.css?v=35" />
+  <script src="assets/theme-init.js?v=32"></script>
+  <style>
+    @media (max-width: 860px) {
+      .table--cards tr:has(> td[data-a]) { grid-template-areas: "name sum" "what st" "when st"; }
+      .table--cards td[data-a="name"] { font-weight: 600; }
+      .table--cards td[data-a="what"] { color: var(--text-muted); font-size: var(--fs-sm); }
+    }
+  </style>
 </head>
 <body>
   <main class="page page--wide">
     <div class="page-head">
       <div>
         <h2 class="page-title">Заказы</h2>
-        <p class="page-sub">Все заказы магазина. Нажмите на строку, чтобы открыть карточку заказа.</p>
+        <p class="page-sub">Жёлтым отмечено, что сделать. Нажмите на строку, чтобы открыть заказ.</p>
       </div>
     </div>
 
@@ -36,13 +43,13 @@
         <option value="cancelled">Отменён</option>
       </select>
       <label class="sr-only" for="filter-q">Поиск</label>
-      <input id="filter-q" type="search" class="input input--sm input--search" placeholder="Имя клиента или телефон" />
+      <input id="filter-q" type="search" class="input input--sm input--search" placeholder="№ заказа, имя или телефон" />
       <div class="toolbar-spacer"></div>
       <button id="btn-refresh" class="btn btn--sm">Обновить</button>
     </div>
 
     <div class="table-wrap">
-      <table class="table">
+      <table class="table table--cards">
         <thead>
           <tr>
             <th>№</th>
@@ -68,10 +75,10 @@
     </div>
   </main>
 
-  <script src="assets/app.js?v=34"></script>
+  <script src="assets/app.js?v=36"></script>
   <script src="assets/ui.js?v=32"></script>
-  <script src="assets/layout.js?v=34"></script>
+  <script src="assets/layout.js?v=36"></script>
   <script>LOOM_LAYOUT.init('orders')</script>
-  <script src="assets/orders.js?v=31"></script>
+  <script src="assets/orders.js?v=33"></script>
 </body>
 </html>

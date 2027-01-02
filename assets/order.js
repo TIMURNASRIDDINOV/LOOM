@@ -113,15 +113,34 @@
         .then((b) => { if (b) set(thumbCache[key] = URL.createObjectURL(b)) })
         .catch(() => {})
     })
+    // a garment without a print: its photo in the chosen colour
+    main.querySelectorAll('img[data-line]').forEach((img) => {
+      const C = window.LOOM_CART
+      if (C && C.plainInto) C.plainInto(img, S.data.items[img.getAttribute('data-line')])
+    })
   }
-  const thumb = (key) => '<span class="atl-thumb atl-cv">' +
-    (key ? '<img data-key="' + esc(key) + '" alt="" hidden>' : ic('bag')) + '</span>'
+  const thumb = (key, i) => '<span class="atl-thumb atl-cv">' +
+    (key ? '<img data-key="' + esc(key) + '" alt="" hidden>' : ic('bag') + (i == null ? '' : '<img data-line="' + i + '" alt="" hidden>')) + '</span>'
 
   const meta = (it) => {
     const C = window.LOOM_CART
     const bits = C && C.summarize ? C.summarize(it.design_json) : []
     return bits.concat(fill(T('atl.pcs'), { n: it.quantity || 1 })).join(' · ')
   }
+
+  /** An order line stores the Russian name only; the product list has all three. */
+  function itemName(it) {
+    const p = S.names[it.product_id]
+    return (p && lang() !== 'ru' && I() && I().productName ? I().productName(p) : it.product_name) || '—'
+  }
+  async function loadNames() {
+    const C = window.LOOM_CART
+    if (lang() === 'ru' || !C || !C.products) return
+    ;(await C.products()).forEach((p) => { S.names[p.id] = p })
+  }
+  const itemRow = (it, i) => '<div class="atl-row">' + thumb(it.front_mockup_key || it.back_mockup_key, i) +
+    '<span class="atl-row-tx"><b>' + esc(itemName(it)) + '</b><i>' + esc(meta(it)) + '</i></span>' +
+    '<span class="atl-row-v atl-num">' + esc(som((it.unit_price || 0) * (it.quantity || 1))) + '</span></div>'
 
   /* ── order state ─────────────────────────────────────────────── */
   const isP2p = (o) => o.payment_method === 'p2p'
@@ -162,7 +181,9 @@
     view: null,        // 'pay' | 'expired' | 'placed' | 'detail'
     shown: null,       // the view on screen (scroll to top when it changes)
     revive: false,     // pay screen opened from "expired"
-    file: null,        // {url, name, size} local preview of the receipt
+    file: null,        // {url, name, size, raw} local preview of the receipt
+    guest: false,      // no Telegram connected: never promise a message there
+    names: {},         // product id → product, for names in uz / en
     upload: 'none',    // none | busy | done | error
     uploadErr: '',
     paying: false,
@@ -177,14 +198,7 @@
     document.title = text + ' — LOOM'
   }
   function toast(text, err) {
-    const old = document.querySelector('.atl-toast')
-    if (old) old.remove()
-    const el = document.createElement('div')
-    el.className = 'atl-toast' + (err ? ' atl-toast-err' : '')
-    el.setAttribute('role', err ? 'alert' : 'status')
-    el.innerHTML = ic(err ? 'alert' : 'check', 's') + '<span>' + esc(text) + '</span>'
-    document.body.appendChild(el)
-    setTimeout(() => el.remove(), 2600)
+    if (window.LOOM_TOAST) window.LOOM_TOAST(text, err ? 'error' : 'success', err ? 6000 : 2600)
   }
   function stateBlock(o) {
     return '<div class="atl-empty atl-center">' +
@@ -270,7 +284,7 @@
   /* ════ One order ══════════════════════════════════════════════ */
   async function loadOrder(keepView) {
     let data
-    try { data = await call('GET', '/api/me/orders/' + orderId) } catch (e) {
+    try { [data] = await Promise.all([call('GET', '/api/me/orders/' + orderId), loadNames()]) } catch (e) {
       if (e && e.status === 404) return notFound()
       return fail(e)
     }
@@ -288,6 +302,8 @@
     }
     // A stored receipt counts as uploaded (the server never sends it back).
     if (o.receipt && S.upload === 'none') S.upload = 'done'
+    // Staff rejected it meanwhile: the old screenshot is gone, a new one is needed.
+    else if (!o.receipt && S.upload === 'done') { S.upload = 'none'; S.file = null }
     render()
   }
   function notFound() {
@@ -339,7 +355,7 @@
     const line = esc(T('atl.pay.timer')).replace(esc('{time}'), '<b class="atl-num">' + time + '</b>')
     const low = left <= LOW_MS
     const html = low
-      ? '<div class="atl-banner" role="status">' + ic('clock', 's') + '<span class="atl-banner-tx"><span>' + line + '</span><span>' + esc(T('atl.pay.reminder')) + '</span></span></div>'
+      ? '<div class="atl-banner" role="status">' + ic('clock', 's') + '<span class="atl-banner-tx"><span>' + line + '</span><span>' + esc(T('atl.pay.reminder') + (S.guest ? '' : ' ' + T('atl.pay.reminderTg'))) + '</span></span></div>'
       : '<p class="atl-banner atl-banner-info">' + ic('clock', 's') + '<span class="atl-banner-tx"><span>' + line + '</span></span></p>'
     // Desktop only: how much of the 30-minute window is left, as a bar.
     const pct = Math.max(0, Math.min(1, left / (30 * 60000))).toFixed(4)
@@ -361,6 +377,9 @@
 
   function renderPay(o) {
     const card = S.data.card
+    // Part of the money is with us already and the API does not say how much:
+    // nothing here may invite the customer to send the full amount again.
+    const mismatch = o.payment_status === 'failed' && o.pay_reject_reason === 'amount_mismatch'
     const total = o.total_price
     const delivery = o.delivery_fee || 0
     setTitle(fill(T('atl.pay.title'), { order: num(o.id) }))
@@ -379,51 +398,53 @@
     }
 
     const left = '<div class="atl-ord-col">' + rejectBanner(o) + timerHtml(o) +
-      '<section class="atl-card"><span class="atl-sm">' + esc(T('atl.pay.amount')) + '</span>' +
+      '<section class="atl-card"><span class="atl-sm">' + esc(T(mismatch ? 'atl.pay.orderTotal' : 'atl.pay.amount')) + '</span>' +
         '<div class="atl-ord-copy"><b class="atl-ord-amt">' + esc(som(total)) + '</b>' +
-        '<button type="button" class="atl-btn" data-copy="' + total + '">' + ic('copy', 's') + '<span>' + esc(T('atl.copy')) + '</span></button></div>' +
-        (delivery ? '<span class="atl-sm">' + esc(fill(T('atl.pay.amountNote'), { items: som(total - delivery), delivery: som(delivery) })) + '</span>' : '') +
-      '</section>' + cardBox +
-      '<ol class="atl-ol">' +
+        (mismatch ? '' : '<button type="button" class="atl-btn" data-copy="' + total + '">' + ic('copy', 's') + '<span>' + esc(T('atl.copy')) + '</span></button>') + '</div>' +
+        (delivery ? '<span class="atl-sm">' + esc(fill(T(mismatch ? 'atl.pay.amountParts' : 'atl.pay.amountNote'), { items: som(total - delivery), delivery: som(delivery) })) + '</span>' : '') +
+      '</section>' + cardBox + '</div>'
+    const how = '<ol class="atl-ol atl-ord-how">' +
         '<li><b>1</b><span><b>' + esc(T('atl.pay.s1')) + '</b><i>' + esc(T('atl.pay.s1Sub')) + '</i></span></li>' +
-        '<li><b>2</b><span><b>' + esc(T('atl.pay.s2')) + '</b><i>' + esc(fill(T('atl.pay.s2Sub'), { amount: som(total) })) + '</i></span></li>' +
+        '<li><b>2</b><span><b>' + esc(T('atl.pay.s2')) + '</b><i>' + esc(mismatch ? T('atl.pay.s2Diff') : fill(T('atl.pay.s2Sub'), { amount: som(total) })) + '</i></span></li>' +
         '<li><b>3</b><span><b>' + esc(T('atl.pay.s3')) + '</b><i>' + esc(T('atl.pay.s3Sub')) + '</i></span></li>' +
-      '</ol></div>'
+      '</ol>'
 
     const has = S.upload === 'done'
     let rc
-    if (S.upload === 'none' || S.upload === 'error') {
-      rc = '<label class="atl-ord-drop" for="rcpt">' + ic('upload') + '<b>' + esc(T('atl.pay.upload')) + '</b>' +
-        '<span class="atl-sm">' + esc(T('atl.pay.uploadHint')) + '</span></label>'
+    if (S.upload === 'none') {
+      rc = '<button type="button" class="atl-ord-drop" data-act="pick">' + ic('upload') + '<b>' + esc(T('atl.pay.upload')) + '</b>' +
+        '<span class="atl-sm">' + esc(T('atl.pay.uploadHint')) + '</span></button>'
     } else {
       const f = S.file
       const pic = f ? '<img class="atl-ord-prev" src="' + esc(f.url) + '" alt="">' : '<span class="atl-thumb atl-cv">' + ic('receipt') + '</span>'
-      const sub = S.upload === 'busy' ? T('atl.sending') : f ? fill(T('atl.pay.uploaded'), { size: kb(f.size) }) : ''
+      const sub = S.upload === 'busy' ? T('atl.sending') : S.upload === 'error' ? kb(f.size) : f ? fill(T('atl.pay.uploaded'), { size: kb(f.size) }) : ''
       rc = '<div class="atl-row atl-panel">' + pic + '<span class="atl-row-tx"><b>' + esc(f ? f.name : T('atl.pay.receiptOk')) + '</b>' +
         (sub ? '<i>' + (S.upload === 'busy' ? '<span class="atl-spin" aria-hidden="true"></span> ' : '') + esc(sub) + '</i>' : '') + '</span>' +
         (S.upload === 'done' ? '<button type="button" class="atl-ib" data-act="remove" aria-label="' + esc(T('atl.pay.removeReceipt')) + '">' + ic('trash', 's') + '</button>' : '') + '</div>'
     }
+    if (S.upload === 'error') {
+      rc += '<div class="atl-btns"><button type="button" class="atl-btn atl-btn-g" data-act="resend">' + esc(T('atl.co.retry', 'Qayta urinish')) + '</button>' +
+        '<button type="button" class="atl-btn" data-act="pick">' + esc(T('atl.pay.otherFile', 'Boshqa fayl')) + '</button></div>'
+    }
     const err = S.uploadErr ? '<p class="atl-ferr" role="alert">' + ic('alert', 's') + '<span>' + esc(S.uploadErr) + '</span></p>' : ''
-    const off = !has || S.paying || !card
-    const btn = '<button type="button" class="atl-btn atl-btn-p atl-btn-w" data-act="paid" data-tma-main' +
+    // Until the receipt is there the main button picks it, instead of staying grey.
+    const pickNow = S.upload === 'none' && !!card
+    const off = !pickNow && (!has || S.paying || !card)
+    const btn = '<button type="button" class="atl-btn atl-btn-p atl-btn-w" data-act="' + (pickNow ? 'pick' : 'paid') + '" data-tma-main' +
       (off ? ' aria-disabled="true"' : '') + (S.paying ? ' aria-busy="true"' : '') + '>' +
-      (S.paying ? '<span class="atl-spin" aria-hidden="true"></span>' : '') + '<span>' + esc(T('atl.pay.paid')) + '</span></button>'
+      (S.paying ? '<span class="atl-spin" aria-hidden="true"></span>' : '') + '<span>' + esc(pickNow ? T('atl.pay.uploadShort', 'Chekni yuklash') : T('atl.pay.paid')) + '</span></button>'
     const right = '<section class="atl-card atl-stick"><h2 class="atl-t3">' + esc(T('atl.pay.receipt')) + '</h2>' +
       '<input class="atl-ord-file" id="rcpt" type="file" accept="image/png,image/jpeg,image/webp" tabindex="-1" aria-hidden="true">' +
       rc + err +
-      '<div class="atl-ord-bar"><span class="atl-ord-bar-pr atl-only-m"><b>' + esc(som(total)) + '</b>' +
+      '<div class="atl-ord-bar"><span class="atl-ord-bar-pr atl-only-m">' + (mismatch ? '' : '<b>' + esc(som(total)) + '</b>') +
         '<span class="atl-sm' + (has ? '' : ' atl-warn') + '">' + esc(has ? T('atl.pay.receiptOk') : T('atl.pay.receiptNeeded')) + '</span></span>' + btn + '</div>' +
       (has ? '' : '<p class="atl-hint">' + esc(T('atl.pay.needReceipt')) + '</p>') +
       '<p class="atl-sm"><a class="atl-lnk" href="' + BOT + '" target="_blank" rel="noopener">' + esc(T('atl.questions')) + '</a></p></section>'
 
     main.innerHTML = '<h1 class="atl-t1 atl-only-d">' + esc(fill(T('atl.pay.title'), { order: num(o.id) })) + '</h1>' +
-      '<div class="atl-two atl-ord-pay">' + left + right + paySide(o) + '</div>'
-    // The upload zone is a <label>: keyboard users reach it through this.
+      '<div class="atl-two atl-ord-pay">' + left + right + how + paySide(o) + '</div>'
     const drop = main.querySelector('.atl-ord-drop')
     if (drop) {
-      drop.tabIndex = 0
-      drop.setAttribute('role', 'button')
-      drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick() } })
       // A file dragged from the desktop goes through the same checks as a picked one.
       const over = (on) => (e) => { e.preventDefault(); drop.classList.toggle('is-over', on) }
       drop.addEventListener('dragenter', over(true))
@@ -434,15 +455,13 @@
     if (timerHtml(o)) { paintTimer(); S.timer = setInterval(paintTimer, 1000) }
   }
 
-  /* Desktop only: what is being paid for, and what happens after To'ladim. */
+  /* What is being paid for, and what happens after To'ladim. */
   function paySide(o) {
     const items = S.data.items || []
     const delivery = o.delivery_fee || 0
     const itemsSum = items.reduce((s, it) => s + (it.unit_price || 0) * (it.quantity || 1), 0)
-    const list = items.map((it) => '<div class="atl-row">' + thumb(it.front_mockup_key) +
-      '<span class="atl-row-tx"><b>' + esc(it.product_name || '—') + '</b><i>' + esc(meta(it)) + '</i></span>' +
-      '<span class="atl-row-v atl-num">' + esc(som((it.unit_price || 0) * (it.quantity || 1))) + '</span></div>').join('')
-    return '<aside class="atl-ord-side atl-only-d">' +
+    const list = items.map(itemRow).join('')
+    return '<aside class="atl-ord-side">' +
       '<section class="atl-card"><h2 class="atl-t3">' + esc(T('atl.co.summary', 'Sizning buyurtmangiz')) + '</h2>' +
         (list ? '<div class="atl-lst">' + list + '</div>' : '') +
         '<div class="atl-price-lines">' +
@@ -450,23 +469,45 @@
             '<div><span>' + esc(T('atl.sum.delivery')) + '</span><span>' + esc(som(delivery)) + '</span></div>' : '') +
           '<div class="atl-price-tot"><span>' + esc(T('atl.sum.total')) + '</span><span>' + esc(som(o.total_price)) + '</span></div></div></section>' +
       '<section class="atl-card"><h2 class="atl-t3">' + esc(T('atl.pay.nextT', 'Keyin nima bo‘ladi')) + '</h2>' +
-        '<p class="atl-sm">' + esc(fill(T('atl.pay.nextL'), { hours: T('atl.hours', '9:00–21:00') })) + '</p></section>' +
+        '<p class="atl-sm">' + esc(fill(T(S.guest ? 'atl.pay.nextLGuest' : 'atl.pay.nextL'), { hours: T('atl.hours', '9:00–21:00') })) + '</p></section>' +
       '</aside>'
   }
 
   function pick() {
     const inp = document.getElementById('rcpt')
-    if (inp) inp.click()
+    if (!inp) return
+    // Telegram's MainButton is not a tap on the page, so the browser may keep
+    // the file picker shut: bring the upload button into view as well.
+    const drop = main.querySelector('.atl-ord-drop')
+    if (drop && navigator.userActivation && !navigator.userActivation.isActive) { drop.scrollIntoView({ block: 'center' }); drop.focus({ preventScroll: true }) }
+    inp.value = ''   // the same file again still counts as a choice
+    inp.click()
+  }
+  /** Every render replaces the page: put keyboard focus on the next step. */
+  function focusOn(sel) {
+    const el = main.querySelector(sel)
+    if (el) el.focus({ preventScroll: true })
+  }
+  function fileError(text) {
+    S.uploadErr = text
+    if (S.upload === 'error') { S.upload = 'none'; S.file = null }
+    render()
+    focusOn('.atl-ord-drop')
   }
 
   async function onFile(file) {
     S.uploadErr = ''
     if (!file) return
-    if (TYPES.indexOf(file.type) === -1) { S.uploadErr = T('atl.pay.errType'); return render() }
-    if (file.size > MAX_BYTES) { S.uploadErr = T('atl.pay.errSize'); return render() }
+    if (TYPES.indexOf(file.type) === -1) return fileError(T('atl.pay.errType'))
+    if (file.size > MAX_BYTES) return fileError(T('atl.pay.errSize'))
     if (S.file) URL.revokeObjectURL(S.file.url)
-    S.file = { url: URL.createObjectURL(file), name: file.name || 'receipt', size: file.size }
+    S.file = { url: URL.createObjectURL(file), name: file.name || 'receipt', size: file.size, raw: file }
+    return send()
+  }
+  async function send() {
+    const file = S.file.raw
     S.upload = 'busy'
+    S.uploadErr = ''
     render()
     const form = new FormData()
     form.append('file', file, file.name || 'receipt')
@@ -474,14 +515,15 @@
       await call('POST', '/api/me/orders/' + orderId + '/receipt', form)
       S.upload = 'done'
       render()
+      focusOn('[data-act="paid"]')
     } catch (e) {
+      if (e.code === 'receipt_invalid' || e.code === 'receipt_too_large') { S.upload = 'error'; return fileError(T(e.code === 'receipt_invalid' ? 'atl.pay.errType' : 'atl.pay.errSize')) }
       S.upload = 'error'
-      S.uploadErr = e.code === 'receipt_invalid' ? T('atl.pay.errType')
-        : e.code === 'receipt_too_large' ? T('atl.pay.errSize')
-        : e.code === 'rate_limited' ? T('atl.pay.errRate', 'Juda ko‘p urinish. Bir necha daqiqadan keyin qayta urinib ko‘ring.')
+      S.uploadErr = e.code === 'rate_limited' ? T('atl.pay.errRate', 'Juda ko‘p urinish. Bir necha daqiqadan keyin qayta urinib ko‘ring.')
         : T('atl.pay.errUpload')
       if (e.code === 'order_not_payable') { S.view = null; return loadOrder() }
       render()
+      focusOn('[data-act="resend"]')
     }
   }
 
@@ -524,7 +566,7 @@
       title: T('atl.pay.expiredT'),
       lead: fill(T('atl.pay.expiredL'), { order: num(o.id) }),
       btns: '<button type="button" class="atl-btn atl-btn-g" data-act="revive" data-tma-main>' + esc(T('atl.pay.sendReceipt')) + '</button>' +
-        '<a class="atl-btn" href="catalog.html">' + esc(T('atl.pay.reorder')) + '</a>'
+        '<button type="button" class="atl-btn" data-act="reorder" data-id="' + o.id + '">' + esc(T('atl.pay.reorder')) + '</button>'
     }) + '</div>'
   }
 
@@ -586,7 +628,7 @@
   function renderPlaced(o) {
     setTitle(T('atl.placed.title'))
     const cod = !isP2p(o) // pay on arrival: no payment check, the courier takes the money
-    const lead = esc(T(cod ? 'atl.placed.codLeadHtml' : 'atl.placed.leadHtml')).replace(/&lt;b&gt;/g, '<b class="atl-num">').replace(/&lt;\/b&gt;/g, '</b>')
+    const lead = esc(T(cod ? 'atl.placed.codLeadHtml' : S.guest ? 'atl.placed.leadGuestHtml' : 'atl.placed.leadHtml')).replace(/&lt;b&gt;/g, '<b class="atl-num">').replace(/&lt;\/b&gt;/g, '</b>')
     main.innerHTML = '<div class="atl-wrap-narrow atl-ord-col">' +
       '<span class="atl-ord-ring atl-cv">' + ic(cod ? 'check' : 'clock') + '</span>' +
       '<h1 class="atl-t1">' + esc(T(cod ? 'atl.placed.codH1' : 'atl.placed.h1')) + '</h1>' +
@@ -623,9 +665,7 @@
 
     const itemsSum = items.reduce((s, it) => s + (it.unit_price || 0) * (it.quantity || 1), 0)
     const delivery = o.delivery_fee || 0
-    const list = items.map((it) => '<div class="atl-row">' + thumb(it.front_mockup_key) +
-      '<span class="atl-row-tx"><b>' + esc(it.product_name || '—') + '</b><i>' + esc(meta(it)) + '</i></span>' +
-      '<span class="atl-row-v atl-num">' + esc(som((it.unit_price || 0) * (it.quantity || 1))) + '</span></div>').join('')
+    const list = items.map(itemRow).join('')
     const sum = '<div class="atl-price-lines">' +
       (delivery ? '<div><span>' + esc(T('atl.sum.items')) + '</span><span>' + esc(som(itemsSum || o.total_price - delivery)) + '</span></div>' +
         '<div><span>' + esc(T('atl.sum.delivery')) + '</span><span>' + esc(som(delivery)) + '</span></div>' : '') +
@@ -653,7 +693,9 @@
     const act = el.getAttribute('data-act')
     if (act === 'reload') location.reload()
     else if (act === 'paid') onPaid()
-    else if (act === 'remove') { if (S.file) URL.revokeObjectURL(S.file.url); S.file = null; S.upload = 'none'; S.uploadErr = ''; render() }
+    else if (act === 'remove') { if (S.file) URL.revokeObjectURL(S.file.url); S.file = null; S.upload = 'none'; S.uploadErr = ''; render(); focusOn('.atl-ord-drop') }
+    else if (act === 'pick') pick()
+    else if (act === 'resend') send()
     else if (act === 'revive') { S.revive = true; S.view = 'pay'; render() }
     else if (act === 'track') { S.view = 'detail'; render() }
     else if (act === 'reorder') reorder(el, el.getAttribute('data-id'))
@@ -662,7 +704,7 @@
     if (e.target && e.target.id === 'rcpt') onFile(e.target.files && e.target.files[0])
   })
   window.addEventListener('loom:langchange', () => {
-    if (orderId && S.data) render()
+    if (orderId && S.data) loadNames().then(render)
     else if (!orderId && S.list) renderList()
   })
   // Back from the banking app: the timer may have run out meanwhile.
@@ -696,7 +738,8 @@
     const A = window.LOOM_AUTH
     const user = A ? await A.getCurrentUser().catch(() => null) : null
     if (!user) return toLogin()
-    if (user.is_guest) guestBanner()
+    S.guest = !!user.is_guest
+    if (S.guest) guestBanner()
     if (orderId) loadOrder()
     else loadList()
   }

@@ -123,15 +123,21 @@
         '<span class="atl-hint" data-i18n="co.mapOffline">' + esc(t('co.mapOffline', 'Xarita mavjud emas. Manzilni qo‘lda kiriting — kuryer aniqlashtirish uchun bog‘lanadi.')) + '</span>' +
       '</div>';
   }
+  function addrErr(msg) {
+    var box = $('co-address').querySelector('input');
+    fieldErr('co-addr-err', msg, box && !box.closest('[hidden]') ? box : null);
+  }
   var mapMounting = null;
   function mountMap() {
     if (picker || manualAddress) return Promise.resolve();
     if (mapMounting) return mapMounting;
     var host = $('co-address');
-    var initial = preset && preset.lat && preset.lng ? { lat: preset.lat, lng: preset.lng } : null;
     if (!window.LOOM_ADDRESS) { mountManualAddress(host); return Promise.resolve(); }
     mapMounting = window.LOOM_ADDRESS.load().then(function () {
-      picker = window.LOOM_ADDRESS.mount(host, { initial: initial });
+      picker = window.LOOM_ADDRESS.mount(host, {
+        describedBy: 'co-addr-err',
+        onChange: function (a) { if (a && a.address) addrErr(null); },
+      });
       if (!picker) mountManualAddress(host);
     }).catch(function () { mountManualAddress(host); });
     return mapMounting;
@@ -157,7 +163,7 @@
     useSaved = v === 'saved';
     renderAddrChoice();
     $('co-address').hidden = useSaved;
-    fieldErr('co-addr-err', null);
+    addrErr(null);
     if (!useSaved) mountMap().then(function () { if (picker && picker.invalidate) picker.invalidate(); });
   }
   function readAddress() {
@@ -244,7 +250,9 @@
     var cod = m === 'cod';
     $('co-pay-hint').textContent = cod
       ? t('atl.co.payHintCod', 'Chop etishdan oldin qo‘ng‘iroq qilib, buyurtmani tasdiqlaymiz. To‘lov — kuryerga, qabul qilganda.')
-      : t('atl.co.payHint', 'Karta raqami va aniq summa keyingi sahifada chiqadi.');
+      : t('atl.co.payHint', 'Karta raqami va aniq summa keyingi sahifada chiqadi. O‘tkazma va chekni yuklash uchun 30 daqiqa bor.');
+    $('co-pay-hint').hidden = $('co-next').hidden = !m;
+    $('co-next').textContent = $('co-pay-hint').textContent;
     if (!placing) paintLabels();
   }
   /* Who receives it (canvas W108 / L503 / L505). "Me" is the contact
@@ -288,11 +296,14 @@
     return typeof s.payable === 'number' ? s.payable : (s.total || 0) + delivery;
   }
   function paintLabels() {
-    var text = t('atl.co.place', 'Buyurtma berish') + (window.LOOM_CART.state.items.length ? ' · ' + som(payable()) : '');
+    var s = window.LOOM_CART.state, text = t('atl.co.place', 'Buyurtma berish');
     Array.prototype.forEach.call(document.querySelectorAll('[data-co-label]'), function (label) {
       label.removeAttribute('data-i18n');
-      label.textContent = text;
+      // the phone bar shows the total next to the button
+      label.textContent = text + (s.items.length && !label.closest('#co-bar') ? ' · ' + som(payable()) : '');
     });
+    $('co-bar-total').textContent = som(payable());
+    $('co-bar-sub').textContent = t('atl.co.withDeliv', 'yetkazish {amount} bilan').replace('{amount}', som(s.delivery || 0));
   }
 
   /* ── summary + totals (all amounts from the server cart) ──────── */
@@ -319,23 +330,21 @@
   }
 
   /* ── messages ───────────────────────────────────────────────── */
-  function banner(msg) {
+  /* act: optional { label, run } or { label, href } button under the text */
+  function banner(msg, act) {
     var b = $('co-banner');
     if (!msg) { b.hidden = true; b.innerHTML = ''; return; }
-    b.innerHTML = ic('alert') + '<span class="atl-banner-tx">' + esc(msg) + '</span>';
+    b.innerHTML = ic('alert') + '<span class="atl-banner-tx"><span>' + esc(msg) + '</span>' +
+      (act ? (act.href ? '<a class="atl-btn" href="' + esc(act.href) + '">' : '<button type="button" class="atl-btn">') + esc(act.label) + (act.href ? '</a>' : '</button>') : '') + '</span>';
+    if (act && act.run) b.querySelector('button').addEventListener('click', act.run);
     b.hidden = false;
     try { b.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { b.scrollIntoView(); }
   }
-  function toastErr(msg) {
-    var old = document.getElementById('co-toast');
-    if (old) old.remove();
-    var el = document.createElement('div');
-    el.id = 'co-toast';
-    el.className = 'atl-toast atl-toast-err';
-    el.setAttribute('role', 'alert');
-    el.innerHTML = ic('alert') + '<span>' + esc(msg) + '</span>';
-    document.body.appendChild(el);
-    setTimeout(function () { el.remove(); }, 4000);
+  /* An item the shop no longer sells: say which one, and where to remove it. */
+  function unsoldBanner(msg, id) {
+    var C = window.LOOM_CART;
+    var it = C.state.items.filter(function (i) { return id == null ? i.unavailable : String(i.id) === String(id); })[0];
+    banner((it ? '«' + C.productName(it) + '»: ' : '') + msg, { label: t('atl.cart.open', 'Savatni ochish'), href: 'cart.html' });
   }
   function fieldErr(id, msg, inputBox) {
     var el = $(id);
@@ -350,7 +359,20 @@
   function paintGate() {
     var open = anyOn();
     Array.prototype.forEach.call(places(), function (b) { b.disabled = !open || placing; });
-    if (!open) banner(methodsFailed ? t('atl.co.noServer', 'Server bilan aloqa yo‘q. Qayta urinib ko‘ring.') : t('atl.co.p2pOff', 'To‘lov vaqtincha ishlamayapti. Bir necha daqiqadan keyin sahifani yangilang.'));
+    if (!open) banner(methodsFailed ? t('atl.co.noServer', 'Server bilan aloqa yo‘q. Qayta urinib ko‘ring.') : t('atl.co.p2pOff', 'To‘lov vaqtincha ishlamayapti. Bir necha daqiqadan keyin sahifani yangilang.'),
+      { label: t('atl.co.retry', 'Qayta urinish'), run: retryMethods });
+  }
+  function retryMethods() {
+    this.disabled = true;
+    this.setAttribute('aria-busy', 'true');
+    fetchMethods().then(function () {
+      renderPay();
+      if (anyOn()) banner(null);
+      paintGate();
+      // the pressed button went with the banner
+      var f = anyOn() ? $('co-pay').querySelector('[tabindex="0"]') : $('co-banner').querySelector('button');
+      if (f) f.focus();
+    });
   }
 
   function validate() {
@@ -367,19 +389,23 @@
     recPhoneErr(!rec || phoneValid('co-rec-phone') ? null : t('co.needPhone', 'To‘g‘ri raqam kiriting'));
     if (rec && (recName.length < 2 || !phoneValid('co-rec-phone'))) ok = false;
     var addr = readAddress();
-    if (addr) fieldErr('co-addr-err', null);
+    if (addr) addrErr(null);
     else {
-      fieldErr('co-addr-err', addressPending()
+      addrErr(addressPending()
         ? t('co.addrPending', 'Manzil aniqlanmoqda — bir soniya kuting')
-        : manualAddress ? t('atl.co.needAddr', 'Yetkazib berish manzilini kiriting') : t('co.needAddr', 'Xaritada manzilni belgilang'));
-      var mi = $('co-address-manual');
-      if (mi) mi.setAttribute('aria-invalid', 'true');
+        : manualAddress ? t('atl.co.needAddr', 'Yetkazib berish manzilini kiriting') : t('co.needAddr', 'Manzilni yozing yoki xaritada belgilang'));
       ok = false;
     }
     if (!ok) {
       if (!addr) banner(t('atl.co.notSent', 'Buyurtma yuborilmadi. Yetkazib berish manzilini kiriting.'));
-      var first = document.querySelector('#co-form [aria-invalid="true"]');
-      if (first) { var f = first.matches('input,textarea') ? first : first.querySelector('input'); if (f) f.focus({ preventScroll: true }); }
+      // The first problem in page order comes into view. A missing address has
+      // the banner right above it, which has scrolled there already.
+      var first = addr ? document.querySelector('#co-form [aria-invalid="true"]') : $('co-address').querySelector('input');
+      if (first) {
+        if (addr) first.scrollIntoView({ block: 'center' });
+        var f = first.matches('input,textarea') ? first : first.querySelector('input');
+        if (f) f.focus({ preventScroll: true });
+      }
     }
     return ok;
   }
@@ -475,7 +501,7 @@
       window.LOOM_CART.load();   // the server emptied the cart: refresh the badge
       location.href = 'order.html?id=' + encodeURIComponent(data.id) + (data.paymentMethod === 'cod' ? '&placed=1' : '');
     } catch (e) {
-      toastErr(t('atl.co.noServer', 'Server bilan aloqa yo‘q. Qayta urinib ko‘ring.'));
+      window.LOOM_CART.toast(t('atl.co.noServer', 'Server bilan aloqa yo‘q. Qayta urinib ko‘ring.'), 'error');
     } finally {
       if (!leaving) setSending(false);
     }
@@ -505,12 +531,12 @@
       banner(data.artworkTitle
         ? t('artwork_price_changed_title', 'Dizayn narxi o‘zgardi: «{title}». Bu buyumni savatdan olib tashlab, qayta qo‘shing.')
           .replace('{title}', function () { return data.artworkTitle; })
-        : t('artwork_price_changed', data.error || ''));
+        : t('artwork_price_changed', data.error || ''), { label: t('atl.cart.open', 'Savatni ochish'), href: 'cart.html' });
     } else if (status === 401) {
       banner(t('co.sessionLost', 'Sessiya tugadi. Buyurtma berish uchun qayta kiring.'));
       setTimeout(function () { location.href = LOGIN; }, 2500);
     } else if (UNSOLD[code]) {
-      banner(t(UNSOLD[code][0], UNSOLD[code][1]));
+      unsoldBanner(t(UNSOLD[code][0], UNSOLD[code][1]), data.itemId);
     } else {
       banner(data && data.error || t('co.errGeneric', 'Buyurtma yuborilmadi. Qayta urinib ko‘ring.'));
     }
@@ -555,6 +581,9 @@
     renderPay();
     renderSummary();
     paintGate();
+    if (anyOn() && window.LOOM_CART.state.items.some(function (i) { return i.unavailable; })) {
+      unsoldBanner(t(UNSOLD.product_unavailable[0], UNSOLD.product_unavailable[1]));
+    }
     wireRadios($('co-pay'), 'pay', choosePay);
     wireRadios($('co-rcp'), 'rcp', chooseRcp);
     // Gift switch: shows the note field.

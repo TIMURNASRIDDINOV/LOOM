@@ -30,7 +30,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/atelye.css?v=14" />
+  <link rel="stylesheet" href="assets/atelye.css?v=16" />
   <style>
     /* Catalog only (canvas L201–L205 phone, W102a/W102 desktop). Shared
        components and the big product card (.atl-pgrid-r) are in assets/atelye.css. */
@@ -42,15 +42,19 @@
     /* Garment tiles: pastel cards, title on top, garment bottom right.
        The pastel stays in dark mode too (the photos are cut on white). */
     .ct-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: 150px; gap: 8px; }
-    .ct-tiles-o { grid-auto-rows: 118px; }
+    .ct-tiles-g { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .ct-tiles-g .ct-w { grid-column: span 4; }
+    .ct-tiles-o, .ct-tiles-s { grid-auto-rows: 118px; }
+    .ct-tiles-s { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ct-tiles-s .ct-tile { grid-column: auto; }
     .ct-tile { position: relative; grid-column: span 2; min-width: 0; border-radius: 20px; background: var(--tb, #f4f5f7); color: #14171a; padding: 10px; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; text-decoration: none; }
     .ct-w { grid-column: span 4; }
     .ct-tile-img { position: absolute; left: 6px; bottom: 4px; width: calc(100% - 12px); height: calc(100% - 66px); object-fit: contain; object-position: right bottom; mix-blend-mode: multiply; }
-    .ct-tiles-o .ct-tile-img { height: calc(100% - 44px); }
+    .ct-tiles-o .ct-tile-img, .ct-tiles-s .ct-tile-img { height: calc(100% - 44px); }
     .ct-w .ct-tile-img, .ct-tiles-o .ct-w .ct-tile-img { left: 52%; width: 46%; height: calc(100% - 12px); }
     .ct-tile-t { position: relative; font: 700 14px/1.15 var(--f); text-wrap: balance; }
     .ct-w .ct-tile-t { max-width: 50%; }
-    .ct-tile-pr { position: relative; margin-top: 2px; font: 700 11.5px/1.3 var(--f); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .ct-tile-pr { position: relative; margin-top: 2px; font: 700 11.5px/1.3 var(--f); font-variant-numeric: tabular-nums; }
     .ct-dots { position: relative; margin-top: 4px; display: flex; gap: 3px; }
     .ct-dots i { width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(17, 20, 24, .3); }
     .ct-thumbs { position: relative; margin-top: 8px; display: flex; }
@@ -59,7 +63,6 @@
     .ct-thumbs img { width: 100%; height: 100%; object-fit: contain; }
     .ct-soon { color: #4b5058; }
     .ct-soon .ct-tile-img { opacity: .5; }
-    .ct-badge { position: relative; margin-top: 6px; height: 22px; padding: 0 9px; border-radius: 11px; background: #fff; color: #4b5058; font: 700 11.5px var(--f); display: inline-flex; align-items: center; }
     a.ct-tile { transition: transform 140ms cubic-bezier(.22, 1, .36, 1); }
     a.ct-tile:active { transform: scale(.97); }
 
@@ -68,7 +71,7 @@
     .ct-make-h { display: flex; align-items: flex-start; gap: 12px; }
     .ct-make-h h2 { flex: 1; min-width: 0; font: 800 17px/1.2 var(--f); }
     .ct-make-pr { display: none; }
-    .ct-make-btn { flex: none; height: 44px; padding: 0 18px 0 14px; border-radius: 22px; background: var(--cta); color: var(--on-cta); font: 800 15px var(--f); display: inline-flex; align-items: center; gap: 6px; text-decoration: none; box-shadow: 0 6px 14px rgba(217, 53, 41, .28); }
+    .ct-make-btn { flex: none; height: 44px; padding: 0 18px 0 14px; border-radius: 22px; background: var(--cta); color: var(--on-cta); font: 800 15px var(--f); display: inline-flex; align-items: center; gap: 6px; text-decoration: none; box-shadow: 0 6px 14px rgba(17, 20, 24, .22); }
     .ct-make-btn:hover { background: var(--cta-press); }
     .ct-make-btn svg { fill: currentColor; }
     .ct-steps { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -96,9 +99,21 @@
     .ct-crumbs a { color: inherit; }
     .ct-crumbs [aria-current] { color: var(--ink); font-weight: 600; }
 
+    .ct-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+    .ct-tabs a { height: 40px; padding: 0 14px; border-radius: 20px; background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--ln); display: inline-flex; align-items: center; font: 600 14.5px var(--f); text-decoration: none; }
+    .ct-tabs a:hover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 50%, transparent); }
+    .ct-tabs a[aria-current="true"] { background: var(--ink); color: var(--surface); box-shadow: none; }
+    /* ?type=: the default view never paints, so its lazy pictures never load */
+    html.ct-typed #ct-home { display: none; }
+    html.ct-typed body[data-title]:not(:has(> .atl-mbar))::before { height: calc(117px + var(--atl-st)); }
+
     @media (max-width: 899.98px) {
       .ct-h1 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-      .ct-row, .ct-band, .ct-trust { display: none; }
+      .ct-row, .ct-band { display: none; }
+      /* section tabs: one row that scrolls sideways */
+      .ct-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 1px 16px; }
+      .ct-tabs::-webkit-scrollbar { display: none; }
+      .ct-tabs a { flex: none; height: 44px; }
       .ct-grid4 { gap: 16px 8px; }
     }
     @media (min-width: 600px) and (max-width: 899.98px) {
@@ -113,7 +128,10 @@
       .ct-h2 { font-size: 28px; }
       .ct-sec { gap: 16px; }
       .ct-tiles { grid-auto-rows: 264px; gap: 12px; }
-      .ct-tiles-o { grid-auto-rows: 200px; }
+      .ct-tiles-g .ct-tile { grid-column: span 1; }
+      .ct-tiles-g .ct-w { grid-column: span 2; }
+      .ct-tiles-o, .ct-tiles-s { grid-auto-rows: 200px; }
+      .ct-tiles-s { grid-template-columns: repeat(4, minmax(0, 1fr)); }
       .ct-tile { padding: 22px 24px; gap: 4px; }
       .ct-tile-t { font-size: 22px; }
       .ct-w .ct-tile-t { max-width: 46%; }
@@ -122,9 +140,8 @@
       .ct-dots i { width: 14px; height: 14px; }
       .ct-thumbs { margin-top: 12px; }
       .ct-thumbs span { width: 60px; height: 60px; margin-left: -8px; border-radius: 10px; }
-      .ct-badge { height: 28px; padding: 0 12px; border-radius: 14px; font-size: 13px; }
       .ct-tile-img { left: 14px; bottom: 12px; width: calc(100% - 28px); height: calc(100% - 128px); }
-      .ct-tiles-o .ct-tile-img { height: calc(100% - 64px); }
+      .ct-tiles-o .ct-tile-img, .ct-tiles-s .ct-tile-img { height: calc(100% - 64px); }
       .ct-w .ct-tile-img, .ct-tiles-o .ct-w .ct-tile-img { left: 48%; width: calc(52% - 14px); height: calc(100% - 26px); }
       a.ct-tile:active { transform: none; }
       a.ct-tile .ct-tile-img { transition: transform 200ms cubic-bezier(.22, 1, .36, 1); }
@@ -148,10 +165,7 @@
       .ct-band-g { color: #fff; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .8); }
 
       /* garment list (W102): section tabs, wide blank card */
-      .ct-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: -8px; }
-      .ct-tabs a { height: 40px; padding: 0 14px; border-radius: 20px; background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--ln); display: inline-flex; align-items: center; font: 600 14.5px var(--f); text-decoration: none; }
-      .ct-tabs a:hover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 50%, transparent); }
-      .ct-tabs a[aria-current="true"] { background: var(--ink); color: var(--surface); box-shadow: none; }
+      .ct-tabs { margin-top: -8px; }
       .ct-soonl { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
       .atl-blank-wide { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 880px; }
       .atl-blank-wide .atl-blank-img { aspect-ratio: auto; min-height: 320px; }
@@ -182,6 +196,7 @@
       var m = /[?&]type=(tee|hoodie|sweat|polo|cap|pants|zip)(?:&|$)/.exec(location.search);
       if (!m) return;
       var b = document.body;
+      document.documentElement.classList.add('ct-typed');
       b.setAttribute('data-title', m[1]); b.setAttribute('data-title-key', 'atl.cat.t.' + m[1]); b.setAttribute('data-back', location.pathname);
     })();
   </script>
@@ -210,14 +225,10 @@
       <section class="ct-sec" aria-labelledby="ct-g-h">
         <h2 class="ct-h2" id="ct-g-h" data-i18n="atl.cat.garments">Одежда</h2>
         <!-- Static tiles = the live catalogue on 2026-12-17; tools/check-static-prices.mjs checks the data-from prices. -->
-        <div class="ct-tiles" id="ct-tiles">
-          <a class="ct-tile ct-w" href="catalog.html?type=tee" style="--tb:#eef3fb" data-type="tee"><img class="ct-tile-img" src="images/home/hero-tee-v1.webp" alt="" decoding="async"><b class="ct-tile-t" data-i18n="atl.cat.t.tee">Футболки</b><span class="ct-tile-pr" data-slug="tshirt-regular" data-from="220000">от 220&nbsp;000 сум</span><span class="ct-dots" aria-hidden="true"><i style="background:#FFFFFF"></i><i style="background:#000000"></i></span></a>
-          <a class="ct-tile" href="catalog.html?type=hoodie" style="--tb:#f3eee8" data-type="hoodie"><img class="ct-tile-img" src="images/garments/hoodie-front-v1.webp" alt="" decoding="async"><b class="ct-tile-t" data-i18n="atl.cat.t.hoodie">Худи</b><span class="ct-tile-pr" data-slug="hoodie-regular" data-from="250000">от 250&nbsp;000 сум</span><span class="ct-dots" aria-hidden="true"><i style="background:#FFFFFF"></i><i style="background:#000000"></i></span></a>
-          <a class="ct-tile" href="catalog.html?type=sweat" style="--tb:#eef6ef" data-type="sweat"><img class="ct-tile-img" src="images/garments/sweatshirt-front-v1.webp" alt="" decoding="async"><b class="ct-tile-t" data-i18n="atl.cat.t.sweat">Свитшоты</b><span class="ct-tile-pr" data-slug="sweatshirt" data-from="240000">от 240&nbsp;000 сум</span><span class="ct-dots" aria-hidden="true"><i style="background:#FFFFFF"></i><i style="background:#000000"></i></span></a>
-          <div class="ct-tile ct-soon" aria-disabled="true" style="--tb:#fbeeee" data-type="polo"><img class="ct-tile-img" src="images/catalog/polo.webp" alt="" loading="lazy" decoding="async"><b class="ct-tile-t" data-i18n="atl.cat.t.polo">Поло</b><span class="ct-badge" data-i18n="atl.cat.soon">Скоро</span></div>
-          <div class="ct-tile ct-soon" aria-disabled="true" style="--tb:#f2f0fa" data-type="cap"><img class="ct-tile-img" src="images/catalog/cap.webp" alt="" loading="lazy" decoding="async"><b class="ct-tile-t" data-i18n="atl.cat.t.cap">Кепки</b><span class="ct-badge" data-i18n="atl.cat.soon">Скоро</span></div>
-          <div class="ct-tile ct-soon" aria-disabled="true" style="--tb:#f4f5f7" data-type="pants"><img class="ct-tile-img" src="images/catalog/pants.webp" alt="" loading="lazy" decoding="async"><b class="ct-tile-t" data-i18n="atl.cat.t.pants">Спортивные штаны</b><span class="ct-badge" data-i18n="atl.cat.soon">Скоро</span></div>
-          <div class="ct-tile ct-soon ct-w" aria-disabled="true" style="--tb:#fff4d6" data-type="zip"><img class="ct-tile-img" src="images/catalog/zip-hoodie.webp" alt="" loading="lazy" decoding="async"><b class="ct-tile-t" data-i18n="atl.cat.t.zip">Худи на молнии</b><span class="ct-badge" data-i18n="atl.cat.soon">Скоро</span></div>
+        <div class="ct-tiles ct-tiles-g" id="ct-tiles">
+          <a class="ct-tile ct-w" href="catalog.html?type=tee" style="--tb:#eef3fb" data-type="tee"><img class="ct-tile-img" src="images/home/hero-tee-640-v1.webp" alt="" decoding="async"><b class="ct-tile-t" data-i18n="atl.cat.t.tee">Футболки</b><span class="ct-tile-pr" data-slug="tshirt-regular" data-from="220000">от 220&nbsp;000 сум</span><span class="ct-dots" aria-hidden="true"><i style="background:#FFFFFF"></i><i style="background:#000000"></i></span></a>
+          <a class="ct-tile" href="catalog.html?type=hoodie" style="--tb:#f3eee8" data-type="hoodie"><img class="ct-tile-img" src="images/garments/hoodie-front-640-v1.webp" alt="" loading="lazy" decoding="async"><b class="ct-tile-t" data-i18n="atl.cat.t.hoodie">Худи</b><span class="ct-tile-pr" data-slug="hoodie-regular" data-from="250000">от 250&nbsp;000 сум</span><span class="ct-dots" aria-hidden="true"><i style="background:#FFFFFF"></i><i style="background:#000000"></i></span></a>
+          <a class="ct-tile" href="catalog.html?type=sweat" style="--tb:#eef6ef" data-type="sweat"><img class="ct-tile-img" src="images/garments/sweatshirt-front-640-v1.webp" alt="" loading="lazy" decoding="async"><b class="ct-tile-t" data-i18n="atl.cat.t.sweat">Свитшоты</b><span class="ct-tile-pr" data-slug="sweatshirt" data-from="240000">от 240&nbsp;000 сум</span><span class="ct-dots" aria-hidden="true"><i style="background:#FFFFFF"></i><i style="background:#000000"></i></span></a>
         </div>
       </section>
       <section class="ct-sec" aria-labelledby="ct-o-h">
@@ -226,9 +237,20 @@
           <a class="ct-tile ct-w" href="configurator.html" style="--tb:#ffe3df"><img class="ct-tile-img" src="images/catalog/blank-tee.webp" alt="" loading="lazy" decoding="async"><b class="ct-tile-t" data-i18n="atl.cat.ownCfg">Конструктор: дизайн на чистой вещи</b></a>
           <a class="ct-tile" href="configurator.html?slug=tshirt-regular&amp;tpl" style="--tb:#e8f1ff"><img class="ct-tile-img" src="images/templates/only-you-v1.webp" alt="" loading="lazy" decoding="async"><b class="ct-tile-t" data-i18n="tpl.pickTitle">Готовые шаблоны</b></a>
           <a class="ct-tile" href="configurator.html?slug=tshirt-regular&amp;tpl&amp;pair=1" style="--tb:#fff1ef"><img class="ct-tile-img" src="images/catalog/pair-tees.webp" alt="" loading="lazy" decoding="async"><b class="ct-tile-t" data-i18n="atl.cat.ownPair">Парный комплект</b></a>
-          <a class="ct-tile" href="market.html" style="--tb:#f3eee8"><img class="ct-tile-img" src="images/home/hero-khabib-tee-v1.webp" alt="" loading="lazy" decoding="async"><b class="ct-tile-t" data-i18n="atl.cat.ready">Готовые дизайны</b></a>
+          <a class="ct-tile" href="market.html" style="--tb:#f3eee8"><img class="ct-tile-img" src="images/home/hero-khabib-tee-640-v1.webp" alt="" loading="lazy" decoding="async"><b class="ct-tile-t" data-i18n="atl.cat.ready">Готовые дизайны</b></a>
           <!-- My designs = order mockups on the profile (LOOM-384); a saved-designs page needs a backend table. -->
           <a class="ct-tile" href="account.html#designs" style="--tb:#eef6ef"><img class="ct-tile-img" src="images/catalog/my-designs.webp" alt="" loading="lazy" decoding="async"><b class="ct-tile-t" data-i18n="atl.cat.ownMine">Мои дизайны</b></a>
+        </div>
+      </section>
+
+      <!-- Off sale on purpose: after everything that can be bought. -->
+      <section class="ct-sec" id="ct-soon-sec" aria-labelledby="ct-s-h">
+        <h2 class="ct-h2" id="ct-s-h" data-i18n="atl.cat.soon">Скоро</h2>
+        <div class="ct-tiles ct-tiles-s" id="ct-soon-tiles">
+          <div class="ct-tile ct-soon" aria-disabled="true" style="--tb:#fbeeee" data-type="polo"><img class="ct-tile-img" src="images/catalog/polo.webp" alt="" loading="lazy" decoding="async"><b class="ct-tile-t" data-i18n="atl.cat.t.polo">Поло</b></div>
+          <div class="ct-tile ct-soon" aria-disabled="true" style="--tb:#f2f0fa" data-type="cap"><img class="ct-tile-img" src="images/catalog/cap.webp" alt="" loading="lazy" decoding="async"><b class="ct-tile-t" data-i18n="atl.cat.t.cap">Кепки</b></div>
+          <div class="ct-tile ct-soon" aria-disabled="true" style="--tb:#f4f5f7" data-type="pants"><img class="ct-tile-img" src="images/catalog/pants.webp" alt="" loading="lazy" decoding="async"><b class="ct-tile-t" data-i18n="atl.cat.t.pants">Спортивные штаны</b></div>
+          <div class="ct-tile ct-soon" aria-disabled="true" style="--tb:#fff4d6" data-type="zip"><img class="ct-tile-img" src="images/catalog/zip-hoodie.webp" alt="" loading="lazy" decoding="async"><b class="ct-tile-t" data-i18n="atl.cat.t.zip">Худи на молнии</b></div>
         </div>
       </section>
 
@@ -237,19 +259,19 @@
       <section class="ct-row" aria-labelledby="ct-r-tee">
         <div class="ct-row-h"><h2 class="ct-h2" id="ct-r-tee" data-i18n="atl.cat.t.tee">Футболки</h2><a class="ct-all" href="catalog.html?type=tee"><span data-i18n="atl.cat.all">Все</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></div>
         <div class="atl-pgrid atl-pgrid-r ct-grid4" data-row="tee">
-          <a class="atl-pc" href="product.html?slug=tshirt-regular"><span class="atl-cv atl-gtile"><img src="images/home/hero-tee-v1.webp" width="1200" height="1200" alt="" loading="lazy" decoding="async"></span><span class="atl-pc-nm" data-i18n="seo.prod.tshirt-regular">Футболка oversize</span><span class="atl-pc-pr">220&nbsp;000 <span data-i18n="cfg.currency">сум</span></span></a>
+          <a class="atl-pc" href="product.html?slug=tshirt-regular"><span class="atl-cv atl-gtile"><img src="images/home/hero-tee-640-v1.webp" width="640" height="640" alt="" loading="lazy" decoding="async"></span><span class="atl-pc-nm" data-i18n="seo.prod.tshirt-regular">Футболка oversize</span><span class="atl-pc-pr">220&nbsp;000 <span data-i18n="cfg.currency">сум</span></span></a>
         </div>
       </section>
       <section class="ct-row" aria-labelledby="ct-r-hoodie">
         <div class="ct-row-h"><h2 class="ct-h2" id="ct-r-hoodie" data-i18n="atl.cat.t.hoodie">Худи</h2><a class="ct-all" href="catalog.html?type=hoodie"><span data-i18n="atl.cat.all">Все</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></div>
         <div class="atl-pgrid atl-pgrid-r ct-grid4" data-row="hoodie">
-          <a class="atl-pc" href="product.html?slug=hoodie-regular"><span class="atl-cv atl-gtile"><img src="images/garments/hoodie-front-v1.webp" width="1200" height="1200" alt="" loading="lazy" decoding="async"></span><span class="atl-pc-nm" data-i18n="seo.prod.hoodie-regular">Худи классическое</span><span class="atl-pc-pr">250&nbsp;000 <span data-i18n="cfg.currency">сум</span></span></a>
+          <a class="atl-pc" href="product.html?slug=hoodie-regular"><span class="atl-cv atl-gtile"><img src="images/garments/hoodie-front-640-v1.webp" width="640" height="640" alt="" loading="lazy" decoding="async"></span><span class="atl-pc-nm" data-i18n="seo.prod.hoodie-regular">Худи классическое</span><span class="atl-pc-pr">250&nbsp;000 <span data-i18n="cfg.currency">сум</span></span></a>
         </div>
       </section>
       <section class="ct-row" aria-labelledby="ct-r-sweat">
         <div class="ct-row-h"><h2 class="ct-h2" id="ct-r-sweat" data-i18n="atl.cat.t.sweat">Свитшоты</h2><a class="ct-all" href="catalog.html?type=sweat"><span data-i18n="atl.cat.all">Все</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></div>
         <div class="atl-pgrid atl-pgrid-r ct-grid4" data-row="sweat">
-          <a class="atl-pc" href="product.html?slug=sweatshirt"><span class="atl-cv atl-gtile"><img src="images/garments/sweatshirt-front-v1.webp" width="1200" height="1200" alt="" loading="lazy" decoding="async"></span><span class="atl-pc-nm" data-i18n="seo.prod.sweatshirt">Свитшот</span><span class="atl-pc-pr">240&nbsp;000 <span data-i18n="cfg.currency">сум</span></span></a>
+          <a class="atl-pc" href="product.html?slug=sweatshirt"><span class="atl-cv atl-gtile"><img src="images/garments/sweatshirt-front-640-v1.webp" width="640" height="640" alt="" loading="lazy" decoding="async"></span><span class="atl-pc-nm" data-i18n="seo.prod.sweatshirt">Свитшот</span><span class="atl-pc-pr">240&nbsp;000 <span data-i18n="cfg.currency">сум</span></span></a>
         </div>
       </section>
       <section class="ct-row" aria-labelledby="ct-c-h">
@@ -286,20 +308,20 @@
       <a href="svitshot-s-printom"><span data-i18n="atl.land.sweat.name">Свитшот с принтом</span></a>
       <a href="merch-dlya-kompanii"><span data-i18n="atl.land.merch.name">Мерч для компании</span></a>
     </nav>
-    <p class="atl-foot-meta"><span data-i18n="atl.foot.address">Ташкент, Узбекистан</span> · <a href="https://t.me/looom_design_bot" rel="noopener"><span data-i18n="atl.foot.contact">Telegram: @looom_design_bot</span></a> · © 2026 LOOM</p>
+    <p class="atl-foot-meta"><span data-i18n="atl.foot.address">Ташкент, Узбекистан</span> · <a href="https://t.me/looom_design_bot" rel="noopener"><span data-i18n="atl.foot.contact">Telegram: @looom_design_bot</span></a> · © 2027 LOOM</p>
   </footer>
 
   <script src="assets/config.js?v=11"></script>
-  <script src="assets/i18n.js?v=89"></script>
-  <script src="assets/auth.js?v=7"></script>
+  <script src="assets/i18n.js?v=92"></script>
+  <script src="assets/auth.js?v=9"></script>
   <script src="assets/sheet-drag.js?v=1"></script>
   <script src="assets/tma.js?v=7"></script>
-  <script src="assets/shell.js?v=11"></script>
+  <script src="assets/shell.js?v=13"></script>
   <script src="assets/toast.js?v=2"></script>
-  <script src="assets/fav.js?v=5"></script>
-  <script src="assets/cart.js?v=18"></script>
+  <script src="assets/fav.js?v=7"></script>
+  <script src="assets/cart.js?v=20"></script>
   <script defer src="assets/track.js?v=6"></script>
   <script defer src="assets/analytics.js?v=5"></script>
-  <script src="products-catalog.js?v=25"></script>
+  <script src="products-catalog.js?v=27"></script>
 </body>
 </html>
