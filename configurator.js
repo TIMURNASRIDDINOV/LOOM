@@ -4543,6 +4543,7 @@ function _flatPrintRectIn(face, box) {
  * minus the print boundary and selection chrome. Returns a JPEG data URL.
  */
 const FLAT_MOCKUP_PX = 900;
+const MOCKUP_GROUND = "#F2F0EB"; // JPEG has no alpha; a white garment needs a ground
 async function _renderFlatMockup(face) {
   const img = _flatArtImg(face);
   if (img && !img.complete) {
@@ -4556,7 +4557,7 @@ async function _renderFlatMockup(face) {
   const c = document.createElement("canvas");
   c.width = c.height = S;
   const ctx = c.getContext("2d");
-  ctx.fillStyle = "#F2F0EB"; // JPEG has no alpha; a white garment needs a ground
+  ctx.fillStyle = MOCKUP_GROUND;
   ctx.fillRect(0, 0, S, S);
   const box = _flatGarmentBox(face, S, S);
   if (!box.pending) {
@@ -10951,7 +10952,23 @@ function _p3FlagOffFit() {
 }
 
 function _snapshotURL(type, quality, view) {
-  return _withStillCamera(view || designState.activeView, (c) => c.toDataURL(type, quality));
+  return _withStillCamera(view || designState.activeView, (c) => {
+    if (type !== "image/jpeg") return c.toDataURL(type, quality);
+    // The 3D has no background, and a JPEG turns "no background" into black.
+    const flat = document.createElement("canvas");
+    flat.width = c.width;
+    flat.height = c.height;
+    const ctx = flat.getContext("2d");
+    ctx.fillStyle = MOCKUP_GROUND;
+    ctx.fillRect(0, 0, flat.width, flat.height);
+    // The flat mockup's soft shadow: a white garment stays visible in the cart.
+    ctx.shadowColor = "rgba(19, 19, 17, 0.22)";
+    ctx.shadowBlur = c.height * 0.06;
+    ctx.shadowOffsetX = c.height * 0.014;
+    ctx.shadowOffsetY = c.height * 0.02;
+    ctx.drawImage(c, 0, 0);
+    return flat.toDataURL(type, quality);
+  });
 }
 
 function updateSummaryTab() {
