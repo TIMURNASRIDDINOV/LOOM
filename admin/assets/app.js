@@ -16,6 +16,12 @@ async function apiFetch(path, options = {}) {
   return res
 }
 
+// Bare English answers of the API, in words staff can act on.
+const SERVER_TEXT = {
+  'Internal Server Error': 'Ошибка на сервере. Попробуйте ещё раз через минуту.',
+  'Not found': 'Запись не найдена. Возможно, её удалили.',
+}
+
 // Every failure also raises an error toast (LOOM-373), except a 401 (the page
 // redirects to login) and calls made with { quiet: true }. The toast text is
 // apiErrorMessage(err), the same text callers already toast, so ui.js's dedupe
@@ -37,7 +43,7 @@ async function apiJSON(path, options = {}) {
     const d = data || {}
     const msg = typeof d.error === 'string' ? d.error
       : (d.error && d.error.message) || (res.ok ? 'Сервер вернул неожиданный ответ.' : 'Ошибка сервера (' + res.status + ').')
-    throw apiFail(Object.assign(new Error(msg), { status: res.status, data: d }), quiet)
+    throw apiFail(Object.assign(new Error(SERVER_TEXT[msg] || msg), { status: res.status, data: d }), quiet)
   }
   return data
 }
@@ -94,6 +100,65 @@ function statusBadge(status) {
   // Colours live in theme.css (.badge / .badge-<status>) so they adapt per theme.
   const safe = STATUS_LABELS[status] ? status : 'cancelled'
   return `<span class="badge badge-${safe}">${label}</span>`
+}
+
+// What staff should do with an order now, from the fields the API returns on
+// every order row. `todo` is false when the next move is the customer's or the
+// courier's. Keep in step with the gates in backend/src/routes/admin.ts.
+function nextStep(o) {
+  const todo = (text) => ({ text, todo: true })
+  const wait = (text) => ({ text, todo: false })
+  const p2p = o.payment_method === 'p2p'
+  switch (o.status) {
+    case 'new':
+      if (!p2p) return todo('Позвонить и подтвердить')
+      if (o.payment_status === 'pending') return todo('Проверить чек')
+      if (o.payment_status === 'paid') return todo('Подтвердить заказ')
+      return wait(o.payment_status === 'failed' ? 'Ждём новый чек' : 'Ждём оплату')
+    case 'confirmed':
+      return todo(o.proof_approved_at ? 'Передать в производство' : 'Проверить макет')
+    case 'producing': return todo('Отправить, когда готов')
+    case 'shipped': return wait('В пути к клиенту')
+    case 'delivered':
+      return o.payment_method === 'cod' && o.payment_status !== 'paid' ? todo('Отметить оплату') : null
+    default: return null
+  }
+}
+
+function nextStepHtml(o) {
+  const s = nextStep(o)
+  return s ? '<span class="next-step' + (s.todo ? ' is-todo' : '') + '">' + s.text + '</span>' : ''
+}
+
+// Row click opens the card, except on a link or a control inside the row, and
+// except when the admin was selecting text.
+function rowOpens(tbody, selector, hrefOf) {
+  tbody.querySelectorAll(selector).forEach((row) => {
+    row.addEventListener('click', (e) => {
+      if (e.target.closest('a, button, input, label') || String(window.getSelection())) return
+      window.location.href = hrefOf(row)
+    })
+  })
+}
+
+// Loads a CDN script once, with its integrity hash; for heavy libraries most
+// visits to a page do not need.
+const scriptLoads = {}
+function loadScript(src, integrity) {
+  return scriptLoads[src] || (scriptLoads[src] = new Promise((resolve, reject) => {
+    const s = document.createElement('script')
+    Object.assign(s, { src, integrity, crossOrigin: 'anonymous', onload: resolve, onerror: () => { delete scriptLoads[src]; reject(new Error('Не удалось загрузить ' + src)) } })
+    document.head.appendChild(s)
+  }))
+}
+
+// A phone number you can tap to call.
+function phoneLink(phone) {
+  const esc = window.LOOM_UI.esc
+  if (!phone) return '—'
+  let d = String(phone).replace(/\D/g, '')
+  if (d.length === 9) d = '998' + d
+  return '<a class="link" href="tel:+' + d + '">' + esc(formatPhone(phone)) + '</a>'
 }
 
 function formatPrice(sums) {
@@ -396,4 +461,4 @@ document.addEventListener('DOMContentLoaded', () => {
 })
 
 // Export for other scripts
-window.LOOM = { API_BASE, apiFetch, apiJSON, checkAuth, loginUrl, logout, statusBadge, formatPrice, formatDate, formatPhone, STATUS_LABELS, showBootError, describeActivity, userRoleLabel, USER_ROLE_LABELS }
+window.LOOM = { API_BASE, apiFetch, apiJSON, checkAuth, loginUrl, logout, statusBadge, formatPrice, formatDate, formatPhone, phoneLink, nextStep, nextStepHtml, rowOpens, loadScript, STATUS_LABELS, showBootError, describeActivity, userRoleLabel, USER_ROLE_LABELS }

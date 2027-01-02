@@ -49,6 +49,10 @@
     backdrop.addEventListener('mouseup', (e) => { if (pressed && e.target === backdrop) close() })
   }
 
+  // Titles nobody typed (photo_2026-10-17…, IMG_1234, design.png) reach the shop
+  // as they are; the card asks for a real one.
+  const FILE_NAME = /^(photo|img|image|dsc|screenshot|снимок|untitled)[\s_-]*\d+|\.(png|jpe?g|webp)$|^[\d\s_-]+$/i
+
   function card(a) {
     const dims = a.width && a.height ? a.width + '×' + a.height : '—'
     const sold = a.sold ? '<span>Продано: <b>' + a.sold + '</b></span>' : ''
@@ -64,10 +68,11 @@
           : ''
 
     return '<article class="card card--flush art-card" data-id="' + a.id + '">' +
-      '<div class="art-thumb" data-full="' + esc(a.image_url) + '" title="Открыть в полном размере">' +
-        '<img src="' + esc(a.image_url) + '" alt="" loading="lazy" />' +
+      // A small copy on the card (the originals are megabytes), the original on tap.
+      '<button type="button" class="art-thumb" data-full="' + esc(a.image_url) + '" aria-label="' + esc((STATUS_LABEL[a.status] || a.status) + ': открыть «' + a.title + '» в полном размере') + '">' +
+        '<img src="' + esc(a.image_url.replace('/api/files/artwork/', '/api/files/thumb/v1/')) + '" alt="" loading="lazy" />' +
         statusBadge(a.status) +
-      '</div>' +
+      '</button>' +
       '<div class="art-body">' +
         '<h3 class="art-title" title="' + esc(a.title) + '">' + esc(a.title) + '</h3>' +
         '<div class="art-meta">' +
@@ -78,12 +83,13 @@
         '</div>' +
         '<div class="art-meta">' + esc(categoryName(a.category_id)) + '</div>' +
         (a.tags ? '<div class="art-tags" title="' + esc(a.tags) + '">' + esc(a.tags) + '</div>' : '') +
+        (canEdit && a.status !== 'rejected' && FILE_NAME.test(a.title) ? '<div class="art-note">Название похоже на имя файла. Дайте работе понятное название.</div>' : '') +
         (a.status === 'rejected' && a.reject_note ? '<div class="art-note">' + esc(a.reject_note) + '</div>' : '') +
         '<div class="art-meta"><span>Загружена ' + esc(formatDate(a.created_at)) + '</span>' +
           (a.reviewed_at ? '<span>· проверена ' + esc(formatDate(a.reviewed_at)) + '</span>' : '') +
         '</div>' +
       '</div>' +
-      (canEdit ? '<div class="art-actions"><button type="button" class="btn btn--sm" data-act="edit" data-id="' + a.id + '">Изменить</button></div>' : '') +
+      (canEdit ? '<div class="art-actions"><button type="button" class="btn btn--sm" data-act="edit" data-id="' + a.id + '">Название и цена</button></div>' : '') +
       actions +
     '</article>'
   }
@@ -149,6 +155,14 @@
     return '<label class="art-field">' + esc(label) + '<input class="input" name="' + name + '" value="' + esc(value) + '" ' + (attrs || '') + ' /></label>'
   }
 
+  // Keeps Tab inside an open dialog.
+  function trapTab(e, root) {
+    const controls = Array.from(root.querySelectorAll('input, select, textarea, button')).filter((n) => !n.disabled)
+    const first = controls[0], last = controls[controls.length - 1]
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+    if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+  }
+
   // One form dialog for metadata and categories. A failed request leaves it open.
   function editDialog(title, fields, save) {
     const previous = document.activeElement
@@ -170,12 +184,7 @@
     }
     function keydown(e) {
       if (e.key === 'Escape') { e.preventDefault(); close() }
-      if (e.key === 'Tab') {
-        const controls = Array.from(form.querySelectorAll('input, select, button')).filter((n) => !n.disabled)
-        const first = controls[0], last = controls[controls.length - 1]
-        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
-        if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
-      }
+      if (e.key === 'Tab') trapTab(e, form)
     }
     document.addEventListener('keydown', keydown, true)
     closeOnBackdrop(backdrop, close)
@@ -290,6 +299,7 @@
         '<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="rj-title">' +
           '<h2 class="dialog-title" id="rj-title">Отклонить «' + esc(title) + '»</h2>' +
           '<p class="dialog-body">Причину увидит дизайнер в приложении и в Telegram. Напишите, что исправить.</p>' +
+          '<label class="field-label" for="rj-note">Причина отказа</label>' +
           '<textarea class="textarea" id="rj-note" maxlength="500" placeholder="Например: фон не прозрачный, по краям видна белая рамка"></textarea>' +
           '<div class="dialog-actions">' +
             '<button type="button" class="btn" data-act="cancel">Отмена</button>' +
@@ -308,6 +318,7 @@
       }
       function onKey(e) {
         if (e.key === 'Escape') { e.preventDefault(); close(null) }
+        if (e.key === 'Tab') trapTab(e, backdrop)
       }
       document.addEventListener('keydown', onKey, true)
       closeOnBackdrop(backdrop, () => close(null))
@@ -374,11 +385,15 @@
   }
 
   function lightbox(src) {
-    const box = document.createElement('div')
+    // <dialog>: Escape, focus and the way back to the card come with it.
+    const box = document.createElement('dialog')
     box.className = 'lightbox'
-    box.innerHTML = '<img src="' + esc(src) + '" alt="" />'
-    box.addEventListener('click', () => box.remove())
+    box.setAttribute('aria-label', 'Работа в полном размере')
+    box.innerHTML = '<img src="' + esc(src) + '" alt="" /><button type="button" class="btn">Закрыть</button>'
+    box.addEventListener('click', () => box.close())
+    box.addEventListener('close', () => box.remove())
     document.body.appendChild(box)
+    box.showModal()
   }
 
   window.LOOM_LAYOUT.onReady((me) => {
@@ -418,6 +433,12 @@
       const thumb = e.target.closest('.art-thumb')
       if (thumb) lightbox(thumb.dataset.full)
     })
+
+    // No small copy for some reason: show the original. `error` does not bubble.
+    el('art-grid').addEventListener('error', (e) => {
+      const full = e.target.closest('.art-thumb')?.dataset.full
+      if (full && e.target.src !== full) e.target.src = full
+    }, true)
 
     el('refresh-btn').addEventListener('click', () => { load(); loadPayouts() })
     el('prev-btn').addEventListener('click', () => { if (page > 1) { page--; load() } })

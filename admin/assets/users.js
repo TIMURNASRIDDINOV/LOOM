@@ -1,7 +1,7 @@
 'use strict'
 
 ;(function () {
-  const { apiJSON, formatDate, formatPhone, API_BASE } = window.LOOM
+  const { apiJSON, formatDate, formatPhone, rowOpens, API_BASE } = window.LOOM
   const { esc, apiErrorMessage } = window.LOOM_UI
 
   const PAGE_SIZE = 50
@@ -65,24 +65,18 @@
         const name = displayName(u)
         const contact = realEmail(u.email) || u.phone || (u.telegram_username ? '@' + u.telegram_username : '—')
         const status = STATUS_BADGES[u.status] ? ' <span class="badge">' + STATUS_BADGES[u.status] + '</span>' : ''
-        return '<tr class="is-clickable" data-id="' + u.id + '" tabindex="0">' +
-          '<td>' + avatarHtml(u) + '</td>' +
-          '<td class="num">' + esc(contact) + '</td>' +
-          '<td>' + (name ? esc(name) : '<span class="muted">—</span>') + status + '</td>' +
-          '<td class="num muted">' + (u.phone ? esc(formatPhone(u.phone)) : '—') + '</td>' +
-          '<td>' + roleBadge(u.role || 'user') + '</td>' +
-          '<td class="num right">' + (u.orders_count ?? 0) + '</td>' +
-          '<td class="muted">' + formatDate(u.created_at) + '</td>' +
+        return '<tr class="is-clickable" data-id="' + u.id + '">' +
+          '<td data-a="img">' + avatarHtml(u) + '</td>' +
+          '<td class="num" data-a="what">' + esc(contact) + '</td>' +
+          '<td data-a="name"><a class="row-link" href="user-detail.html?id=' + u.id + '">' + esc(name || 'Клиент №' + u.id) + '</a>' + status + '</td>' +
+          '<td class="num muted" data-a="none">' + (u.phone ? esc(formatPhone(u.phone)) : '—') + '</td>' +
+          '<td data-a="none">' + roleBadge(u.role || 'user') + '</td>' +
+          '<td class="num right" data-a="st"><span class="phone-only">Заказов: </span>' + (u.orders_count ?? 0) + '</td>' +
+          '<td class="muted" data-a="when">' + formatDate(u.created_at) + '</td>' +
         '</tr>'
       }).join('')
 
-      tbody.querySelectorAll('tr[data-id]').forEach((row) => {
-        const open = () => { window.location.href = 'user-detail.html?id=' + row.dataset.id }
-        row.addEventListener('click', open)
-        row.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open() }
-        })
-      })
+      rowOpens(tbody, 'tr[data-id]', (row) => 'user-detail.html?id=' + row.dataset.id)
     }
 
     const from = total ? (page - 1) * limit + 1 : 0
@@ -116,7 +110,6 @@
   }
 
   window.LOOM_LAYOUT.onReady(() => {
-    el('search-btn').addEventListener('click', search)
     el('search-input').addEventListener('input', () => {
       clearTimeout(debounceTimer)
       debounceTimer = setTimeout(search, 300)

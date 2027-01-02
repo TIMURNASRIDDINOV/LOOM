@@ -12,20 +12,21 @@
   <title>Работы дизайнеров — LOOM Admin</title>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/theme.css?v=33" />
-  <script src="assets/theme-init.js?v=30"></script>
+  <link rel="stylesheet" href="assets/theme.css?v=35" />
+  <script src="assets/theme-init.js?v=32"></script>
   <style>
     .art-field { display: flex; flex-direction: column; gap: 6px; margin: 14px 0; }
     .art-category { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--hairline); }
     .dialog { max-height: 90vh; overflow-y: auto; }
     .art-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--sp-4); }
-    .art-card { display: flex; flex-direction: column; overflow: hidden; }
+    .art-grid > .state:not(:has(*)) { min-height: 520px; } /* loading: keep the place of the cards */
+    .art-card { margin: 0 !important; display: flex; flex-direction: column; overflow: hidden; }
     .art-thumb {
       position: relative; aspect-ratio: 1; background:
         linear-gradient(45deg, var(--hover-bg) 25%, transparent 25%, transparent 75%, var(--hover-bg) 75%),
         linear-gradient(45deg, var(--hover-bg) 25%, transparent 25%, transparent 75%, var(--hover-bg) 75%);
       background-size: 18px 18px; background-position: 0 0, 9px 9px;
-      border-bottom: 1px solid var(--hairline); cursor: zoom-in;
+      border: 0; border-bottom: 1px solid var(--hairline); padding: 0; width: 100%; cursor: zoom-in;
     }
     .art-thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
     .art-thumb .badge { position: absolute; top: var(--sp-2); left: var(--sp-2); }
@@ -41,7 +42,8 @@
     .badge-approved { background: var(--success-bg); color: var(--success); border-color: var(--success-border); }
     .badge-rejected { background: var(--danger-bg);  color: var(--danger);  border-color: var(--danger-border); }
     .dialog .textarea { width: 100%; min-height: 84px; margin-bottom: var(--sp-4); }
-    .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.82); display: flex; align-items: center; justify-content: center; z-index: 200; cursor: zoom-out; }
+    .lightbox { width: 100%; height: 100%; max-width: none; max-height: none; border: 0; padding: 0; background: rgba(0,0,0,.82); display: flex; align-items: center; justify-content: center; cursor: zoom-out; }
+    .lightbox .btn { position: absolute; top: var(--sp-4); right: var(--sp-4); }
     .lightbox img { max-width: 92vw; max-height: 92vh; object-fit: contain; background: #fff; }
   </style>
 </head>
@@ -54,11 +56,6 @@
       </div>
     </div>
 
-    <details class="card" id="categories-panel" style="margin-bottom: var(--sp-6)">
-      <summary style="cursor: pointer; font-weight: 600">Категории маркета · управление</summary>
-      <div class="card-head"><div><h3 class="card-title">Категории маркета</h3><p class="card-sub">Дизайнер выбирает одну категорию при загрузке. Неактивные категории сохраняются у существующих работ.</p></div><button type="button" class="btn btn--sm" id="new-category-btn" hidden>Добавить категорию</button></div>
-      <div id="category-list" aria-live="polite"></div>
-    </details>
     <div class="tabs" role="tablist" id="status-tabs">
       <button type="button" class="tab" role="tab" data-status="pending" aria-selected="true">На проверке <span class="count" id="count-pending"></span></button>
       <button type="button" class="tab" role="tab" data-status="approved" aria-selected="false">Опубликованы</button>
@@ -82,6 +79,12 @@
       <button class="btn btn--sm" id="next-btn">Вперёд →</button>
     </div>
 
+    <details class="card" id="categories-panel" style="margin-top: var(--sp-6)">
+      <summary style="cursor: pointer; font-weight: 600">Категории маркета · управление</summary>
+      <div class="card-head"><div><h3 class="card-title">Категории маркета</h3><p class="card-sub">Дизайнер выбирает одну категорию при загрузке. Неактивные категории сохраняются у существующих работ.</p></div><button type="button" class="btn btn--sm" id="new-category-btn" hidden>Добавить категорию</button></div>
+      <div id="category-list" aria-live="polite"></div>
+    </details>
+
     <section class="card" id="payouts-card" style="margin-top: var(--sp-6)">
       <div class="card-head">
         <div>
@@ -90,7 +93,7 @@
         </div>
       </div>
       <div class="grid-3" id="payout-totals" style="margin-bottom: var(--sp-4)"></div>
-      <div class="table-wrap">
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Начисления дизайнерам">
         <table class="table">
           <thead>
             <tr><th>Дизайнер</th><th>Контакт</th><th class="right">Работ</th><th class="right">Продано</th><th class="right">Заработано</th><th class="right">В работе</th><th class="right">К выплате</th><th>Последняя продажа</th></tr>
@@ -101,10 +104,10 @@
     </section>
   </main>
 
-  <script src="assets/app.js?v=34"></script>
+  <script src="assets/app.js?v=36"></script>
   <script src="assets/ui.js?v=32"></script>
-  <script src="assets/layout.js?v=34"></script>
+  <script src="assets/layout.js?v=36"></script>
   <script>LOOM_LAYOUT.init('artworks')</script>
-  <script src="assets/artworks.js?v=32"></script>
+  <script src="assets/artworks.js?v=34"></script>
 </body>
 </html>

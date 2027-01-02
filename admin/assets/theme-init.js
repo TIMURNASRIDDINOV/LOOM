@@ -18,6 +18,8 @@
   var eff = effective(stored)
 
   root.setAttribute('data-theme', eff)
+  // Collapsed sidebar: theme.css reserves the narrow width until layout.js runs.
+  try { if (localStorage.getItem('loom_admin_sidebar_collapsed') === '1') root.setAttribute('data-rail', '') } catch (e) { /* private mode */ }
   root.style.colorScheme = eff
 
   // Suppress transitions for the very first paint, then re-enable so that

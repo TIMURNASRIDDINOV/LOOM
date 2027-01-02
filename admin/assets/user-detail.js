@@ -74,7 +74,7 @@
       rows.map(([label, val, technical]) => `
         <span>
           <span class="info-label">${escHtml(label)}</span>
-          <span class="info-value${technical ? ' is-technical' : ''}">${escHtml(val)}</span>
+          <span class="info-value${technical ? ' is-technical' : ''}">${label === 'Телефон' ? window.LOOM.phoneLink(u.phone) : escHtml(val)}</span>
         </span>
       `).join('')
 
@@ -175,15 +175,13 @@
       }
       tbody.innerHTML = data.orders.map(o => `
         <tr class="is-clickable" data-order="${o.id}">
-          <td class="num">${o.id}</td>
-          <td class="muted">${formatDate(o.created_at)}</td>
-          <td>${statusBadge(o.status)}</td>
-          <td class="num right">${formatPrice(o.total_price)}</td>
+          <td class="num" data-a="id"><a class="row-link" href="order.html?id=${o.id}"><span class="phone-only">Заказ №</span>${o.id}</a></td>
+          <td class="muted" data-a="when">${formatDate(o.created_at)}</td>
+          <td data-a="st">${statusBadge(o.status)}</td>
+          <td class="num right" data-a="sum">${formatPrice(o.total_price)}</td>
         </tr>
       `).join('')
-      tbody.querySelectorAll('tr[data-order]').forEach((row) => {
-        row.addEventListener('click', () => { location.href = 'order.html?id=' + row.dataset.order })
-      })
+      window.LOOM.rowOpens(tbody, 'tr[data-order]', (row) => 'order.html?id=' + row.dataset.order)
     } catch (err) {
       document.getElementById('orders-tbody').innerHTML =
         `<tr><td colspan="4"><div class="state state--error">${escHtml(apiErrorMessage(err))}</div></td></tr>`

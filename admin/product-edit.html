@@ -12,8 +12,8 @@
   <title>Товар — LOOM Admin</title>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/theme.css?v=33" />
-  <script src="assets/theme-init.js?v=30"></script>
+  <link rel="stylesheet" href="assets/theme.css?v=35" />
+  <script src="assets/theme-init.js?v=32"></script>
   <style>
     /* Aliases onto the design-system components (theme.css). The markup below
        and product-edit.js still speak .form-input / .form-textarea / .toggle. */
@@ -28,14 +28,16 @@
     .form-input:focus, .form-textarea:focus { border-color: var(--input-border-focus); box-shadow: var(--focus-ring); }
     .form-textarea { resize: vertical; min-height: 96px; line-height: var(--lh-base); }
     select.form-input { cursor: pointer; }
-    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4); }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4); margin-bottom: var(--sp-4); }
+    .form-row .field { margin-bottom: 0; }
+    .field > .field-hint { margin: 0; }
     .form-row--3 { grid-template-columns: repeat(3, 1fr); }
     @media (max-width: 980px) { .form-row--3 { grid-template-columns: 1fr 1fr; } }
     @media (max-width: 700px) { .form-row, .form-row--3 { grid-template-columns: 1fr; } }
     .field-label .req { color: var(--danger); margin-left: 2px; }
 
     /* Toggle */
-    .toggle-row { display: flex; align-items: center; gap: var(--sp-3); }
+    .toggle-row { cursor: pointer; display: flex; align-items: center; gap: var(--sp-3); }
     .toggle { position: relative; display: inline-block; width: 40px; height: 24px; flex-shrink: 0; }
     .toggle input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
     .toggle-slider { position: absolute; inset: 0; background: var(--control-track); border-radius: 999px; cursor: pointer; transition: background 0.2s; border: 1px solid var(--control-track-border); pointer-events: none; }
@@ -67,9 +69,20 @@
     .cfg-color-row { display: grid; grid-template-columns: 40px 7.5rem repeat(3, minmax(0, 1fr)) auto auto; gap: var(--sp-2); align-items: center; }
     .cfg-color-row .form-input.is-invalid { border-color: var(--danger); }
     .cfg-avail { display: flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--text-secondary); white-space: nowrap; }
-    @media (max-width: 700px) { .cfg-color-row { grid-template-columns: 40px 1fr auto auto; } .cfg-color-row .cfg-name { grid-column: 1 / -1; } }
+    @media (max-width: 700px) {
+      .cfg-color-row { grid-template-columns: 44px 1fr auto; padding-bottom: var(--sp-3); border-bottom: 1px solid var(--hairline2); }
+      .cfg-color-row .cfg-hex { grid-column: 2 / -1; }
+      .cfg-color-row .cfg-name { grid-column: 1 / -1; }
+      .cfg-color-row .cfg-avail { grid-column: 1 / 3; min-height: 44px; }
+    }
+    @media (max-width: 860px) {
+      .form-input, .form-textarea { min-height: 44px; font-size: 16px; }
+      .color-picker { width: 44px; height: 44px; }
+      .toggle-row { min-height: 44px; }
+    }
 
-    .submit-row { display: flex; align-items: center; gap: var(--sp-4); margin-top: var(--sp-5); flex-wrap: wrap; }
+    /* Always in reach: the form is several screens long. */
+    .submit-row { display: flex; align-items: center; gap: var(--sp-2) var(--sp-4); margin-top: var(--sp-5); flex-wrap: wrap; position: sticky; bottom: 0; z-index: 5; padding: var(--sp-3) 0; background: var(--bg); border-top: 1px solid var(--hairline); }
     .form-error { color: var(--danger); font-size: var(--fs-base); }
     .form-success { color: var(--success); font-size: var(--fs-base); }
   </style>
@@ -93,15 +106,19 @@
       <div class="card">
         <div class="card-head"><h3 class="card-title">Основное</h3></div>
 
+        <label class="toggle-row" style="margin-bottom:var(--sp-4)">
+          <span class="toggle">
+            <input type="checkbox" id="f-active" checked />
+            <span class="toggle-slider"></span>
+          </span>
+          <span class="toggle-label">Показывать на сайте</span>
+        </label>
+
         <div class="form-row">
           <div class="field">
-            <label class="field-label" for="f-slug">Slug <span class="req">*</span></label>
-            <input id="f-slug" class="form-input" placeholder="my-product" required pattern="[a-z0-9]+(-[a-z0-9]+)*" />
-            <p class="field-hint">Уникальный, только строчные буквы, цифры и дефис</p>
-          </div>
-          <div class="field">
             <label class="field-label" for="f-price">Цена (сум) <span class="req">*</span></label>
-            <input id="f-price" class="form-input" type="number" min="0" step="1" placeholder="299000" required />
+            <input id="f-price" class="form-input" type="number" min="0" step="1" placeholder="299000" required aria-describedby="price-words" />
+            <p class="field-hint" id="price-words"></p>
           </div>
         </div>
 
@@ -122,7 +139,7 @@
             <input id="f-name-en" class="form-input" placeholder="Basic T-shirt" />
           </div>
         </div>
-        <p class="field-hint" style="margin:calc(var(--sp-2) * -1) 0 0">
+        <p class="field-hint" style="margin:calc(var(--sp-2) * -1) 0 var(--sp-4)">
           Пустые поля не ломают витрину — покупатель увидит русское название.
         </p>
 
@@ -154,14 +171,10 @@
             <label class="field-label" for="f-order">Порядок отображения</label>
             <input id="f-order" class="form-input" type="number" min="0" value="0" />
           </div>
-          <div class="field" style="display:flex;align-items:flex-end;padding-bottom:0.1rem">
-            <div class="toggle-row">
-              <label class="toggle">
-                <input type="checkbox" id="f-active" checked />
-                <span class="toggle-slider"></span>
-              </label>
-              <span class="toggle-label">Активен (виден в каталоге)</span>
-            </div>
+          <div class="field">
+            <label class="field-label" for="f-slug">Адрес в ссылке <span class="req">*</span></label>
+            <input id="f-slug" class="form-input" placeholder="my-product" required pattern="[a-z0-9]+(-[a-z0-9]+)*" />
+            <p class="field-hint">Латиницей: строчные буквы, цифры и дефис. У товара в продаже лучше не менять: старые ссылки перестанут работать.</p>
           </div>
         </div>
       </div>
@@ -169,7 +182,7 @@
       <!-- Configurator config (LOOM-165). Stored per product; the configurator
            starts reading it in LOOM-166. Defaults = today's hardcoded values. -->
       <div class="card">
-        <div class="card-head"><div><h3 class="card-title">Конфигуратор</h3><p class="card-sub">Размеры, цвета ткани, область печати и картинки плоского вида для этого товара.</p></div></div>
+        <div class="card-head"><div><h3 class="card-title">Размеры и цвета</h3><p class="card-sub">Что покупатель может выбрать у этого товара.</p></div></div>
         <p id="cfg-new-note" class="notice" style="display:none;margin:0 0 var(--sp-3)">Новый товар получит стандартные настройки футболки. Изменить их можно после сохранения.</p>
         <p id="cfg-old-api-note" class="notice notice--warning" style="display:none;margin:0 0 var(--sp-3)">Сервер ещё не обновлён: настройки конфигуратора и описания UZ/EN появятся после обновления API. Остальные поля сохраняются как обычно.</p>
         <fieldset id="cfg-fields" style="border:0;padding:0;margin:0;min-width:0">
@@ -184,8 +197,11 @@
           <span class="field-label">Цвета ткани <span class="req">*</span></span>
           <div class="cfg-colors" id="cfg-colors"></div>
           <button type="button" id="btn-add-cfg-color" class="btn">+ Добавить цвет</button>
-          <p class="field-hint">HEX в формате #RRGGBB, название на трёх языках. Снятая галочка скрывает цвет, не удаляя его.</p>
+          <p class="field-hint">Код цвета в формате #RRGGBB и название на трёх языках. Снятая галочка скрывает цвет, не удаляя его.</p>
         </div>
+
+        <details class="tech" id="cfg-tech">
+          <summary>Область печати и картинки конструктора</summary>
 
         <div class="form-row form-row--3">
           <div class="field">
@@ -264,7 +280,22 @@
           </div>
         </div>
         <p class="field-hint" style="margin:0">Где на картинке плоского вида стоит область печати, в долях картинки: левый край, верхний край, ширина. Высота следует из пропорций платена. Пусто — область футболки (0.3665, 0.285, 0.267).</p>
+        </details>
         </fieldset>
+      </div>
+
+      <!-- Thumbnail -->
+      <div class="card">
+        <div class="card-head"><h3 class="card-title">Изображение для каталога</h3></div>
+        <p class="upload-current" id="thumb-current" style="display:none"></p>
+        <div class="upload-zone" id="thumb-zone">
+          <input type="file" id="f-thumbnail" aria-label="Изображение для каталога" accept="image/png,image/jpeg,image/webp" />
+          <div class="upload-zone-text">
+            <strong>Выберите изображение</strong> или перетащите<br>
+            <span class="dim">PNG, JPG или WebP · максимум 2 МБ</span>
+          </div>
+        </div>
+        <img id="thumb-preview" class="thumb-preview" alt="" />
       </div>
 
       <!-- GLB upload -->
@@ -273,7 +304,7 @@
         <p id="glb-optional-note" class="field-hint" style="display:none;margin:0 0 var(--sp-3)">Для готовых дизайнов 3D-модель необязательна — товар продаётся как есть.</p>
         <p class="upload-current" id="glb-current" style="display:none"></p>
         <div class="upload-zone" id="glb-zone">
-          <input type="file" id="f-glb" accept=".glb,.gltf" />
+          <input type="file" id="f-glb" aria-label="Файл 3D-модели" accept=".glb,.gltf" />
           <div class="upload-zone-text">
             <strong>Выберите .glb файл</strong> или перетащите сюда<br>
             <span class="dim">Максимум 20 МБ</span>
@@ -286,32 +317,18 @@
         <p class="progress-text" id="glb-progress-text"></p>
       </div>
 
-      <!-- Thumbnail -->
-      <div class="card">
-        <div class="card-head"><h3 class="card-title">Изображение для каталога</h3></div>
-        <p class="upload-current" id="thumb-current" style="display:none"></p>
-        <div class="upload-zone" id="thumb-zone">
-          <input type="file" id="f-thumbnail" accept="image/png,image/jpeg,image/webp" />
-          <div class="upload-zone-text">
-            <strong>Выберите изображение</strong> или перетащите<br>
-            <span class="dim">PNG, JPG или WebP · максимум 2 МБ</span>
-          </div>
-        </div>
-        <img id="thumb-preview" class="thumb-preview" alt="" />
-      </div>
-
       <div class="submit-row">
         <button type="submit" class="btn btn--primary" id="btn-submit" data-cap="products.edit">Сохранить</button>
-        <span class="form-error" id="form-error"></span>
-        <span class="form-success" id="form-success"></span>
+        <span class="form-error" id="form-error" role="alert"></span>
+        <span class="form-success" id="form-success" role="status"></span>
       </div>
     </form>
   </main>
 
-  <script src="assets/app.js?v=34"></script>
+  <script src="assets/app.js?v=36"></script>
   <script src="assets/ui.js?v=32"></script>
-  <script src="assets/layout.js?v=34"></script>
+  <script src="assets/layout.js?v=36"></script>
   <script>LOOM_LAYOUT.init('products', { title: 'Товар', crumbs: [{ label: 'Товары', href: 'products.html' }] })</script>
-  <script src="assets/product-edit.js?v=35"></script>
+  <script src="assets/product-edit.js?v=37"></script>
 </body>
 </html>

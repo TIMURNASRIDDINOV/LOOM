@@ -243,12 +243,34 @@
     scrim.className = 'scrim'
     document.body.appendChild(scrim)
     function setNav(open) {
+      if (open === document.body.classList.contains('nav-open')) return
       document.body.classList.toggle('nav-open', open)
       if (toggle) toggle.setAttribute('aria-expanded', open ? 'true' : 'false')
+      // The page behind the open menu is out of reach; focus goes in and comes back.
+      const main = document.querySelector('.main-content')
+      if (main) main.inert = open
+      const target = open ? document.querySelector('.sidebar-link.active, .sidebar-link, .sidebar-brand') : toggle
+      if (target) target.focus()
     }
+    // Turning a phone or widening the window past the drawer size closes it.
+    window.matchMedia('(min-width: 861px)').addEventListener('change', (e) => { if (e.matches) setNav(false) })
     if (toggle) toggle.addEventListener('click', () => setNav(!document.body.classList.contains('nav-open')))
     scrim.addEventListener('click', () => setNav(false))
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setNav(false) })
+  }
+
+  // Left/Right move between tabs, as the tab role promises.
+  function wireTabKeys() {
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+      const tab = e.target.closest && e.target.closest('[role="tab"]')
+      if (!tab) return
+      const tabs = Array.from(tab.closest('[role="tablist"]').querySelectorAll('[role="tab"]'))
+      const next = tabs[(tabs.indexOf(tab) + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length]
+      e.preventDefault()
+      next.focus()
+      next.click()
+    })
   }
 
   function wrapContent(pageTitle, crumbs) {
@@ -279,8 +301,13 @@
       wrapContent(title, opts.crumbs)
       document.body.insertBefore(buildSidebar(), document.body.firstChild)
 
+      // Same words in the bar and in the heading: phones show them once (theme.css).
+      const heading = document.querySelector('.page-title')
+      if (heading && heading.textContent.trim() === title) heading.classList.add('is-repeat')
+
       wireSidebarControls()
       wireAccountMenu()
+      wireTabKeys()
       applyTheme(read(THEME_KEY, 'system'))
 
       window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {

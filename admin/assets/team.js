@@ -66,7 +66,13 @@
     }).join('')
 
     root.querySelectorAll('.roster-item').forEach((btn) => {
-      btn.addEventListener('click', () => select(parseInt(btn.dataset.id, 10)))
+      btn.addEventListener('click', async () => {
+        await select(parseInt(btn.dataset.id, 10))
+        // The list was redrawn, so focus is lost; stacked, the details also open out of view.
+        const stacked = el('detail').getBoundingClientRect().top > el('roster').getBoundingClientRect().bottom
+        if (stacked) el('detail').scrollIntoView()
+        ;(stacked ? el('d-email') : root.querySelector('[aria-current]'))?.focus({ preventScroll: true })
+      })
     })
   }
 

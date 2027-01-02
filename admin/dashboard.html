@@ -12,11 +12,25 @@
   <title>Обзор — LOOM Admin</title>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/theme.css?v=33" />
-  <script src="assets/theme-init.js?v=30"></script>
+  <link rel="stylesheet" href="assets/theme.css?v=35" />
+  <script src="assets/theme-init.js?v=32"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" integrity="sha384-e6nUZLBkQ86NJ6TVVKAeSaK8jWa3NhkYWZFomE39AvDbQWeie9PlQqM3pmYW5d1g" crossorigin="anonymous" defer></script>
   <style>
     .chart-wrap { position: relative; height: 220px; }
+
+    /* What to do now: one line per order, the step first. */
+    .todo-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--sp-3); align-items: center; padding: var(--sp-3) 0; border-bottom: 1px solid var(--hairline2); color: var(--text); text-decoration: none; }
+    .todo-row:hover .todo-step { text-decoration: underline; }
+    .todo-step { font-weight: 600; }
+    .todo-sum { text-align: right; font-weight: 600; white-space: nowrap; }
+    .todo-who, .todo-when { font-size: var(--fs-sm); color: var(--text-muted); }
+    .todo-when { text-align: right; white-space: nowrap; }
+    #todo-more:not(:empty) { margin-top: var(--sp-3); }
+    @media (max-width: 620px) {
+      .grid-4 { grid-template-columns: 1fr 1fr; gap: var(--sp-3); }
+      .grid-4 .stat { padding: var(--sp-3) var(--sp-4); }
+      .grid-4 .stat-value { font-size: var(--fs-xl); overflow-wrap: anywhere; }
+    }
 
     /* Tabs now live in theme.css — the client card needs them too. */
 
@@ -27,8 +41,8 @@
     .mini-table { width: 100%; border-collapse: collapse; }
     .mini-table td { padding: 0.6rem 0; font-size: var(--fs-base); border-bottom: 1px solid var(--hairline2); vertical-align: middle; }
     .mini-table tr:last-child td { border-bottom: none; }
-    .mini-table tr { cursor: pointer; transition: background 0.1s; }
-    .mini-table tr:hover { background: var(--hover-bg); }
+    .mini-table tr[data-id] { cursor: pointer; transition: background 0.1s; }
+    .mini-table tr[data-id]:hover { background: var(--hover-bg); }
     .mini-id { font-family: var(--mono); color: var(--text-muted); width: 3rem; }
     .mini-date { font-size: var(--fs-sm); color: var(--text-muted); margin-top: 2px; }
 
@@ -83,20 +97,28 @@
       </div>
     </div>
 
+    <section class="card section" id="todo-card" aria-labelledby="todo-title">
+      <div class="card-head">
+        <h3 class="card-title" id="todo-title">Что сделать сейчас</h3>
+      </div>
+      <div id="todo-list"><div class="state" style="min-height:330px">Загрузка…</div></div>
+      <div id="todo-more"></div>
+    </section>
+
     <!-- ── What needs attention ─────────────────────────────
          Four numbers, in the order an operator actually acts on them:
          what is waiting, what is in the workshop, what came in this week,
          and what it earned. -->
     <div class="grid-4 section">
       <a class="stat stat--action" href="orders.html?status=new" id="tile-new">
-        <p class="stat-label">Ждут обработки</p>
+        <p class="stat-label">Новые: ждут ответа</p>
         <p class="stat-value" id="stat-new">—</p>
         <p class="stat-sub" id="stat-new-sub">Новые заказы</p>
       </a>
       <a class="stat" href="orders.html?status=producing">
         <p class="stat-label">В производстве</p>
         <p class="stat-value" id="stat-producing">—</p>
-        <p class="stat-sub">Сейчас шьётся</p>
+        <p class="stat-sub">Сейчас печатаются</p>
       </a>
       <div class="stat">
         <p class="stat-label">Заказов за 7 дней</p>
@@ -272,10 +294,10 @@
     </section>
   </main>
 
-  <script src="assets/app.js?v=34"></script>
+  <script src="assets/app.js?v=36"></script>
   <script src="assets/ui.js?v=32"></script>
-  <script src="assets/layout.js?v=34"></script>
+  <script src="assets/layout.js?v=36"></script>
   <script>LOOM_LAYOUT.init('dashboard')</script>
-  <script src="assets/dashboard.js?v=36"></script>
+  <script src="assets/dashboard.js?v=38"></script>
 </body>
 </html>

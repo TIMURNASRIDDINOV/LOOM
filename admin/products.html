@@ -12,9 +12,16 @@
   <title>Товары — LOOM Admin</title>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/theme.css?v=33" />
-  <script src="assets/theme-init.js?v=30"></script>
+  <link rel="stylesheet" href="assets/theme.css?v=35" />
+  <script src="assets/theme-init.js?v=32"></script>
   <style>
+    @media (max-width: 860px) {
+      .table--cards tr:has(> td[data-a]) { grid-template: "img name st" "img sum st" "act act act" / auto minmax(0, 1fr) auto; }
+      .table--cards td[data-a="name"] { font-weight: 600; }
+      .table--cards td[data-a="sum"] { text-align: left; }
+      .table--cards td[data-a="act"] { display: flex; gap: var(--sp-2); margin-top: var(--sp-1); }
+      .table--cards td[data-a="act"] .btn:not(.btn--danger) { flex: 1; }
+    }
     .thumb { width: 40px; height: 40px; border-radius: var(--radius-sm); object-fit: cover; background: var(--input-bg); border: 1px solid var(--hairline); display: block; }
     .thumb-placeholder {
       width: 40px; height: 40px; border-radius: var(--radius-sm);
@@ -35,7 +42,7 @@
     <div class="page-head">
       <div>
         <h2 class="page-title">Товары</h2>
-        <p class="page-sub">Каталог магазина. Переключатель «Активен» сразу показывает или скрывает товар на сайте.</p>
+        <p class="page-sub">Каталог магазина. Переключатель сразу показывает товар на сайте или скрывает его.</p>
       </div>
       <div class="page-actions">
         <a href="product-edit.html" class="btn btn--primary" data-cap="products.edit">+ Новый товар</a>
@@ -46,24 +53,24 @@
       <label class="sr-only" for="filter-active">Фильтр по видимости</label>
       <select id="filter-active" class="select input--sm" style="min-width:180px">
         <option value="">Все товары</option>
-        <option value="1">Только активные</option>
+        <option value="1">Только на сайте</option>
         <option value="0">Только скрытые</option>
       </select>
       <label class="sr-only" for="filter-q">Поиск товаров</label>
-      <input id="filter-q" type="search" class="input input--sm input--search" placeholder="Название или slug" />
+      <input id="filter-q" type="search" class="input input--sm input--search" placeholder="Название товара" />
       <div class="toolbar-spacer"></div>
       <button id="btn-refresh" class="btn btn--sm">Обновить</button>
     </div>
 
     <div class="table-wrap">
-      <table class="table">
+      <table class="table table--cards">
         <thead>
           <tr>
             <th style="width:56px"><span class="sr-only">Изображение</span></th>
             <th>Название</th>
             <th>Slug</th>
             <th class="right">Цена</th>
-            <th>Активен</th>
+            <th>На сайте</th>
             <th class="cell-actions"><span class="sr-only">Действия</span></th>
           </tr>
         </thead>
@@ -80,10 +87,10 @@
     </div>
   </main>
 
-  <script src="assets/app.js?v=34"></script>
+  <script src="assets/app.js?v=36"></script>
   <script src="assets/ui.js?v=32"></script>
-  <script src="assets/layout.js?v=34"></script>
+  <script src="assets/layout.js?v=36"></script>
   <script>LOOM_LAYOUT.init('products')</script>
-  <script src="assets/products.js?v=31"></script>
+  <script src="assets/products.js?v=33"></script>
 </body>
 </html>

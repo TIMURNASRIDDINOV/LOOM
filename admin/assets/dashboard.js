@@ -507,9 +507,9 @@
 
     const awaiting = split ? stats.newAwaitingPayment : 0
     el('greeting').textContent = newCount
-      ? plural(newCount, 'заказ ждёт', 'заказа ждут', 'заказов ждут') + ' обработки.'
+      ? plural(newCount, 'новый заказ ждёт', 'новых заказа ждут', 'новых заказов ждут') + ' вашего ответа.'
       : awaiting
-        ? 'Необработанных заказов нет. Ещё ' + plural(awaiting, 'заказ ждёт', 'заказа ждут', 'заказов ждут') + ' оплаты.'
+        ? 'Необработанных заказов нет. Ещё ' + plural(awaiting, 'новый заказ ждёт', 'новых заказа ждут', 'новых заказов ждут') + ' оплаты.'
         : 'Необработанных заказов нет — всё в работе.'
 
     const order = ['new', 'confirmed', 'producing', 'shipped', 'delivered', 'cancelled']
@@ -529,12 +529,10 @@
       tbody.innerHTML = stats.recentOrders.map((o) =>
         '<tr data-id="' + o.id + '">' +
           '<td class="mini-id">' + o.id + '</td>' +
-          '<td><div>' + esc(o.customer_name) + '</div><div class="mini-date">' + formatDate(o.created_at) + '</div></td>' +
+          '<td><div><a class="row-link" href="order.html?id=' + o.id + '">' + esc(o.customer_name) + '</a></div><div class="mini-date">' + formatDate(o.created_at) + '</div></td>' +
           '<td style="text-align:right">' + statusBadge(o.status) + '</td>' +
         '</tr>').join('')
-      tbody.querySelectorAll('tr[data-id]').forEach((row) => {
-        row.addEventListener('click', () => { location.href = 'order.html?id=' + row.dataset.id })
-      })
+      window.LOOM.rowOpens(tbody, 'tr[data-id]', (row) => 'order.html?id=' + row.dataset.id)
     }
 
     const topEl = el('top-products')
@@ -599,6 +597,35 @@
     })
   }
 
+  // The orders a person must act on, new orders first, then the oldest.
+  // ponytail: reads the newest 100 orders per status; older ones only matter if
+  // the shop ever has more than 100 open at once.
+  async function loadTodo() {
+    const list = el('todo-list')
+    try {
+      const lists = await Promise.all(['new', 'confirmed', 'producing'].map((s) =>
+        apiJSON('/api/admin/orders?limit=100&status=' + s, { quiet: true })))
+      const todo = lists.flatMap((l) => l.orders.filter((o) => window.LOOM.nextStep(o).todo)
+        .sort((a, b) => a.created_at - b.created_at))
+      const SHOWN = 6
+      list.innerHTML = todo.length
+        ? todo.slice(0, SHOWN).map((o) =>
+          '<a class="todo-row" href="order.html?id=' + o.id + '">' +
+            '<span class="todo-step">' + window.LOOM.nextStep(o).text + '</span>' +
+            '<span class="todo-sum">' + formatPrice(o.total_price) + '</span>' +
+            '<span class="todo-who">№' + o.id + ' · ' + esc(o.customer_name) + '</span>' +
+            '<span class="todo-when">' + formatDate(o.created_at) + '</span>' +
+          '</a>').join('')
+        : '<div class="state">Срочных дел нет: все заказы ждут клиента или курьера.</div>'
+      el('todo-more').innerHTML = todo.length > SHOWN
+        ? '<a class="btn btn--sm" href="orders.html">Ещё ' + (todo.length - SHOWN) + ' — все заказы</a>' : ''
+    } catch (err) {
+      list.innerHTML = '<div class="state state--error">Не удалось загрузить список дел.' +
+        '<div class="state-actions"><button type="button" class="btn btn--sm">Повторить</button></div></div>'
+      list.querySelector('button').addEventListener('click', loadTodo)
+    }
+  }
+
   async function load() {
     const [stats, visitors] = await Promise.all([
       apiJSON('/api/admin/stats').catch((e) => e),
@@ -622,11 +649,14 @@
     }
   }
 
-  window.LOOM_LAYOUT.onReady(() => {
+  window.LOOM_LAYOUT.onReady((me, caps) => {
     wireTabs()
     wireFunnel()
     wireGa4()
     wireClarity()
+    // Not data-cap: that hides the card until the rights arrive and the page jumps.
+    if (caps.has('orders.view')) loadTodo()
+    else el('todo-card').remove()
     load()
   })
 })()
